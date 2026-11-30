@@ -51,9 +51,19 @@
         "Both-team availability and replay/CAS preserve ordinary medical events; fictional incidents never authenticate external clinical clearance.",
         "Positive and negative ordinary injury, eligibility and substitution tests pass; unsupported rare goalkeeper, concussion, collision, severe-injury and injured penalty-taker exceptions fail closed or remain explicitly deferred."
       ],
-      "next": "Verify the frozen medical v5 default without expanding rare exceptions.",
-      "state": "open",
-      "verification": null
+      "next": "ACCEPTED on protected exact main b075dfac: frozen default medical v5 ordinary injury withdrawal and return, both-team availability, legal substitution, exact replay and native CAS; rare unsupported exceptions remain deferred under ADR-0013.",
+      "state": "accepted",
+      "verification": {
+        "exactMainSha": "b075dfac56f02600a2f5ac58b9e8bfe264443c1b",
+        "evidenceUrls": [
+          "https://github.com/StanleyLl0yd/FootClubSim/issues/29#issuecomment-7270291103",
+          "https://github.com/StanleyLl0yd/FootClubSim/pull/555",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46298015494",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46298015425",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/45634511746"
+        ],
+        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/29#issuecomment-7270291103"
+      }
     },
     {
       "id": "P3-3",

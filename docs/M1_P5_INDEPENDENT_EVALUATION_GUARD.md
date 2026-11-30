@@ -4,7 +4,11 @@
 [controlling ADR-0013](adr/0013-m1-game-first-acceptance.md) and
 [preregistered seed plan](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7164014965)
 require independent evaluation after P5-2, not another development run.
-Historical 2023/24, 2024/25 and 2025/26 aggregate exposure is disclosed.
+Historical 2022/23, 2023/24, 2024/25 and 2025/26 aggregate exposure is disclosed.
+A metadata-discovery search snippet unexpectedly revealed the 2022/23 aggregate
+before freeze; [the incident is recorded in #31](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7276781074).
+That season is ineligible. No replacement season has been selected; synthetic
+manifest test values do not nominate a real reference.
 
 The new workflow has **no pull-request, schedule or manual-dispatch trigger**.
 It runs only on the first protected-main introduction of

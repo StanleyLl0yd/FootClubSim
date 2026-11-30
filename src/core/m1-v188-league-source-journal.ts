@@ -631,6 +631,7 @@ function read(i:InitialCareerSave,value:unknown){
   let specialGoalVersion:0|1|2|null=null;
   for(let n=0;n<journal.entries.length;n++){
     const entry=journal.entries[n]!;
+    if(!rec(entry)||!rec(entry.source))return null;
     const versioned=entry.source?.disciplinePolicyVersion===2;
     const medical=entry.source?.medicalPolicyVersion??0;
     const special=entry.source?.specialGoalSourceVersion??0;

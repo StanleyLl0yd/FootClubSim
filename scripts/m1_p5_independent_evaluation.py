@@ -81,7 +81,7 @@ def validate_manifest(freeze):
             "wrong playable source")
     require(freeze["seeds"] == SEEDS, "wrong independent seed plan")
     require(freeze["goalRelativeTolerance"] == 0.20, "changed goal tolerance")
-    require(freeze["previouslyExposedSeasons"] == ["2023/24", "2024/25", "2025/26"],
+    require(freeze["previouslyExposedSeasons"] == ["2022/23", "2023/24", "2024/25", "2025/26"],
             "prior exposure must be disclosed")
     ref = freeze["reference"]
     require(isinstance(ref, dict) and set(ref) == {

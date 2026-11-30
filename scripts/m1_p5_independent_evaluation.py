@@ -8,7 +8,6 @@ import re
 import statistics
 import subprocess
 import sys
-from urllib.parse import urlsplit
 
 FREEZE = "data/research/m1-p5-independent-freeze.json"
 WORKFLOW = ".github/workflows/m1-p5-independent-evaluation.yml"
@@ -20,6 +19,9 @@ SEEDS = [200000001 + 30 * i for i in range(48)]
 PROFILE = {"medicalPolicyVersion": 5, "specialGoalSourceVersion": 2,
            "fixtureCalendarPolicyVersion": 2}
 CATALOG = {"catalogId": "liga-prikolov-preview", "catalogVersion": "1-seed-2026"}
+REFERENCE = {"season": "2021/22", "competition": "RPL", "fixtureCount": 240,
+             "metric": "all-type-credited-goals",
+             "comparisonMode": "public-factual-aggregate-game-plausibility"}
 METRICS = ("goals", "openPlayGoals", "penaltiesTaken", "penaltyGoals",
            "ownGoalsFor", "shots", "shotsOnTarget", "openPlayXgMilli",
            "cautions", "straightReds", "secondYellowDismissals",
@@ -56,20 +58,12 @@ def load(path):
             hashlib.sha256(raw).hexdigest())
 
 
-def https_url(value):
-    return (isinstance(value, str) and len(value) <= 2048
-            and urlsplit(value).scheme == "https"
-            and bool(urlsplit(value).hostname)
-            and urlsplit(value).username is None
-            and urlsplit(value).password is None)
-
-
 def validate_manifest(freeze):
     require(isinstance(freeze, dict) and set(freeze) == {
         "schemaVersion", "engineMainSha", "objects", "catalog", "profile",
         "seeds", "goalRelativeTolerance", "previouslyExposedSeasons", "reference",
     }, "wrong freeze shape")
-    require(type(freeze["schemaVersion"]) is int and freeze["schemaVersion"] == 1,
+    require(type(freeze["schemaVersion"]) is int and freeze["schemaVersion"] == 2,
             "wrong freeze version")
     require(isinstance(freeze["engineMainSha"], str)
             and SHA.fullmatch(freeze["engineMainSha"]), "bad engine commit")
@@ -83,26 +77,10 @@ def validate_manifest(freeze):
     require(freeze["goalRelativeTolerance"] == 0.20, "changed goal tolerance")
     require(freeze["previouslyExposedSeasons"] == ["2022/23", "2023/24", "2024/25", "2025/26"],
             "prior exposure must be disclosed")
-    ref = freeze["reference"]
-    require(isinstance(ref, dict) and set(ref) == {
-        "season", "competition", "fixtureCount", "metric", "sourceUrls",
-        "rightsReview", "priorExposureReview", "observationCutoff",
-    }, "wrong reference metadata (no numerical outcomes before freeze)")
-    require(isinstance(ref["season"], str) and re.fullmatch(r"20\d\d/\d\d", ref["season"])
-            and ref["season"] not in freeze["previouslyExposedSeasons"],
-            "previously exposed or invalid reference season")
-    require(ref["competition"] == "RPL" and ref["fixtureCount"] == 240
-            and ref["metric"] == "all-type-credited-goals", "wrong reference population")
-    urls = ref["sourceUrls"]
-    require(isinstance(urls, list) and len(urls) == 2 and all(https_url(v) for v in urls)
-            and urlsplit(urls[0]).hostname != urlsplit(urls[1]).hostname,
-            "two separately attributed publisher sources required")
-    for key in ("rightsReview", "priorExposureReview"):
-        require(isinstance(ref[key], str) and len(ref[key].strip()) >= 40,
-                "missing written review: " + key)
-    require(isinstance(ref["observationCutoff"], str)
-            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", ref["observationCutoff"]),
-            "missing reference cutoff")
+    require(freeze["reference"] == REFERENCE,
+            "wrong frozen reference population or unexpected metadata")
+    require(REFERENCE["season"] not in freeze["previouslyExposedSeasons"],
+            "previously exposed reference season")
 
 
 def git(*args):

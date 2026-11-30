@@ -15,19 +15,12 @@ import m1_p5_independent_evaluation as evaluation  # noqa: E402
 
 def manifest():
     return {
-        "schemaVersion": 1, "engineMainSha": "a"*40,
+        "schemaVersion": 2, "engineMainSha": "a"*40,
         "objects": {p: "b"*40 for p in evaluation.PIN_PATHS},
         "catalog": evaluation.CATALOG.copy(), "profile": evaluation.PROFILE.copy(),
         "seeds": evaluation.SEEDS.copy(), "goalRelativeTolerance": 0.20,
         "previouslyExposedSeasons": ["2022/23", "2023/24", "2024/25", "2025/26"],
-        "reference": {
-            "season": "2021/22", "competition": "RPL", "fixtureCount": 240,
-            "metric": "all-type-credited-goals",
-            "sourceUrls": ["https://example.com/test", "https://example.org/test"],
-            "rightsReview": "Synthetic fixture metadata; no real reference is used in this test.",
-            "priorExposureReview": "Synthetic fixture metadata; not an actual independence review.",
-            "observationCutoff": "2026-11-30",
-        },
+        "reference": evaluation.REFERENCE.copy(),
     }
 
 
@@ -69,8 +62,11 @@ class IndependentEvaluationTests(unittest.TestCase):
             lambda m: m["reference"].update(season="2022/23"),
             lambda m: m["previouslyExposedSeasons"].remove("2022/23"),
             lambda m: m["reference"].update(goals=600),
-            lambda m: m["reference"].update(sourceUrls=["https://example.com/a",
-                                                        "https://example.com/b"]),
+            lambda m: m["reference"].update(sourceUrls=["https://example.invalid"]),
+            lambda m: m["reference"].update(season="2020/21"),
+            lambda m: m["reference"].update(fixtureCount=239),
+            lambda m: m["reference"].update(comparisonMode="external-certification"),
+            lambda m: m.update(schemaVersion=1),
         ]
         for mutate in mutations:
             value = manifest()

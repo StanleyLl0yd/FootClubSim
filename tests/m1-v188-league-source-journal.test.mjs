@@ -265,6 +265,38 @@ test('v188 exact-byte replay cache fails closed on post-commit mutations',()=>{
     career,structuredClone(two.journal)).ok,true);
 });
 
+test('v188 malformed journal entries fail with typed errors at every position',()=>{
+  const career=createInitialCareer(
+    catalog,catalog.clubs[0].id,15,'v188-malformed-journal-seed15');
+  const zero=startM1V188LeagueJournal(career);
+  assert.equal(zero.ok,true);
+  const first=prepareM1V188LeagueMatch(career,zero.journal);
+  assert.equal(first?.ok,true);
+  const one=applyM1V188LeagueMatch(career,zero.journal,first.request);
+  assert.equal(one.ok,true);
+  const second=prepareM1V188LeagueMatch(career,one.journal);
+  assert.equal(second?.ok,true);
+  const two=applyM1V188LeagueMatch(career,one.journal,second.request);
+  assert.equal(two.ok,true);
+  const before=JSON.stringify(two.journal);
+  const failure={ok:false,error:'INVALID_JOURNAL'};
+  for(const index of [0,1]){
+    for(const replacement of [null,0,false,'entry',[],{},
+      {source:null},{source:[]}]){
+      const malformed=structuredClone(two.journal);
+      malformed.entries[index]=replacement;
+      const malformedBefore=JSON.stringify(malformed);
+      assert.deepEqual(validateM1V188LeagueJournal(career,malformed),failure);
+      assert.deepEqual(prepareM1V188LeagueMatch(career,malformed),failure);
+      assert.deepEqual(applyM1V188LeagueMatch(
+        career,malformed,second.request),failure);
+      assert.equal(JSON.stringify(malformed),malformedBefore);
+    }
+  }
+  assert.equal(JSON.stringify(two.journal),before);
+  assert.equal(validateM1V188LeagueJournal(career,two.journal).ok,true);
+});
+
 test('v188 cached schedule is isolated from mutated returned fixture aliases',()=>{
   const career=createInitialCareer(
     catalog,catalog.clubs[0].id,11,'v188-cache-schedule-alias');

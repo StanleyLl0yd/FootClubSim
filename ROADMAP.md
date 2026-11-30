@@ -8,7 +8,7 @@ The sole active player explicitly approved substantial changes to **gameplay alg
 
 ## Owner-approved M1 acceptance rebaseline · 2026-11-25
 
-[ADR-0013](docs/adr/0013-m1-game-first-acceptance.md) is the controlling M1 acceptance scope. The owner approved all five game-first decisions: medical v5 sufficient subject to evidence, coherent 240-fixture season without external clinical/KDK authority, 10,000+ final-engine games and independent lawful aggregate validation, ordinary browser recovery and measured performance with extreme storage cases deferred to #155, and autonomous evidence-based technical signoff. P3/P5 is now **4/9 ACCEPTED** following [P3-2 technical signoff](https://github.com/StanleyLl0yd/FootClubSim/issues/29#issuecomment-7270291103); the scope decision alone did not accept any gate. Both full repository audits, security/source review, exact-head and exact-main CI remain mandatory. M2 and stable release remain prohibited.
+[ADR-0013](docs/adr/0013-m1-game-first-acceptance.md) is the controlling M1 acceptance scope. The owner approved all five game-first decisions: medical v5 sufficient subject to evidence, coherent 240-fixture season without external clinical/KDK authority, 10,000+ final-engine games and independent lawful aggregate validation, ordinary browser recovery and measured performance with extreme storage cases deferred to #155, and autonomous evidence-based technical signoff. P3/P5 is now **8/9 ACCEPTED** after [P3-4](https://github.com/StanleyLl0yd/FootClubSim/issues/29#issuecomment-7272120675) and [P5-2/P5-4/P5-5 technical signoff](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436); only P5-3 independent evaluation remains open. The scope decision alone did not accept any gate. Both full repository audits, security/source review, exact-head and exact-main CI remain mandatory. M2 and stable release remain prohibited.
 
 ## Game-first scope freeze · 2026-11-23
 
@@ -28,7 +28,7 @@ feedback: squad/tactics, opponent scouting, league season flow, match reports an
 the later club-management loop. The first bounded improvement is a read-only,
 source-backed pre-match form/head-to-head overview, not another match engine.
 
-**Formal boundaries remain unchanged:** P3-2 has since been accepted under ADR-0013, while P3-4 / #29 and M1 exit #3 stay OPEN;
+**Formal boundaries remain unchanged:** P3-1 through P3-4 have since been accepted under ADR-0013; #29 closure follows integrated matrix verification. M1 exit #3 stays OPEN;
 the nine-block matrix is not silently re-accepted. Two full repository audits,
 source/rights checks and exact-head CI are not waived. M2 acceptance and any
 stable release are prohibited until their explicit gates are satisfied; 2024/25
@@ -83,7 +83,7 @@ The [Playable Preview acceptance specification](docs/PLAYABLE_PREVIEW_ACCEPTANCE
 
 | Track | Acceptance basis | Current status |
 | --- | --- | --- |
-| **M1 technical engine** | All P1–P5 criteria, P3/P5 matrix and two full whole-repository exit audit passes in [#3](https://github.com/StanleyLl0yd/FootClubSim/issues/3) | OPEN; P3/P5 4/9 accepted, exit audits not completed |
+| **M1 technical engine** | All P1–P5 criteria, P3/P5 matrix and two full whole-repository exit audit passes in [#3](https://github.com/StanleyLl0yd/FootClubSim/issues/3) | OPEN; P3/P5 8/9 accepted, exit audits not completed |
 | **Playable Preview product** | Coherent single-season manager journey, save/recovery, real-browser evidence and separate owner manual sign-off | **ACCEPTED / CLOSED #488**, independent of M1/M2 and release gate #155 |
 | **M2 formal competition** | Verified sporting rules/provenance/rights, league restrictions, full M2 acceptance and two exit audit passes in [#4](https://github.com/StanleyLl0yd/FootClubSim/issues/4) | OPEN; not inferred from the prototype |
 

@@ -2,6 +2,8 @@
 
 **Status: M1 explicitly authorized by the project owner on 2026-10-15.** [M0 exit #2](https://github.com/StanleyLl0yd/FootClubSim/issues/2) was closed after complete acceptance. M1 implementation may now proceed incrementally through the listed issues; **M1 exit #3 stays OPEN** pending complete engine, meaningful empirical calibration, owner acceptance, two whole-repository exit audits and final CI. Relative effort estimates are not delivery dates.
 
+**Current technical status (2026-11-30):** P2/P3/P4 ACCEPTED/CLOSED; P1 awaits final purity evidence and signoff; P5-2 refreshed on verified protected main; P5-3 independent reference/freeze OPEN. See the [current ROADMAP](../ROADMAP.md) and [matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md). Historical checkpoints below describe their original scope, not current blockers. Owner-delegated technical acceptance follows ADR-0013; both full exit audits remain pending.
+
 | Order | Issue | Depends on | Relative effort | Main risk |
 | --- | --- | --- | --- | --- |
 | 1 | [#27: seeded state machine and replay](https://github.com/StanleyLl0yd/FootClubSim/issues/27) | M0 engine/tactics contracts, #2 | L | Inconsistent PRNG consumption or unversioned events |

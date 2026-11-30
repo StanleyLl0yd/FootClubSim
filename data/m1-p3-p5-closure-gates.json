@@ -163,13 +163,16 @@
       "next": "ACCEPTED: 48 independent career clusters, 11,520 matches, all-type goals +6.27% within frozen ±20%; paired tactical and player sensitivity PASS.",
       "state": "accepted",
       "verification": {
-        "exactMainSha": "0eea4e50f35a9dbcbfb52e70799bedece31f644b",
+        "exactMainSha": "5b4203838525988c58582a6a3d0e350cf5a05340",
         "evidenceUrls": [
+          "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7280084342",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46406477089",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46419620967",
           "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436",
           "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/45596935247",
           "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46372181466"
         ],
-        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436"
+        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7280084342"
       }
     },
     {
@@ -180,11 +183,11 @@
         "P5-2"
       ],
       "criteria": [
-        "Freeze model, independent evaluation seeds, comparable metrics, rights and thresholds before formal evaluation; disclose historical 2024/25 aggregate exposure.",
+        "Freeze model, independent evaluation seeds, comparable metrics, rights and thresholds before formal evaluation; disclose historical 2022/23–2025/26 aggregate exposure.",
         "One independent evaluation records exact source/hash, populations, intervals, deviations and failed/excluded gates; use an additional genuinely uninspected lawful reference if needed for independent external validation.",
         "No tuning on evaluation outcomes, no individual score/winner matching, no claim of blind 2024/25 data; applicable comparable aggregate gates must pass."
       ],
-      "next": "Execute independent evaluation only after freeze with documented prior exposure.",
+      "next": "Execute independent evaluation only after freeze with documented prior exposure and an independently rights-reviewed uninspected reference; 2022/23–2025/26 excluded.",
       "state": "open",
       "verification": null
     },

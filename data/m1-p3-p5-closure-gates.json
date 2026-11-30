@@ -106,9 +106,19 @@
         "Current-format atomic apply, reload, retry, duplicate/stale/out-of-order writes and historical hold bypasses preserve replay and existing saves.",
         "Automatic and manual season continuity agree on source events and eligibility; unsupported external clinical/KDK orders are typed-refused, not required implementations."
       ],
-      "next": "Verify ordinary full-season continuity and recovery on the supported default.",
-      "state": "open",
-      "verification": null
+      "next": "ACCEPTED: canonical 240-fixture both-team chronology, ordinary eligibility and rescheduling, manual/automatic replay, atomic native recovery.",
+      "state": "accepted",
+      "verification": {
+        "exactMainSha": "0eea4e50f35a9dbcbfb52e70799bedece31f644b",
+        "evidenceUrls": [
+          "https://github.com/StanleyLl0yd/FootClubSim/issues/29#issuecomment-7272120675",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46372181466",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46372181496",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46298099125",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/45634511746"
+        ],
+        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/29#issuecomment-7272120675"
+      }
     },
     {
       "id": "P5-1",
@@ -150,9 +160,17 @@
         "Goals, draws, home/away, shots, xG, cards and injuries are reported separately; unavailable or incompatible external metrics are explicitly excluded, not claimed passed or blockers by themselves.",
         "Frozen comparable aggregate tolerances (including the existing all-type goal envelope) and tactical/player sensitivity gates pass on the exact playable engine."
       ],
-      "next": "Run final default engine calibration against lawful frozen comparable aggregates.",
-      "state": "open",
-      "verification": null
+      "next": "ACCEPTED: 48 independent career clusters, 11,520 matches, all-type goals +6.27% within frozen ±20%; paired tactical and player sensitivity PASS.",
+      "state": "accepted",
+      "verification": {
+        "exactMainSha": "0eea4e50f35a9dbcbfb52e70799bedece31f644b",
+        "evidenceUrls": [
+          "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/45596935247",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46372181466"
+        ],
+        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436"
+      }
     },
     {
       "id": "P5-3",
@@ -182,9 +200,18 @@
         "Ordinary failures preserve journal revisions and current-format saves; native browser CAS/reload, duplicate and ordinary interruption/retry cases pass on the exact commit.",
         "Results include actual sample denominators, failures and reproducible CI evidence; extreme storage lifecycle remains in #155 and both full audits remain mandatory."
       ],
-      "next": "Consolidate default-engine adversarial and ordinary browser recovery evidence.",
-      "state": "open",
-      "verification": null
+      "next": "ACCEPTED: 96 source fixtures, 720 independent mutation refusals, 96 stale refusals, 4 future requests, 4 exact pause recoveries, native CAS and full-season recovery.",
+      "state": "accepted",
+      "verification": {
+        "exactMainSha": "0eea4e50f35a9dbcbfb52e70799bedece31f644b",
+        "evidenceUrls": [
+          "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46372181466",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46372181496",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46298099125"
+        ],
+        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436"
+      }
     },
     {
       "id": "P5-5",
@@ -198,9 +225,18 @@
         "Real Chrome/Edge and Safari full-season replay, 240-fixture persistence/reload and ordinary interrupted operations are measured; extreme quota/eviction and release lifecycle remain in #155.",
         "Published exact-head CI/runner logs prove accepted budgets without mislabeling research safety abort caps as user SLAs."
       ],
-      "next": "Predeclare and verify real-platform performance budgets; preserve #155 release scope.",
-      "state": "open",
-      "verification": null
+      "next": "ACCEPTED: real Chrome, Edge and Safari 240/240; prospective time/archive/memory budgets PASS, measured runner scope only.",
+      "state": "accepted",
+      "verification": {
+        "exactMainSha": "0eea4e50f35a9dbcbfb52e70799bedece31f644b",
+        "evidenceUrls": [
+          "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46298099125",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46372181496",
+          "https://github.com/StanleyLl0yd/FootClubSim/blob/91fc35aff8c6a8cf3df22e8768655b9d8a62ac26/docs/M1_P5_BROWSER_PERFORMANCE_BUDGET.md"
+        ],
+        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436"
+      }
     }
   ]
 }

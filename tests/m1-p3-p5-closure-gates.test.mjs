@@ -24,6 +24,8 @@ test('M1 P3/P5 nine gates are complete, nonduplicated and evidence-bound', () =>
   assert.equal(source.policy.technicalAcceptance, 'OWNER_DELEGATED_EVIDENCE_ONLY');
   assert.equal(source.policy.medicalDefaultVersion, 5);
   assert.equal(source.policy.minimumCalibrationGames, 10000);
+  assert.equal(source.policy.p5IndependentReferenceMode,
+    'PUBLIC_FACTUAL_AGGREGATE_GAME_PLAUSIBILITY');
   assert.equal(source.policy.externalMetricExclusionsBlockM1, false);
   assert.equal(source.policy.extremeStorageReleaseGate, 155);
   assert.equal(source.policy.holdout2024_25PriorAggregateExposure, true);

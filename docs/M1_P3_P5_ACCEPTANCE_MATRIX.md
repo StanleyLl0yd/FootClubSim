@@ -1,7 +1,7 @@
 # M1 P3/P5 — nine-block functional closure matrix
 
 **Status: 8/9 ACCEPTED; P3 4/4, P5 4/5. M1 and exit #3 OPEN, M2 prohibited.**
-This is a *tracking subdivision* of existing [P3 #29](https://github.com/StanleyLl0yd/FootClubSim/issues/29) and [P5 #31](https://github.com/StanleyLl0yd/FootClubSim/issues/31), with the explicitly owner-approved M1 scope rebaseline in [ADR-0013](adr/0013-m1-game-first-acceptance.md). The revised executable criteria supersede conflicting older M1 requirements only. P1 #27 and the two full repository-wide audits in exit #3 remain **additional independent M1 obligations**, not silently included in the nine. P2 #28 and P4 #30 are separately ACCEPTED/CLOSED.
+This is a *tracking subdivision* of existing [P3 #29](https://github.com/StanleyLl0yd/FootClubSim/issues/29) and [P5 #31](https://github.com/StanleyLl0yd/FootClubSim/issues/31), with the explicitly owner-approved M1 scope rebaseline in [ADR-0013](adr/0013-m1-game-first-acceptance.md). The revised executable criteria supersede conflicting older M1 requirements only. P1 #27, P2 #28 and P4 #30 are separately ACCEPTED/CLOSED. The two full repository-wide audits in exit #3 remain **additional independent M1 obligations**, not silently included in the nine.
 
 The executable source of the nine records is `data/m1-p3-p5-closure-gates.json`. Every record begins **open**, despite extensive partial implementations and previously successful CI. Only move a gate to `accepted` after its entire current `criteria` list is demonstrated on the integrated playable engine, with exact-main SHA, evidence URLs and written technical acceptance by the owner-delegated engineering agent; no increment from a research-only or regression-only PR.
 
@@ -13,7 +13,7 @@ The executable source of the nine records is `data/m1-p3-p5-closure-gates.json`.
 | P3-4 | Complete two-team career chronology | P3-1, P3-2, P3-3 | ACCEPTED — [exact-main review](https://github.com/StanleyLl0yd/FootClubSim/issues/29#issuecomment-7272120675) |
 | P5-1 | Lawful comparable metric taxonomy | Independent | ACCEPTED — [exact-main review](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-6799941107) |
 | P5-2 | Final playable-engine statistical calibration | P3-1, P3-2, P3-3, P3-4, P5-1 | ACCEPTED — [refreshed exact-main review](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7280084342) |
-| P5-3 | Independent held-out validation | P5-2 | OPEN |
+| P5-3 | Independent-seed game plausibility validation | P5-2 | OPEN |
 | P5-4 | Integrated property, fuzz and recovery gates | P3-4 | ACCEPTED — [exact-main review](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436) |
 | P5-5 | Accepted real-platform performance budget | P3-4 | ACCEPTED — [exact-main review](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436) |
 
@@ -23,7 +23,7 @@ The executable source of the nine records is `data/m1-p3-p5-closure-gates.json`.
 2. **P3-1 through P3-4 ACCEPTED.** Preserve ordinary recovery and rescheduling on the frozen medical v5 default. External clinical/KDK input stays refused. Preserve existing tests and source history.
 3. [P3-4 exact-main signoff](https://github.com/StanleyLl0yd/FootClubSim/issues/29#issuecomment-7272120675) additionally verifies rescheduling, ordinary availability, source tamper refusal and native recovery; close #29 only after matrix integration.
 4. **P5-1, P5-2, P5-4 and P5-5 ACCEPTED** on the final default engine; only all-type goals externally comparable, other categories explicitly excluded. The sealed holdout was not accessed.
-5. **P5-3 remains OPEN.** Freeze exact engine/evaluation inputs, independent seeds, comparable category, rights and thresholds before the one independent evaluation. Do not tune on its outcomes.
+5. **P5-3 remains OPEN.** Freeze exact engine/evaluation inputs, independent seeds, selected season, comparable category and thresholds before the one independent evaluation. Check only a public factual credited-goals scalar after freeze; no external source archive or supplier inquiries. Do not tune on its outcomes.
 6. Even after all nine gates are accepted, keep M1 exit #3 open until P1/P2/P4 acceptance and **two genuinely complete repository-wide audit passes**, review, security, source/rights check and exact-main CI are recorded.
 
 ## Review and anti-drift contract
@@ -31,7 +31,7 @@ The executable source of the nine records is `data/m1-p3-p5-closure-gates.json`.
 - Each functional PR must name one or more block IDs, cite which exact **criterion** it changes and include positive/negative cases. If no complete criterion changes, label it a supporting regression, not closure.
 - Keep source/referee event authority, fantasy medical recovery and real clinical/KDK evidence separate. An internally derived deterministic referee may authorize fictional gameplay; it cannot prove real external sports rulings.
 - Keep the synthetic outcome and published definitions separate: **open-play-only != all-goal**; generic blocked shots != provider-specific shots on target. No fabricated benchmark pass, invented source rights, external referee signature or approval.
-- Maintain original journals/seed determinism, protected squash-only `main`, strict exact-head CI and exact-main rechecks. Keep formal 2024/25 evaluation sealed before freezing model, rights, categories and tolerances. Historical aggregate exposure is disclosed in ADR-0013; independent evaluation must not be described as strictly blind.
+- Maintain original journals/seed determinism, protected squash-only `main`, strict exact-head CI and exact-main rechecks. Historical 2022/23–2025/26 aggregate exposure is disclosed in ADR-0013; do not describe the game-plausibility evaluation as external certification or strictly blind.
 - Record a gate's `verification` only after checking its content: `exactMainSha` (40-character SHA), `evidenceUrls` (real GitHub links) and `acceptedBy` (written acceptance source). A successful PR alone is insufficient.
 
 ## Next work (not closure claims)
@@ -42,7 +42,7 @@ The executable source of the nine records is `data/m1-p3-p5-closure-gates.json`.
 - **P3-4 ACCEPTED:** [all-three-criteria exact-main signoff](https://github.com/StanleyLl0yd/FootClubSim/issues/29#issuecomment-7272120675) on `0eea4e50f35a9dbcbfb52e70799bedece31f644b`, 9/9 PASS. canonical 240-fixture both-team chronology, ordinary eligibility and rescheduling, manual/automatic replay, atomic native recovery.
 - **P5-1 ACCEPTED:** [exact-main all-three-criteria review](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-6799941107) on `80171eb86b5caeebf320a3a50e83c05ffbd0245c`, 9/9 PASS. The comparison covers 2025/26 published *all-type goals only*; every incompatible shot/xG/card/penalty/medical/outcome metric is explicitly excluded without claiming external license. Preserve this exact category freeze through later P5-2, not a blanket statistical calibration approval.
 - **P5-2 ACCEPTED:** [refreshed all-three-criteria exact-main signoff](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7280084342) on `5b4203838525988c58582a6a3d0e350cf5a05340`, 11/11 PASS, 1228/1228 tests. Earlier evidence remains [here](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436). 48 independent career clusters, 11,520 matches, all-type goals +6.27% within frozen ±20%; paired tactical and player sensitivity PASS.
-- **P5-3:** OPEN; guard #559/#562 integrated. Exclude exposed seasons 2022/23–2025/26. Execute one-time independent evaluation after freeze, independently rights-reviewed uninspected reference, and independent seeds; no tuning on evaluation outcomes. No reference selected or freeze introduced.
+- **P5-3:** OPEN; guard #559/#562 integrated. Exclude exposed seasons 2022/23–2025/26. The owner-approved 2026-11-30 simplification selects 2021/22 by the prior descending metadata rule. Execute one-time independent-seed evaluation after freeze, then check the public factual scalar; no provider inquiries, reference URLs or source archive, and no tuning on outcomes. No freeze introduced.
 - **P5-4 ACCEPTED:** [all-three-criteria exact-main signoff](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436) on `0eea4e50f35a9dbcbfb52e70799bedece31f644b`, 9/9 PASS. 96 source fixtures, 720 independent mutation refusals, 96 stale refusals, 4 future requests, 4 exact pause recoveries, native CAS and full-season recovery.
 - **P5-5 ACCEPTED:** [all-three-criteria exact-main signoff](https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7272133436) on `0eea4e50f35a9dbcbfb52e70799bedece31f644b`, 9/9 PASS. real Chrome, Edge and Safari 240/240; prospective time/archive/memory budgets PASS, measured runner scope only.
 

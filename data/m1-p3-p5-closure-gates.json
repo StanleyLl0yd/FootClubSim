@@ -12,7 +12,8 @@
     "minimumCalibrationGames": 10000,
     "externalMetricExclusionsBlockM1": false,
     "extremeStorageReleaseGate": 155,
-    "holdout2024_25PriorAggregateExposure": true
+    "holdout2024_25PriorAggregateExposure": true,
+    "p5IndependentReferenceMode": "PUBLIC_FACTUAL_AGGREGATE_GAME_PLAUSIBILITY"
   },
   "blocks": [
     {
@@ -178,16 +179,16 @@
     {
       "id": "P5-3",
       "issue": 31,
-      "title": "Independent held-out validation",
+      "title": "Independent-seed game plausibility validation",
       "dependsOn": [
         "P5-2"
       ],
       "criteria": [
-        "Freeze model, independent evaluation seeds, comparable metrics, rights and thresholds before formal evaluation; disclose historical 2022/23–2025/26 aggregate exposure.",
-        "One independent evaluation records exact source/hash, populations, intervals, deviations and failed/excluded gates; use an additional genuinely uninspected lawful reference if needed for independent external validation.",
-        "No tuning on evaluation outcomes, no individual score/winner matching, no claim of blind 2024/25 data; applicable comparable aggregate gates must pass."
+        "Freeze exact engine, independent evaluation seeds, 240-fixture season population, credited-goal metric and ±20% relative tolerance before the one formal evaluation; disclose historical 2022/23–2025/26 exposure.",
+        "One independent seeded cohort records exact engine/hash, fixture counts, career-cluster intervals and excluded metrics. After freeze, check the selected previously uninspected season's public factual goal aggregate against two separately published observations; retain the scalar and comparison result only, without source archive or external certification.",
+        "No tuning on evaluation outcomes, no individual score/winner matching or blind external certification claims; the frozen credited-goal tolerance must pass. Respect applicable data-use restrictions and preserve historical evidence."
       ],
-      "next": "Execute independent evaluation only after freeze with documented prior exposure and an independently rights-reviewed uninspected reference; 2022/23–2025/26 excluded.",
+      "next": "Freeze 2021/22 metadata without URLs or target outcomes, run the single independent cohort, then verify the public scalar and frozen ±20% tolerance. No external inquiries or source archive.",
       "state": "open",
       "verification": null
     },

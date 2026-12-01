@@ -3,6 +3,8 @@ name: M1 P5 playable source 11,520-match cohort
 on:
   pull_request:
     paths:
+      - 'package.json'
+      - 'package-lock.json'
       - 'scripts/m1-v188-season-diversity.mjs'
       - 'src/app/M1LeagueSeason.tsx'
       - 'src/app/ligaPrikolovPreviewCatalog.ts'

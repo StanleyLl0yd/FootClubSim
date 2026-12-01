@@ -164,8 +164,11 @@
       "next": "ACCEPTED: 48 independent career clusters, 11,520 matches, all-type goals +6.27% within frozen ±20%; paired tactical and player sensitivity PASS.",
       "state": "accepted",
       "verification": {
-        "exactMainSha": "5b4203838525988c58582a6a3d0e350cf5a05340",
+        "exactMainSha": "0a8099c17858c9487e7dc25d421d403a8511ced7",
         "evidenceUrls": [
+          "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7307014297",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46592143726",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46611093818",
           "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7280084342",
           "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46406477089",
           "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46419620967",
@@ -173,7 +176,7 @@
           "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/45596935247",
           "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46372181466"
         ],
-        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7280084342"
+        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7307014297"
       }
     },
     {

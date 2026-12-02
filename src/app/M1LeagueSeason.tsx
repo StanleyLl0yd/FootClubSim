@@ -118,8 +118,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const [focusMode,setFocusMode]=useState('attack');
   const [outId,setOutId]=useState('');
   const [inId,setInId]=useState('');
+  const mounted=useRef(false);
   const stopRequested=useRef(false);
-  useEffect(()=>()=>{stopRequested.current=true;},[]);
+  useEffect(()=>{
+    mounted.current=true;
+    return ()=>{mounted.current=false;stopRequested.current=true;};
+  },[]);
   const [status,setStatus]=useState(
     'Нажмите «Начать или продолжить сезон». Начальная карьера сохранится автоматически.');
   // Journals loaded from IndexedDB have already passed source replay.
@@ -662,6 +666,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
    * Never rely on an effect to commit twice under React StrictMode.
    */
   async function advanceOpponents(start:M1V188Journal):Promise<void>{
+    // A previous connect/commit can finish after the career is unmounted.
+    // Never resurrect its automatic writes by resetting the manual stop flag.
+    if(!mounted.current)return;
     const plan=planM1V188NextOwnMatch(career,start,2);
     if(!plan||plan.automaticMatches===0)return;
     setAdvancing(true);setPreview(null);setHalfTime(null);
@@ -671,13 +678,15 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     stopRequested.current=false;
     try{
       const stored=await loadInitialCareer(career.careerId);
+      if(!mounted.current)return;
       if(!sameCanonicalValue(stored,career))
         throw Error('Начальное сохранение изменено; продолжение отменено.');
       let current=await loadM1V188PersistedLeague(career.careerId);
+      if(!mounted.current)return;
       if(!sameCanonicalValue(current,start))
         throw Error('Сезон изменён в другом окне; требуется обновление.');
       const target=plan.targetRevision;
-      while(current.revision<target&&!stopRequested.current){
+      while(current.revision<target&&mounted.current&&!stopRequested.current){
         const expectedFixture=fixtures[current.revision];
         const proposal=prepareSource(current);
         if(!proposal?.ok)
@@ -689,30 +698,36 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         const updated=await commitM1V188PersistedLeagueMatch(
           career.careerId,current.revision,proposal.request);
         current=updated;
+        // A submitted CAS may finish; no subsequent automatic write may start.
+        if(!mounted.current)return;
         setJournal(updated);
         setStatus('Автоматически сохранён матч '+updated.revision+
           ' из '+target+'.');
         // Allow progress repaint and the stop button between atomic writes.
         await new Promise<void>(resolve=>window.setTimeout(resolve,0));
       }
+      if(!mounted.current)return;
       setStatus(stopRequested.current?
         'Автоматический расчёт остановлен. Все завершённые матчи сохранены.':
         target===240?
           'Сезон завершён. Все 240 матчей сохранены.':
           'Теперь очередь вашего клуба. Остальные матчи сохранены.');
     }catch(error){
+      if(!mounted.current)return;
       try{
         const current=await loadM1V188PersistedLeague(career.careerId);
+        if(!mounted.current)return;
         setJournal(current);
         setStatus('Автоматический расчёт не завершён: '+errorText(error)+
           '. Показано проверенное сохранение.');
       }catch(reloadError){
+        if(!mounted.current)return;
         setJournal(null);
         setStatus('Автоматический расчёт не завершён: '+errorText(error)+
           '. Невозможно подтвердить сохранение: '+errorText(reloadError));
       }
     }finally{
-      setAdvancing(false);stopRequested.current=false;
+      if(mounted.current){setAdvancing(false);stopRequested.current=false;}
     }
   }
 

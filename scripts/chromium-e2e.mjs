@@ -553,6 +553,92 @@ async function run() {
         return ids.length === 2 && new Set(ids).size === 2;
       })()`), 'two independent fictional-club career saves');
       if (!bothPresent) throw new Error('Independent Liga career overwritten');
+
+      // Hold the advisory cleanup open after the second career's confirmed
+      // fixture CAS, then unmount that career before autopilot can start.
+      const secondLigaId=await evaluate(
+        "document.querySelector('#career-saved-select')?.value");
+      if(!secondLigaId||secondLigaId===ligaId)
+        throw new Error('Second Liga career identity unavailable');
+      await clickSeason('Начать или продолжить сезон');
+      await waitText('Сезон проверен и загружен. Сыграно матчей: 0 из 240.');
+      await clickSeason('Рассчитать матч');
+      await waitText('Результат рассчитан. Подтвердите запись');
+      await evaluate(`(() => {
+        const dbName='footclubsim-m1-v188-pause-drafts';
+        const open=IDBFactory.prototype.open;
+        const close=IDBDatabase.prototype.close;
+        const handler=Object.getOwnPropertyDescriptor(IDBRequest.prototype,'onsuccess');
+        if(!handler?.set)throw Error('Missing native request event descriptor');
+        const state={held:null,released:false,finished:false,opens:[]};
+        window.__fcsUnmountAudit=state;
+        IDBFactory.prototype.open=function(name,...args){
+          if(state.released)state.opens.push(name);
+          const req=open.call(this,name,...args);
+          if(name===dbName&&!state.held&&!state.released){
+            Object.defineProperty(req,'onsuccess',{
+              configurable:true,set(callback){
+                handler.set.call(req,event=>{
+                  state.held=()=>callback.call(req,event);
+                });
+              },
+            });
+          }
+          return req;
+        };
+        IDBDatabase.prototype.close=function(){
+          const name=this.name;
+          close.call(this);
+          if(state.released&&name===dbName)
+            setTimeout(()=>{state.finished=true;},0);
+        };
+        state.restore=()=>{
+          IDBFactory.prototype.open=open;
+          IDBDatabase.prototype.close=close;
+          if(state.held&&!state.released){
+            state.released=true;state.held();
+          }
+          delete window.__fcsUnmountAudit;
+        };
+      })()`);
+      try{
+        await clickSeason('Подтвердить и сохранить');
+        await until(async()=>evaluate(
+          "Boolean(window.__fcsUnmountAudit?.held)"),
+        'confirmed second career commit before advisory cleanup',120_000);
+        await click('Новая карьера');
+        await until(async()=>evaluate("!document.querySelector('.season-panel')"),
+          'old career unmounted before cleanup returns');
+        await evaluate(`(() => {
+          const s=window.__fcsUnmountAudit;
+          s.released=true;s.held();
+        })()`);
+        const opens=await until(async()=>evaluate(`(() => {
+          const s=window.__fcsUnmountAudit;
+          return s.finished?s.opens:null;
+        })()`),'advisory cleanup complete after career unmount');
+        if(opens.length)
+          throw Error('Unmounted career started new IndexedDB work: '+opens.join(','));
+      }finally{
+        await evaluate("window.__fcsUnmountAudit?.restore()");
+      }
+      const abandonedRevision=await evaluate(`new Promise((resolve,reject)=>{
+        const req=indexedDB.open('footclubsim-m1-v188',1);
+        req.onerror=()=>reject(req.error);
+        req.onsuccess=()=>{
+          const db=req.result;
+          const tx=db.transaction('full-league-source-journals','readonly');
+          const row=tx.objectStore('full-league-source-journals')
+            .get(${JSON.stringify(secondLigaId)});
+          let revision=null;
+          row.onsuccess=()=>{revision=row.result?.revision??null;};
+          tx.oncomplete=()=>{db.close();resolve(revision);};
+          tx.onabort=()=>{db.close();reject(tx.error);};
+        };
+      })`);
+      if(abandonedRevision!==1)
+        throw Error('Unmounted career lost confirmed fixture or advanced: '+abandonedRevision);
+      console.log('PASS: unmounted career retains confirmed CAS without restarting autopilot');
       await send('Page.reload', { ignoreCache: true });
       await waitText('Создайте тренера, выберите клуб');
       const firstStillAvailable = await until(async () => evaluate(`(() => {

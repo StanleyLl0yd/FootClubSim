@@ -17,7 +17,14 @@ first enforces 240 distinct synthetic fixtures, 120 mirrored pairs,
 15 home/15 away fixtures for each of the 16 clubs, 16 accepted
 source replay outcomes per fixture, all 16 correct shard subtotals,
 every global conservation equation, and unmodified reference/provenance.
-Any inconsistency fails without producing a report.
+Any inconsistency fails without producing a report. Each retained shard
+projection (job ID, declared replay digest, totals and ordered fixture rows)
+is also independently pinned with SHA-256 over recursively sorted JSON
+object keys, with array order unchanged. The pins were checked against
+all 16 original successful CI job log records; changing two fixture rows
+while preserving aggregate totals or substituting a job ID is refused.
+This is integrity against retained observed records, not independent
+attestation of the GitHub runner or a new simulation.
 
 ## Confirmed observed v81 counts
 

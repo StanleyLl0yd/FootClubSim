@@ -164,8 +164,12 @@
       "next": "ACCEPTED: 48 independent career clusters, 11,520 matches, all-type goals +6.27% within frozen ±20%; paired tactical and player sensitivity PASS.",
       "state": "accepted",
       "verification": {
-        "exactMainSha": "0a8099c17858c9487e7dc25d421d403a8511ced7",
+        "exactMainSha": "bdd85950efe30679eb999b9b9c04dc71d9dbff4f",
         "evidenceUrls": [
+          "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7342656138",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46831773759",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46851386127",
+          "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7340980356",
           "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7307014297",
           "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46592143726",
           "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46611093818",
@@ -176,7 +180,7 @@
           "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/45596935247",
           "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46372181466"
         ],
-        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7307014297"
+        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7342656138"
       }
     },
     {
@@ -191,9 +195,17 @@
         "One independent seeded cohort records exact engine/hash, fixture counts, career-cluster intervals and excluded metrics. After freeze, check the selected previously uninspected season's public factual goal aggregate against two separately published observations; retain the scalar and comparison result only, without source archive or external certification.",
         "No tuning on evaluation outcomes, no individual score/winner matching or blind external certification claims; the frozen credited-goal tolerance must pass. Respect applicable data-use restrictions and preserve historical evidence."
       ],
-      "next": "Freeze 2021/22 metadata without URLs or target outcomes, run the single independent cohort, then verify the public scalar and frozen ±20% tolerance. No external inquiries or source archive.",
-      "state": "open",
-      "verification": null
+      "next": "ACCEPTED: first protected-main one-shot 48-career / 11,520-fixture independent cohort; 2021/22 factual scalar 639 goals, mean 641.333, +0.3651% within frozen ±20%; no retuning or rerun. Both full repository exit audits remain required.",
+      "state": "accepted",
+      "verification": {
+        "exactMainSha": "2b02ce5e9d1737f989b1fdde2b09508ecd32fedc",
+        "evidenceUrls": [
+          "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7337954340",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46658327480",
+          "https://github.com/StanleyLl0yd/FootClubSim/actions/runs/46658327673"
+        ],
+        "acceptedBy": "https://github.com/StanleyLl0yd/FootClubSim/issues/31#issuecomment-7337954340"
+      }
     },
     {
       "id": "P5-4",

@@ -19,7 +19,7 @@ import {defaultTacticalPlan} from '../dist/core/tactics.js';
 import reference from '../data/rpl-2025-26-p5-shot-discipline-reference.json'
   with {type:'json'};
 
-export const V90_DENSITIES=[1,2,3,4];
+export const V90_DENSITIES=Object.freeze([1,2,3,4]);
 const SHARDS=16,PER_SHARD=15,SEEDS=8;
 const blank=()=>({matches:0,shots:0,onTarget:0,goals:0,xgMilli:0,
   homeShots:0,awayShots:0,homeGoals:0,awayGoals:0,sourceRejected:0});

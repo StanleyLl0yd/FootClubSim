@@ -4,7 +4,8 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 export function researchFixtureSeedV87(fixtureId,index){
-  if(typeof fixtureId!=='string'||!/^([ab]-[0-9]+-[0-9]+)$/.test(fixtureId)||
+  if(typeof fixtureId!=='string'||fixtureId.length>128||
+      !/^([ab]-[0-9]+-[0-9]+)$/.test(fixtureId)||
       !Number.isSafeInteger(index)||index<1||index>V87_FIXTURE_SEEDS)
     throw Error('INVALID_V87_FIXTURE_SEED');
   const hash=createHash('sha256').update(

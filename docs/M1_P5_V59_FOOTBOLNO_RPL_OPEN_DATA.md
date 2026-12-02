@@ -22,8 +22,9 @@ Public documented endpoints:
   timestamp and publisher license declaration.
 
 `scripts/m1-p5-footbolno-rpl-events.mjs` analyzes **only the
-development season 2023/24**. It rejects incomplete season fixture
-coverage (240 completed games), invalid or duplicate match IDs,
+development season 2023/24**. It marks incomplete season fixture coverage as unapproved (240 completed
+unique directed home-away fixtures, 16 clubs), and rejects invalid or
+duplicate match IDs, repeated directed home-away fixtures,
 unsupported CSV headers, malformed event rows associated with selected
 matches, bad gzip and excessive byte/row sizes. The CLI reads two fixed file basenames through a single descriptor per file,
 using `O_NOFOLLOW`, bounded `fstatSync` and `readSync` rather than a

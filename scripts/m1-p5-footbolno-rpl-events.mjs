@@ -104,7 +104,7 @@ export function inspectFootbolnoRplDevelopment(
   const matches=parseFootbolnoCsv(matchesCsv,MATCH_COLUMNS,20_000);
   const events=parseFootbolnoCsv(eventsCsv,EVENT_COLUMNS,500_000);
   if(!matches||!events)invalid('EMPTY_CSV');
-  const samples=new Map(),teamGames=new Map();
+  const samples=new Map(),teamGames=new Map(),fixturePairs=new Set();
   const sourceId=value=>typeof value==='string'&&
     /^[A-Za-z0-9_.:-]{1,128}$/.test(value);
   const addTeam=(club,side)=>{
@@ -135,6 +135,9 @@ export function inspectFootbolnoRplDevelopment(
         !validInt(m.home_goals)||!validInt(m.away_goals)||
         +m.home_goals>30||+m.away_goals>30||
         samples.has(m.match_id))invalid('BAD_COMPLETED_MATCH');
+    const pair=m.home_id+'\0'+m.away_id;
+    if(fixturePairs.has(pair))invalid('DUPLICATE_HOME_AWAY_FIXTURE');
+    fixturePairs.add(pair);
     const home=int(m.home_goals),away=int(m.away_goals);
     const scores={matchId:m.match_id,homeId:m.home_id,awayId:m.away_id,
       goals:home+away,events:0,kindTotals:Object.fromEntries(
@@ -154,7 +157,7 @@ export function inspectFootbolnoRplDevelopment(
     invalid('INCONSISTENT_SCORES');
   }
   const fullSeasonResultCoverage=counts.matches===EXPECTED_MATCHES&&
-    teamGames.size===16&&
+    teamGames.size===16&&fixturePairs.size===EXPECTED_MATCHES&&
     [...teamGames.values()].every(t=>t.home===15&&t.away===15);
   // An incomplete source is research evidence, not a parse error. Fail
   // closed for acceptance, but show exact missingness instead of hiding it.

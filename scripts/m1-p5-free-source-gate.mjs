@@ -67,10 +67,12 @@ function strictlyPlainJson(value, visited = new Set(), depth = 0) {
   visited.add(value);
   const descriptors = Object.getOwnPropertyDescriptors(value);
   const array = Array.isArray(value);
+  if (array && Object.getPrototypeOf(value) !== Array.prototype) return false;
   const result = Reflect.ownKeys(descriptors).every(key => {
     if (array && key === 'length') return true;
     const item = descriptors[key];
     return typeof key === 'string' &&
+      (!array || /^(0|[1-9][0-9]*)$/.test(key) && Number(key) < value.length) &&
       Object.hasOwn(item, 'value') &&
       item.enumerable && strictlyPlainJson(item.value, visited, depth + 1);
   }) && (!array || Object.keys(value).length === value.length);

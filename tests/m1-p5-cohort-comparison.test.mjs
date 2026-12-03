@@ -133,3 +133,20 @@ test('paired census refuses forged goal, source version or seed metadata',()=>{
     assert.throws(()=>paired(candidate),/INVALID_CALIBRATION_EVIDENCE/);
   }
 });
+
+
+test('descriptive cohorts require the generator seed domain and shot conservation',()=>{
+  for(const seed of [null,'11',0,-1,1.5,0x100000000]){
+    const src=input();
+    const candidate={...src,seeds:[seed,...src.seeds.slice(1)],
+      results:[{...src.results[0],seed},...src.results.slice(1)]};
+    assert.throws(()=>compare(candidate,ref()),/INVALID_CALIBRATION_EVIDENCE/);
+  }
+  const impossible=input();
+  impossible.results[0].eventTotals.shots=99;
+  assert.throws(()=>compare(impossible,ref()),/INVALID_CALIBRATION_EVIDENCE/);
+  const boundary=input();
+  const candidate={...boundary,seeds:[0xffffffff,...boundary.seeds.slice(1)],
+    results:[{...boundary.results[0],seed:0xffffffff},...boundary.results.slice(1)]};
+  assert.equal(compare(candidate,ref()).seasonCount,4);
+});

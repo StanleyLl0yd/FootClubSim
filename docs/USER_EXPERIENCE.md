@@ -1,5 +1,7 @@
 # Russian-first interface and game flow (M0 proposal)
 
+Historical design proposal: the accepted preview manager configuration is defined by ADR-0003 (12 skills, 120 points, values 5–15). Preview acceptance was recorded in #488; see the current ROADMAP for implemented scope. The later navigation and feature proposals below are not evidence of M2/M3 implementation or release acceptance.
+
 The interface should feel like a detailed manager, not a console or match-viewing game. No 2D/3D pitch animation is in initial scope.
 
 ## Starting a new career: manager creation

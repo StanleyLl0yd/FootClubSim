@@ -43,7 +43,7 @@ Wikipedia article **text** is generally [CC BY-SA 4.0](https://creativecommons.o
 
 Practical future provenance record per *candidate* person: `wikipediaRevisionId`, `sourceUrl`, `observedOn`, `factType`, `effectiveFrom/effectiveTo` (or unknown), `sourceSection`, `separateOfficialCrosscheckUrl` (when needed), `rightsReview`, and independent `fictionalPersonId`. No bulk scraping or automatic Wikipedia-to-playable-roster conversion is authorized.
 
-**Outcome:** 16/16 club-section **Wikipedia research pointers**, **0/16 complete 2026-10-14 RPL registration datasets**, **0 independently cleared source-derived playable fact records**, **0 changes to the initial synthetic pack or current career saves**. Remain in M0 until [rights/rules #15](https://github.com/StanleyLl0yd/FootClubSim/issues/15), [roster work #91](https://github.com/StanleyLl0yd/FootClubSim/issues/91) and [two-pass M0 exit #2](https://github.com/StanleyLl0yd/FootClubSim/issues/2) gates are satisfied.
+**Outcome:** 16/16 club-section **Wikipedia research pointers**, **0/16 complete 2026-10-14 RPL registration datasets**, **0 independently cleared source-derived playable fact records**, **0 changes to the initial synthetic pack or current career saves**. M0 subsequently closed under [ADR-0010](adr/0010-m0-final-acceptance.md); the formal M2 [rights/rules #15](https://github.com/StanleyLl0yd/FootClubSim/issues/15) and [roster work #91](https://github.com/StanleyLl0yd/FootClubSim/issues/91) remain separate.
 
 ## 16 club head-coach leads and four recent transition leads
 

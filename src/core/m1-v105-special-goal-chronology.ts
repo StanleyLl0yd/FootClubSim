@@ -1,3 +1,4 @@
+import { snapshotReplayPrematch } from './match-contracts.js';
 import {sameCanonicalValue} from './canonical-value.js';
 import {isPlainJsonTree} from './plain-json-tree.js';
 import {simulateM1V103IntraphaseMedical,
@@ -57,6 +58,7 @@ export function simulateM1V105SpecialGoalChronology(
       intraphaseMedical,trustedDecisions].every(isPlainJsonTree)||
       !Array.isArray(trustedDecisions)||trustedDecisions.length>18)
     return {ok:false,error:'INVALID_INPUT'};
+  prematch=snapshotReplayPrematch(prematch);
   const physical=simulateM1V103IntraphaseMedical(prematch,policy,
     plannedCommands,checkpointMedical,intraphaseMedical,
     shotParameters,allowCheckpointIntraphaseReturn);

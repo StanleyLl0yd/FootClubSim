@@ -4,7 +4,8 @@ import {
   FIELD_ATTRIBUTE_KEYS, GOALKEEPER_ATTRIBUTE_KEYS,
   type Catalog, type MatchLineup, type MatchRosterRules,
 } from './model.js';
-import { isDenseDataArray } from './exact-data-shape.js';
+import { hasExactDataKeys, isDenseDataArray } from './exact-data-shape.js';
+import { isPlainJsonTree } from './plain-json-tree.js';
 import { RNG_VERSION } from './rng.js';
 import { validateTacticalPlan, type TacticalPlan } from './tactics.js';
 import { validateCatalog, validateLineup, type ValidationError } from './validation.js';
@@ -108,27 +109,72 @@ function hasDataFields(value: unknown, fields: readonly string[]): boolean {
   });
 }
 
+const verifiedReplayCatalogs = new WeakSet<Catalog>();
+
+function hasCatalogShape(catalog: Catalog): boolean {
+  if (!hasDataFields(catalog, CATALOG_FIELDS) ||
+      !isDenseDataArray(catalog.players, 2048) ||
+      !isDenseDataArray(catalog.clubs, 64)) return false;
+  for (const player of catalog.players) {
+    if (!hasDataFields(player, PLAYER_FIELDS) || typeof player.id !== 'string' ||
+        typeof player.displayName !== 'string' ||
+        !hasDataFields(player.attributes, ATTRIBUTE_FIELDS)) return false;
+  }
+  for (const club of catalog.clubs) {
+    if (!hasDataFields(club, CLUB_FIELDS) || typeof club.id !== 'string' ||
+        typeof club.displayName !== 'string' ||
+        !isDenseDataArray(club.registeredPlayerIds, 128)) return false;
+    for (const id of club.registeredPlayerIds) {
+      if (!isStableId(id)) return false;
+    }
+  }
+  return true;
+}
+
+/** Optimization only: normal admission remains authoritative when no snapshot is made. */
+export function snapshotReplayPrematch(input: unknown): unknown {
+  if (!isRecord(input) || !hasExactDataKeys(input, MATCH_FIELDS)) return input;
+  const catalog = input.catalog as Catalog;
+  if (verifiedReplayCatalogs.has(catalog)) return input;
+  if (!hasCatalogShape(catalog) || !isPlainJsonTree(catalog)) return input;
+  try {
+    const encoded = JSON.stringify(catalog);
+    if (encoded.length > 10_000_000) return input;
+    const owned = JSON.parse(encoded) as Catalog;
+    if (!hasCatalogShape(owned) || validateCatalog(owned).length) return input;
+    // Only the privately decoded, validated catalog may receive the replay proof.
+    for (const player of owned.players) {
+      Object.freeze(player.attributes);
+      Object.freeze(player);
+    }
+    for (const club of owned.clubs) {
+      Object.freeze(club.registeredPlayerIds);
+      Object.freeze(club);
+    }
+    Object.freeze(owned.players);
+    Object.freeze(owned.clubs);
+    Object.freeze(owned);
+    verifiedReplayCatalogs.add(owned);
+    return { ...input, catalog: owned };
+  } catch {
+    return input;
+  }
+}
+
 /** Bound collection work and reject unsafe data descriptors before typed validators. */
 function hasBasicMatchShape(input: MatchLedgerInput): boolean {
   if (!hasDataFields(input, MATCH_FIELDS)) return false;
   const { fixture, catalog, homeLineup, awayLineup, homeTactics, awayTactics, rosterRules } = input;
-  if (!hasDataFields(fixture, FIXTURE_FIELDS) || !hasDataFields(catalog, CATALOG_FIELDS) ||
+  if (!hasDataFields(fixture, FIXTURE_FIELDS) ||
+      (!verifiedReplayCatalogs.has(catalog) && !hasCatalogShape(catalog)) ||
       !hasDataFields(homeLineup, LINEUP_FIELDS) || !hasDataFields(awayLineup, LINEUP_FIELDS) ||
       !hasDataFields(homeTactics, TACTICS_FIELDS) || !hasDataFields(awayTactics, TACTICS_FIELDS) ||
       !hasDataFields(rosterRules, ROSTER_FIELDS) ||
-      !isDenseDataArray(catalog.players, 2048) || !isDenseDataArray(catalog.clubs, 64) ||
       !isDenseDataArray(homeLineup.starters, 11) || !isDenseDataArray(homeLineup.bench, 128) ||
       !isDenseDataArray(awayLineup.starters, 11) || !isDenseDataArray(awayLineup.bench, 128)) return false;
-
-  for (const player of catalog.players) {
-    if (!hasDataFields(player, PLAYER_FIELDS) || typeof player.displayName !== 'string' ||
-        !hasDataFields(player.attributes, ATTRIBUTE_FIELDS)) return false;
-  }
-  for (const club of catalog.clubs) {
-    if (!hasDataFields(club, CLUB_FIELDS) || typeof club.displayName !== 'string' ||
-        !isDenseDataArray(club.registeredPlayerIds, 128)) return false;
-    for (const id of club.registeredPlayerIds) {
-      if (!isStableId(id)) return false;
+  for (const lineup of [homeLineup, awayLineup]) {
+    for (const ids of [lineup.starters, lineup.bench]) {
+      for (const id of ids) if (typeof id !== 'string') return false;
     }
   }
   return true;
@@ -173,8 +219,7 @@ export function deriveMatchLedger(input: MatchLedgerInput): MatchLedgerResult {
   }
   errors.push(...validateTacticalPlan(input.homeTactics, fixture.homeClubId));
   errors.push(...validateTacticalPlan(input.awayTactics, fixture.awayClubId));
-  const catalogErrors = validateCatalog(catalog);
-  errors.push(...catalogErrors);
+  if (!verifiedReplayCatalogs.has(catalog)) errors.push(...validateCatalog(catalog));
   const homeClub = catalog.clubs.find(club => club.id === fixture.homeClubId);
   const awayClub = catalog.clubs.find(club => club.id === fixture.awayClubId);
   if (!homeClub || !awayClub) errors.push(fail('UNKNOWN_FIXTURE_CLUB', 'fixture'));

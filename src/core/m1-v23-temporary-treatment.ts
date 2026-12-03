@@ -1,3 +1,4 @@
+import { snapshotReplayPrematch } from './match-contracts.js';
 import { sameCanonicalValue } from './canonical-value.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS,
   M1_CLOCK_END_SECONDS, startM1Clock,
@@ -344,7 +345,7 @@ function simulateTreatmentCore(
         commandText.length > 1_000_000 || inPlayText.length > 1_000_000) {
       return fail('INVALID_SOURCE');
     }
-    input = JSON.parse(encoded) as M1PrematchInput;
+    input = snapshotReplayPrematch(JSON.parse(encoded)) as M1PrematchInput;
     requested = JSON.parse(commandText) as unknown;
     additional = JSON.parse(inPlayText) as unknown;
   } catch {

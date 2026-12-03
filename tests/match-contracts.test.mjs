@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSyntheticRplScaleCatalog, defaultSyntheticLineup } from '../dist/core/synthetic.js';
 import { generateDoubleRoundRobin } from '../dist/core/fixtures.js';
-import { MATCH_LEDGER_VERSION, M0_ENGINE_VERSION, M0_RULES_PACK_ID, M0_RULES_PACK_VERSION, deriveMatchLedger } from '../dist/core/match-contracts.js';
+import { MATCH_LEDGER_VERSION, M0_ENGINE_VERSION, M0_RULES_PACK_ID, M0_RULES_PACK_VERSION, deriveMatchLedger, snapshotReplayPrematch } from '../dist/core/match-contracts.js';
 import { RNG_VERSION } from '../dist/core/rng.js';
 import { defaultTacticalPlan } from '../dist/core/tactics.js';
 
@@ -298,4 +298,62 @@ test('direct M0 prematch boundary rejects consumed accessors and malformed array
     ...base, fixture: Object.freeze(Object.assign(Object.create(null), fixture)),
     catalog: { ...catalog, historicalMetadata: 'ignored' },
   }), deriveMatchLedger(base));
+});
+
+test('replay catalog proof belongs only to a validated immutable owned copy', () => {
+  const { events, ...source } = structuredClone(base);
+  const snapshot = snapshotReplayPrematch(source);
+  assert.notStrictEqual(snapshot, source);
+  assert.notStrictEqual(snapshot.catalog, source.catalog);
+  assert.deepEqual(snapshot, source);
+  assert.strictEqual(snapshotReplayPrematch(snapshot), snapshot);
+  for (const object of [snapshot.catalog, snapshot.catalog.players,
+    snapshot.catalog.clubs, snapshot.catalog.players[0],
+    snapshot.catalog.players[0].attributes, snapshot.catalog.clubs[0],
+    snapshot.catalog.clubs[0].registeredPlayerIds]) {
+    assert.equal(Object.isFrozen(object), true);
+  }
+  assert.equal(Object.isFrozen(source.catalog), false);
+  assert.equal(Object.isFrozen(source.catalog.players[0].attributes), false);
+  assert.throws(() => { snapshot.catalog.players[0].attributes.finishing = 0; }, TypeError);
+  assert.throws(() => { snapshot.catalog.clubs[0].registeredPlayerIds[0] = 'other'; }, TypeError);
+  assert.deepEqual(deriveMatchLedger({ ...snapshot, events }), deriveMatchLedger(base));
+  source.catalog.players[0].attributes.finishing = 0;
+  assert.equal(deriveMatchLedger({ ...source, events }).ok, false);
+  assert.strictEqual(snapshotReplayPrematch(source), source);
+  assert.deepEqual(deriveMatchLedger({ ...snapshot, events }), deriveMatchLedger(base));
+  const shallow = structuredClone(base);
+  Object.freeze(shallow.catalog);
+  assert.equal(deriveMatchLedger(shallow).ok, true);
+  shallow.catalog.players[0].attributes.finishing = 0;
+  assert.equal(deriveMatchLedger(shallow).ok, false);
+  assert.equal(deriveMatchLedger({ ...snapshot, events, rngSeed: 0 }).ok, false);
+  assert.equal(deriveMatchLedger({ ...snapshot, events,
+    homeLineup: { ...snapshot.homeLineup, starters: [] } }).ok, false);
+});
+
+test('snapshot fallback never invokes a getter or blesses invalid catalog shapes', () => {
+  const { events, ...source } = structuredClone(base);
+  let reads = 0;
+  const hostile = structuredClone(source);
+  Object.defineProperty(hostile.catalog.players[0].attributes, 'finishing', {
+    enumerable: true, get() { reads++; throw new Error('Untrusted getter invoked'); },
+  });
+  assert.strictEqual(snapshotReplayPrematch(hostile), hostile);
+  assert.equal(deriveMatchLedger({ ...hostile, events }).ok, false);
+  const metadata = structuredClone(source);
+  Object.defineProperty(metadata.catalog, 'unused', {
+    enumerable: true, get() { reads++; throw new Error('Ignored getter invoked'); },
+  });
+  assert.strictEqual(snapshotReplayPrematch(metadata), metadata);
+  assert.equal(deriveMatchLedger({ ...metadata, events }).ok, true);
+  assert.equal(reads, 0);
+  const alias = structuredClone(source);
+  alias.catalog.players[1].attributes = alias.catalog.players[0].attributes;
+  assert.strictEqual(snapshotReplayPrematch(alias), alias);
+  assert.equal(deriveMatchLedger({ ...alias, events }).ok, true);
+  const bad = structuredClone(source);
+  bad.catalog.players[0].id = { toString: null, valueOf: null };
+  assert.strictEqual(snapshotReplayPrematch(bad), bad);
+  assert.equal(deriveMatchLedger({ ...bad, events }).ok, false);
 });

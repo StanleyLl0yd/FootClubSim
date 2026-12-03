@@ -16,12 +16,16 @@ if (!executable || !baseUrl ||
     !/^http:\/\/127\.0\.0\.1:[0-9]+\/examples\/m1-v37-process-restart\.html$/.test(baseUrl)) {
   throw new Error('Usage: node scripts/m1-v37-cdp-restart.mjs CHROME http://127.0.0.1:5173/examples/m1-v37-process-restart.html');
 }
+class ExplicitBrowserFailure extends Error {}
 async function until(fn, label, timeout = 60_000) {
   const deadline = Date.now() + timeout;
   let last;
   while (Date.now() < deadline) {
     try { const result = await fn(); if (result) return result; }
-    catch (e) { last = e; }
+    catch (error) {
+      if (error instanceof ExplicitBrowserFailure) throw error;
+      last = error;
+    }
     await sleep(250);
   }
   throw new Error('Timeout: ' + label + (last ? ': ' + String(last) : ''));
@@ -66,6 +70,15 @@ function killGroup(processHandle) {
   try { process.kill(-processHandle.pid, 'SIGKILL'); }
   catch { processHandle.kill('SIGKILL'); }
 }
+async function killObservedBrowser(browser, label) {
+  if (!browser.pid || browser.exitCode !== null || browser.signalCode !== null)
+    throw new Error('Browser exited before required SIGKILL: ' + label);
+  process.kill(-browser.pid, 'SIGKILL');
+  await until(() => browser.exitCode !== null || browser.signalCode !== null,
+    label + ' browser exit', 10_000);
+  if (browser.signalCode !== 'SIGKILL')
+    throw new Error('Required SIGKILL not observed: ' + label);
+}
 const profile = await mkdtemp(join(tmpdir(), 'footclubsim-m1-v37-'));
 let current = null;
 async function launch(stage) {
@@ -108,7 +121,7 @@ async function launch(stage) {
     const status = reply.result?.value;
     if (typeof status !== 'string') return false;
     if (status.startsWith('M1_V37_RESTART_FAIL:'))
-      throw new Error(status);
+      throw new ExplicitBrowserFailure(status);
     return status === expected;
   }, 'real Chrome ' + expected, 120_000);
   console.log('PASS: ' + expected);
@@ -117,10 +130,8 @@ try {
   await launch('commit');
   // Terminate the entire browser process group, not the server or OS.
   const first = current.browser;
+  await killObservedBrowser(first, 'committed');
   current.cdp?.socket.close();
-  killGroup(first);
-  await until(() => first.exitCode !== null || first.signalCode !== null,
-    'killed browser exit', 10_000);
   current = null;
   // Start a fresh Chrome instance with EXACTLY the previous profile.
   await launch('verify');

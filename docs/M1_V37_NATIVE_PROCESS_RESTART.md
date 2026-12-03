@@ -14,6 +14,8 @@ The CDP driver waits for an exact post-commit readiness marker, sends
 a **new Chromium process with the same profile**, loads the M0 career and
 performs a complete source-replayed schema-6 journal load. The expected
 revision, fixture, RNG counts and command ID must all survive.
+The current driver also requires the observed browser exit signal to be
+SIGKILL, rather than accepting an unrelated browser exit.
 
 This proves only that **one acknowledged transaction** survives that
 particular hosted Chromium process restart. It does NOT model power loss,

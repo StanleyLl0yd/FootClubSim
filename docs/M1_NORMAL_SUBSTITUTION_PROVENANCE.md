@@ -1,5 +1,7 @@
 # M1 P3: normal substitutions, source-limited 2026/27 subset
 
+**Historical prototype scope.** The limitations and original open-gate statements below describe this isolated version, not the current integrated playable source. See [ADR-0013](adr/0013-m1-game-first-acceptance.md) and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) for accepted M1 fictional gameplay and deferred external-authority or rare-rule exceptions. These decisions do not certify official RPL/IFAB compliance or external medical/referee claims. M1 exit audits and M2 remain separate.
+
 **Status: implemented as an isolated headless acceptance prototype, NOT complete RPL/IFAB execution or a playable match.** Date checked: 2026-10-15. No external real-person or registration records are imported.
 
 ## Normative references and frozen scope

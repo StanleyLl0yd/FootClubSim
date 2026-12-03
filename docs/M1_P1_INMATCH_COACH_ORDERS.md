@@ -1,5 +1,7 @@
 # M1 P1: source-replayed in-match coaching instructions
 
+**Historical implementation scope.** This note describes the original in-match order and pause increment, before the later durable pause contract. See [durable pause checkpoints](M1_P1_DURABLE_PAUSE_CHECKPOINTS.md) and the [current acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) for the later P1 acceptance; neither this increment nor P1 closure completes the M1 exit audits.
+
 The playable `M1LeagueSeason` now schedules a real coach order **after
 kickoff**, rather than modifying only the prematch tactical snapshot. A
 manager selects a virtual 15/30/45/60/75/85-minute change, new formation,

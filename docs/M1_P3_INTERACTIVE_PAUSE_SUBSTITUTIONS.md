@@ -1,5 +1,7 @@
 # M1 P3: interactive referee-authorized substitutions
 
+**Historical integration scope.** This increment alone did not establish P3 acceptance. The later [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) records accepted fictional source replay, medical and disciplinary behavior and both-team chronology under ADR-0013. Official M2 rules and the M1 exit audits remain separate.
+
 The playable browser manager may now substitute one player at a virtual
 in-match pause, using the **same source** as automatic matches, earlier
 tactical orders and physical on-field XI. A coaching pause alone is not a

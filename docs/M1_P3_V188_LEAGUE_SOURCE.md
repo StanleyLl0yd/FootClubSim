@@ -1,5 +1,7 @@
 # M1 P3-4 — v188 full two-team source journal (partial)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 The versioned v188 journal walks all 240 synthetic fixtures across 30
 rounds, not just 30 chosen-club fixtures. Each match is admitted from the
 same causal v184 referee/medical source and its v105 physical XI result.

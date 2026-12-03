@@ -23,9 +23,9 @@ jobs:
         run: |
           set -euo pipefail
           git worktree add --detach "$RUNNER_TEMP/a05-base" 289d1f139f2e78edc725444fb7ebddf5063f2f23
-          git worktree add --detach "$RUNNER_TEMP/a05-head" f68250d4513a94764ce1e1c69108aa6ffd48ea5c
+          git worktree add --detach "$RUNNER_TEMP/a05-head" e813c3769b4cc9093ccc3f18e720033f6ddaad5d
           test "$(git -C "$RUNNER_TEMP/a05-base" rev-parse HEAD)" = "289d1f139f2e78edc725444fb7ebddf5063f2f23"
-          test "$(git -C "$RUNNER_TEMP/a05-head" rev-parse HEAD)" = "f68250d4513a94764ce1e1c69108aa6ffd48ea5c"
+          test "$(git -C "$RUNNER_TEMP/a05-head" rev-parse HEAD)" = "e813c3769b4cc9093ccc3f18e720033f6ddaad5d"
           cmp "$RUNNER_TEMP/a05-base/package-lock.json" "$RUNNER_TEMP/a05-head/package-lock.json"
           cmp package-lock.json "$RUNNER_TEMP/a05-base/package-lock.json"
           npm ci --ignore-scripts --no-audit --no-fund
@@ -33,6 +33,7 @@ jobs:
             dir="$RUNNER_TEMP/a05-$variant"
             ln -s "$GITHUB_WORKSPACE/node_modules" "$dir/node_modules"
             (cd "$dir" && npm run build:core)
+            (cd "$dir" && node --test tests/match-contracts.test.mjs)
           done
       - name: Compare exact outputs and bounded timing (not release SLA)
         shell: bash
@@ -47,7 +48,7 @@ jobs:
           const rows=readFileSync(process.argv[2],'utf8').trim().split('\n').map(JSON.parse);
           assert.deepEqual(rows.map(r=>r.variant),['base','head','head','base']);
           assert.ok(rows.every(r=>r.digest===rows[0].digest&&r.revision===8));
-          for(const k of ['ledgerMs','clockMs','prepareMs','applyMs','replayMs']){
+          for(const k of ['ledgerMs','clockMs','snapshotClockMs','prepareMs','applyMs','replayMs']){
             const mean=v=>rows.filter(r=>r.variant===v).reduce((s,r)=>s+r[k],0)/2;
             console.log(JSON.stringify({metric:k,baselineMs:mean('base'),candidateMs:mean('head'),ratio:mean('head')/mean('base')}));
           }

@@ -10,7 +10,7 @@ const {createSyntheticRplScaleCatalog,defaultSyntheticLineup}=await load('synthe
 const {generateDoubleRoundRobin}=await load('fixtures');
 const {defaultTacticalPlan}=await load('tactics');
 const {MATCH_LEDGER_VERSION,M0_ENGINE_VERSION,M0_RULES_PACK_ID,
-  M0_RULES_PACK_VERSION,deriveMatchLedger}=await load('match-contracts');
+  M0_RULES_PACK_VERSION,deriveMatchLedger,snapshotReplayPrematch}=await load('match-contracts');
 const {M1_ENGINE_VERSION,startM1Clock}=await load('m1-clock');
 const {RNG_VERSION}=await load('rng');
 const {createInitialCareer}=await load('save');
@@ -31,7 +31,7 @@ const prematch={schemaVersion:MATCH_LEDGER_VERSION,engineVersion:M1_ENGINE_VERSI
 const ledger={...prematch,engineVersion:M0_ENGINE_VERSION,
   events:[{id:'profile-end',sequence:1,elapsedSeconds:5400,type:'full-time'}]};
 const hash=createHash('sha256');
-function sample(fn,iterations){
+function sample(fn,iterations,includeDigest=true){
   const first=fn();
   assert.equal(first.ok,true);
   for(let i=0;i<50;i++)assert.equal(fn().ok,true);
@@ -43,11 +43,13 @@ function sample(fn,iterations){
   }
   const elapsed=performance.now()-started;
   assert.deepEqual(result,first);
-  hash.update(JSON.stringify(result));
+  if(includeDigest)hash.update(JSON.stringify(result));
   return elapsed;
 }
 const ledgerMs=sample(()=>deriveMatchLedger(ledger),1000);
 const clockMs=sample(()=>startM1Clock(prematch),1000);
+const snapshot=snapshotReplayPrematch?.(prematch)??prematch;
+const snapshotClockMs=sample(()=>startM1Clock(snapshot),1000,false);
 const initial=createInitialCareer(catalog,catalog.clubs[0].id,11,'a05-profile');
 const started=startM1V188LeagueJournal(initial);
 assert.equal(started.ok,true);
@@ -71,4 +73,4 @@ assert.equal(replay.ok,true);
 assert.deepEqual(replay.journal,journal);
 hash.update(JSON.stringify(journal));
 console.log(JSON.stringify({variant,node:process.version,revision:journal.revision,
-  digest:hash.digest('hex'),ledgerMs,clockMs,prepareMs,applyMs,replayMs}));
+  digest:hash.digest('hex'),ledgerMs,clockMs,snapshotClockMs,prepareMs,applyMs,replayMs}));

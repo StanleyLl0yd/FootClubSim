@@ -3,6 +3,8 @@
 Date: 2026-11-05
 Status: owner-approved direction; formal M1/M2 milestone acceptance unchanged
 
+**Historical baseline:** the context below describes November 5. Subsequent owner-approved [ADR-0012](0012-owner-approved-architecture-evolution.md) and [ADR-0013](0013-m1-game-first-acceptance.md) control architecture and M1 exit respectively; the P3/P5 functional matrix is now 9/9 accepted, with both M1 exit audits pending.
+
 ## Context
 
 M1's simulation detail grew much faster than its player-facing application. The protected main can replay a complete 240-match two-team fictional season, but the browser's main screen still exposes disconnected technical playtests. The nine-block technical closure matrix remains 1/9 accepted; a green internal test cannot substitute for a usable game.

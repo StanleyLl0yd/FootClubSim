@@ -1,6 +1,6 @@
 # M0 «Лига приколов»: preliminary parody-brand collision screening (2026-10-14)
 
-**Historical snapshot:** M0 subsequently closed on 2026-10-15 under [ADR-0010](adr/0010-m0-final-acceptance.md) and [exit #2](https://github.com/StanleyLl0yd/FootClubSim/issues/2). Earlier pending M0 approvals below are superseded by that acceptance; M2/M3/release constraints remain open and M1 is not authorized.
+**Historical snapshot:** M0 subsequently closed on 2026-10-15 under [ADR-0010](adr/0010-m0-final-acceptance.md) and [exit #2](https://github.com/StanleyLl0yd/FootClubSim/issues/2). Earlier pending M0 approvals below are superseded by that acceptance; M1 was subsequently authorized under the current game-first scope. On November 10 the owner closed [#87](https://github.com/StanleyLl0yd/FootClubSim/issues/87), explicitly requiring no further legal review of the approved original names and badges. The historical proposed brand-screening follow-ups below are not an outstanding #87 task or an independent legal opinion. Third-party roster/data/publicity rights, sporting rules and normal M2 UI accessibility remain separate.
 
 **Status: PRELIMINARY PUBLIC-WEB NAME SEARCH ONLY. NOT LEGAL, TRADEMARK OR RELEASE CLEARANCE.** The owner approved all 16 names and original three-ring badge concepts. Do **not** rename, alter palettes or silently replace an approved identity based on these observations. This file is part of the M0 original-content **risk inventory**, not a change to M0 gameplay, RPL registration, M2 personnel or release rights.
 
@@ -46,4 +46,4 @@ Neither lead establishes that the owner's distinct creative badge, parody narrat
 4. Separately screen later M2 player/staff parody names and generated biographies, media and minors; copyright, publicity and database rights are **not** solved by approving an invented surname.
 5. Require a signed, versioned release rights decision before publishing. Neither a public-repo scan nor this web search grants trademark approval or completes M0's original-brand rights acceptance.
 
-The existing `fictional-rpl-scale` 16-club/368-player **M0 synthetic pack** remains separate and unchanged, as do revision-0 saves and the 46 approved «Надир» fictional identities. M0 remains OPEN and M1 requires separate authorization.
+The existing `fictional-rpl-scale` 16-club/368-player **M0 synthetic pack** remains separate and unchanged, as do revision-0 saves and the 46 approved «Надир» fictional identities. M0 is CLOSED; M1 was subsequently authorized, and the M1/M2 exit gates remain OPEN.

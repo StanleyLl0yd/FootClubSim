@@ -58,3 +58,19 @@ test('v106 exact source shard 0 regenerates pinned totals and digests',()=>{
   assert.throws(()=>replayM1V106Shard(-1),/V106_INVALID_GROUP/);
   assert.throws(()=>replayM1V106Shard(16),/V106_INVALID_GROUP/);
 });
+
+test('v106 rejects coordinated changes to observed totals, jobs and digests',()=>{
+  for(const change of [
+    x=>{for(const row of [x.shards[0].totals.candidateA,x.observedTotals.candidateA]){
+      row.shots++;row.offTarget++;
+    }},
+    x=>{x.shards[0].sourceJobId++;},
+    x=>{x.shards[0].digests.candidateA='0'.repeat(64);},
+  ]){
+    const forged=structuredClone(evidence);
+    change(forged);
+    assert.throws(()=>summarizeM1V106Evidence(forged),/V106_OBSERVED_EVIDENCE_DRIFT/);
+  }
+  const reordered=Object.fromEntries(Object.entries(evidence).reverse());
+  assert.deepEqual(summarizeM1V106Evidence(reordered),summarizeM1V106Evidence());
+});

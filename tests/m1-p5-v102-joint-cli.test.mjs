@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import evidence from '../data/m1-p5-v102-v100-shard-evidence.json' with {type:'json'};
 import {summarizeM1V102JointGap}
   from '../scripts/m1-p5-v102-joint-gap.mjs';
 
@@ -22,4 +23,18 @@ test('v102 source-based density gap is derived, not an acceptance flag',()=>{
   assert.equal(observed.xgReferenceAvailable,false);
   assert.equal(observed.holdout2024_25Used,false);
   assert.equal(observed.releaseCalibrationAccepted,false);
+});
+
+test('v102 pins the observed archival snapshot, including group 5 digest',()=>{
+  const reordered=Object.fromEntries(Object.entries(evidence).reverse());
+  assert.deepEqual(summarizeM1V102JointGap(reordered),
+    summarizeM1V102JointGap());
+  const forged=structuredClone(evidence);
+  forged.shards[5].digestSha256='d8ea56376b07ced90abcea610218e8df9a0200c66992aae53e8cd77ce0d03e0d';
+  assert.throws(()=>summarizeM1V102JointGap(forged),/V102_OBSERVED_EVIDENCE_DRIFT/);
+  const coordinated=structuredClone(evidence);
+  coordinated.shards[0].shots++;
+  coordinated.observedModelTotals.shots++;
+  coordinated.observedModelTotals.offTarget++;
+  assert.throws(()=>summarizeM1V102JointGap(coordinated),/V102_OBSERVED_EVIDENCE_DRIFT/);
 });

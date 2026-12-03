@@ -15,7 +15,9 @@ export class M1V188PauseStoreError extends Error{
   }
 }
 const fail=(code:M1V188PauseStoreCode)=>new M1V188PauseStoreError(code);
-const quota=(e:DOMException|null)=>e?.name==='QuotaExceededError';
+const storageCode=(e:unknown):M1V188PauseStoreCode=>
+  e instanceof DOMException&&e.name==='QuotaExceededError'?
+    'QUOTA_EXCEEDED':'STORAGE_FAILED';
 async function open():Promise<IDBDatabase>{
   if(typeof indexedDB==='undefined')throw fail('UNAVAILABLE');
   return new Promise((resolve,reject)=>{
@@ -46,18 +48,17 @@ async function transact<T>(mode:IDBTransactionMode,
     return await new Promise<T>((resolve,reject)=>{
       let tx:IDBTransaction;
       try{tx=db.transaction(STORE,mode);}
-      catch{reject(fail('STORAGE_FAILED'));return;}
+      catch(e){reject(fail(storageCode(e)));return;}
       let result:T|undefined,code:M1V188PauseStoreCode|null=null;
       const abort=(why:M1V188PauseStoreCode)=>{
         code=why;try{tx.abort();}catch{reject(fail(why));}
       };
       tx.oncomplete=()=>result===undefined?
         reject(fail('STORAGE_FAILED')):resolve(result);
-      tx.onabort=()=>reject(fail(code??(quota(tx.error)?
-        'QUOTA_EXCEEDED':'STORAGE_FAILED')));
+      tx.onabort=()=>reject(fail(code??storageCode(tx.error)));
       tx.onerror=()=>{};
       try{work(tx.objectStore(STORE),v=>{result=v;},abort);}
-      catch{abort('STORAGE_FAILED');}
+      catch(e){abort(storageCode(e));}
     });
   }finally{db.close();}
 }
@@ -89,8 +90,10 @@ export async function saveM1V188PauseDraft(
         }
         done(true);return;
       }
-      const put=store.put(draft,draft.careerId);
-      put.onsuccess=()=>done(true);
+      try{
+        const put=store.put(draft,draft.careerId);
+        put.onsuccess=()=>done(true);
+      }catch(e){abort(storageCode(e));}
     };
   });
 }
@@ -120,8 +123,10 @@ export async function clearM1V188PauseDraft(
           prior.expectedRevision===revision&&prior.pauseMinute>minute){
         done(true);return;
       }
-      const del=store.delete(careerId);
-      del.onsuccess=()=>done(true);
+      try{
+        const del=store.delete(careerId);
+        del.onsuccess=()=>done(true);
+      }catch(e){abort(storageCode(e));}
     };
   });
 }

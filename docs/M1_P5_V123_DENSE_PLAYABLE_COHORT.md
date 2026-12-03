@@ -1,7 +1,9 @@
 # M1 P5 v123 — independently observed **dense playable** distribution
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 The earlier frozen v81/v104 studies cover separate research models;
-v119 measures the current **18-shot-slot v8 playable implementation**.
+v119 measures the historical **18-shot-slot v8 playable implementation**.
 v123 measures the new **v105 54-slot** engine through the **same
 source-verified schema-120 career append** used by the opt-in v120
 browser. Its input is a locked fictional M0 catalog and a deterministic

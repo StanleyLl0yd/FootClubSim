@@ -55,3 +55,26 @@ as the only legal preflight for ordinary outfield returns; exceptions
 are excluded. No M0, v3–v22, browser, journal or persisted career
 schema changes. P3 #29, P4 #30, P5 #31 and exit #3 stay OPEN.
 M2 remains prohibited. Full two-pass audit has not been executed.
+
+## Versioned wall chronology correction (2026-12-03)
+
+The original schema-1 replay can emit decreasing wall seconds when a foul
+substitution precedes same-checkpoint treatment, or admit two goal boards
+against a zero goal pause by using the following foul's duration. Both cases
+were reproduced in hosted synthetic tests. Schema 1 is retained strictly for
+historical source compatibility, not evidence of valid wall chronology.
+
+The explicitly selected `simulateM1V23RefereeWithTreatmentV2` and
+`verifyM1V23RefereeWithTreatmentV2` use schema 2 and a distinct rules ID.
+Goal-restart changes are checked against the goal pause; medical events
+ordered after a foul replacement use the replacement's wall time before
+restart. Running and wall time, including accumulated stopped-wall time,
+must be nondecreasing. No shot, roster, or RNG reinterpretation is allowed.
+A zero-duration pause may reject an otherwise historically admitted group.
+
+Existing v23/v29/v24/v26/v31/v32 and unified-source callers keep schema 1.
+The v188 journal separately replays v105 and derives v179 clocks; this
+increment does not select schema 2 for gameplay, migrate a save, modify
+frozen evidence, or establish whole-chain chronology acceptance. Any later
+adoption requires an explicitly versioned source/career boundary and new
+compatibility evidence. The two-pass M1 audit remains open.

@@ -17,6 +17,9 @@ import { isPlainJsonTree } from './plain-json-tree.js';
 export const M1_V23_REFEREE_SCHEMA = 1 as const;
 export const M1_V23_REFEREE_RULES =
   'ifab-2026-27-internal-foul-coach-treatment-subset' as const;
+export const M1_V23_REFEREE_SCHEMA_V2 = 2 as const;
+export const M1_V23_REFEREE_RULES_V2 =
+  'ifab-2026-27-internal-foul-coach-treatment-wall-chronology-v2' as const;
 export type M1V23RefereeError =
   'INVALID_SOURCE' | 'INVALID_INTERVAL' | 'UNSUPPORTED_COMMAND' |
   'SOURCE_MATCH_REJECTED' | 'MISSING_INTERNAL_STOPPAGE' |
@@ -77,6 +80,13 @@ export type M1V23RefereeRun =
     generatedDisciplineAndPenaltiesSupported:false;
     internallyVerifiedFoulStoppageCoachingSupported:true;
   }>;
+export type M1V23RefereeRunV2 =
+  | Extract<M1V23RefereeRun,{ok:false}>
+  | Readonly<Omit<Extract<M1V23RefereeRun,{ok:true}>,
+    'schemaVersion'|'rulesId'>&{
+      schemaVersion:typeof M1_V23_REFEREE_SCHEMA_V2;
+      rulesId:typeof M1_V23_REFEREE_RULES_V2;
+    }>;
 const fail=(error:M1V23RefereeError):M1V23RefereeRun=>({ok:false,error});
 const record=(v:unknown):v is Record<string,unknown>=>
   v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -138,8 +148,8 @@ export interface M1V23SourceRejectionTrace {
   shotOnTargetCount?: number;
   openPlayGoals?: number;
 }
-export function simulateM1V23RefereeWithTreatment(
-  prematch:unknown,policy:unknown,commands:unknown=[],
+function simulateRefereeWithTreatment(
+  chronologyV2:boolean,prematch:unknown,policy:unknown,commands:unknown=[],
   medicalActions:unknown=[],goalPauseWallSeconds:unknown=0,
   halfTimeWallSeconds:unknown=900,foulStopSeconds:unknown=[],
   foulPauseWallSeconds:unknown=20,
@@ -419,8 +429,9 @@ export function simulateM1V23RefereeWithTreatment(
     if(time!==2700){
       const count={home:0,away:0};
       for(const change of group)count[change.side]++;
-      const duration=foulTimes.has(time)?foulPauseWallSeconds:
-        goalPauseWallSeconds;
+      // The goal branch consumes this group before the same-second foul.
+      const duration=chronologyV2&&goalRestarts.has(time)?goalPauseWallSeconds:
+        foulTimes.has(time)?foulPauseWallSeconds:goalPauseWallSeconds;
       if(Math.max(count.home,count.away)-1>(duration as number)){
         return fail('STOPPAGE_TOO_SHORT');
       }
@@ -434,6 +445,7 @@ export function simulateM1V23RefereeWithTreatment(
   const foulSeen=new Set<number>();
   let pendingFoulRestart:{
     time:number; beneficiary:string; sourceId:string|null;
+    substitutionEndWall:number|null;
   }|null=null;
   const opportunities={home:new Set<number>(),away:new Set<number>()};
   const halfChanges={home:0,away:0};
@@ -589,6 +601,9 @@ export function simulateM1V23RefereeWithTreatment(
           pendingFoulRestart.time!==time){
         return fail('ROSTER_REPLAY_MISMATCH');
       }
+      if(chronologyV2){
+        pendingFoulRestart.substitutionEndWall=wall+(foulPauseWallSeconds as number);
+      }
       continue;
     }
     if(!advance(event.elapsedSeconds))return fail('ROSTER_REPLAY_MISMATCH');
@@ -670,6 +685,7 @@ export function simulateM1V23RefereeWithTreatment(
         pendingFoulRestart={
           time:running,sourceId:event.id,
           beneficiary:side==='home'?f.awayClubId:f.homeClubId,
+          substitutionEndWall:null,
         };
       }
       continue;
@@ -694,7 +710,12 @@ export function simulateM1V23RefereeWithTreatment(
         xi.add(action.playerId);
         if(xi.size>11)return fail('ROSTER_REPLAY_MISMATCH');
       }
-      emit(action.kind,running,wall,event.id,action.teamId,action.playerId);
+      // Keep the source's availability-before-medical roster order.
+      // Same-checkpoint treatment after a replacement is emitted at the
+      // end of that foul pause, before the restart at the same wall time.
+      const medicalWall=chronologyV2&&pendingFoulRestart?.time===running?
+        pendingFoulRestart.substitutionEndWall??wall:wall;
+      emit(action.kind,running,medicalWall,event.id,action.teamId,action.playerId);
       continue;
     }
     if(event.type!=='shot')return fail('UNSUPPORTED_SOURCE_EVENT');
@@ -765,6 +786,14 @@ export function simulateM1V23RefereeWithTreatment(
       opportunities.home.size>3||opportunities.away.size>3){
     return fail('ROSTER_REPLAY_MISMATCH');
   }
+  if(chronologyV2&&events.some((event,index)=>{
+    const prior=events[index-1];
+    return prior!==undefined&&
+      (event.runningSeconds<prior.runningSeconds||
+        event.wallSeconds<prior.wallSeconds||
+        event.wallSeconds-event.runningSeconds<
+          prior.wallSeconds-prior.runningSeconds);
+  }))return fail('ROSTER_REPLAY_MISMATCH');
   if (trace) {
     // Source v8 has shot xG; legacy v23 timeline intentionally omits it.
     // This opt-in trace does not change any saved game or return schema.
@@ -798,6 +827,25 @@ export function simulateM1V23RefereeWithTreatment(
     internallyVerifiedFoulStoppageCoachingSupported:true,
   };
 }
+type RefereeInputs=Parameters<typeof simulateRefereeWithTreatment> extends
+  [boolean,...infer Inputs]?Inputs:never;
+
+/** Schema 1 replay only: retain historically admitted source bytes. */
+export function simulateM1V23RefereeWithTreatment(
+  ...args:RefereeInputs
+):M1V23RefereeRun{
+  return simulateRefereeWithTreatment(false,...args);
+}
+
+/** Explicit new chronology; not a migration or a frozen-source switch. */
+export function simulateM1V23RefereeWithTreatmentV2(
+  ...args:RefereeInputs
+):M1V23RefereeRunV2{
+  const result=simulateRefereeWithTreatment(true,...args);
+  return result.ok?{...result,schemaVersion:M1_V23_REFEREE_SCHEMA_V2,
+    rulesId:M1_V23_REFEREE_RULES_V2}:result;
+}
+
 export function verifyM1V23RefereeWithTreatment(
   prematch:unknown,policy:unknown,commands:unknown,
   medicalActions:unknown,goalPauseWallSeconds:unknown,
@@ -811,6 +859,25 @@ export function verifyM1V23RefereeWithTreatment(
 ):boolean{
   if(!isPlainJsonTree(candidate))return false;
   const source=simulateM1V23RefereeWithTreatment(
+    prematch,policy,commands,medicalActions,goalPauseWallSeconds,
+    halfTimeWallSeconds,foulStopSeconds,foulPauseWallSeconds,
+    undefined,useDenseShotSource,collisionSource,independentCollisionSource,
+    intraphaseMedical,allowCheckpointIntraphaseReturn,
+    singleKeeperInjurySource,suspectedHeadTraumaSource);
+  return source.ok&&sameCanonicalValue(source,candidate);
+}
+
+/** A schema-1 result must never be treated as a schema-2 chronology. */
+export function verifyM1V23RefereeWithTreatmentV2(
+  ...[prematch,policy,commands,medicalActions,goalPauseWallSeconds,
+    halfTimeWallSeconds,foulStopSeconds,foulPauseWallSeconds,candidate,
+    useDenseShotSource,collisionSource,independentCollisionSource,
+    intraphaseMedical,allowCheckpointIntraphaseReturn,
+    singleKeeperInjurySource,suspectedHeadTraumaSource]:
+    Parameters<typeof verifyM1V23RefereeWithTreatment>
+):boolean{
+  if(!isPlainJsonTree(candidate))return false;
+  const source=simulateM1V23RefereeWithTreatmentV2(
     prematch,policy,commands,medicalActions,goalPauseWallSeconds,
     halfTimeWallSeconds,foulStopSeconds,foulPauseWallSeconds,
     undefined,useDenseShotSource,collisionSource,independentCollisionSource,

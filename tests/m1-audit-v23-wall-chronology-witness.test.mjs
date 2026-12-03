@@ -1,9 +1,9 @@
-// Audit-only witness: DO NOT MERGE before compatibility and the invariant
-// are resolved. Bounded synthetic inputs, no historical experiment.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {simulateM1V23RefereeWithTreatment as simulate,
-  verifyM1V23RefereeWithTreatment as verify}
+  verifyM1V23RefereeWithTreatment as verify,
+  simulateM1V23RefereeWithTreatmentV2 as simulateV2,
+  verifyM1V23RefereeWithTreatmentV2 as verifyV2}
   from '../dist/core/m1-v23-referee-treatment-source.js';
 import {simulateM1V8MedicalPhases} from '../dist/core/m1-v8-medical-phases.js';
 import {createSyntheticRplScaleCatalog,defaultSyntheticLineup}
@@ -55,11 +55,27 @@ const result=(input,commands,actions,time)=>
   simulate(input,policy,commands,actions,0,900,[time],20);
 const verified=(input,commands,actions,time,run)=>
   verify(input,policy,commands,actions,0,900,[time],20,run);
+const resultV2=(input,commands,actions,time,goalPause=0)=>
+  simulateV2(input,policy,commands,actions,goalPause,900,[time],20);
+const verifiedV2=(input,commands,actions,time,run,goalPause=0)=>
+  verifyV2(input,policy,commands,actions,goalPause,900,[time],20,run);
+function assertMonotonic(run){
+  assert.equal(run.ok,true,JSON.stringify(run).slice(0,200));
+  assert.equal(run.schemaVersion,2);
+  assert.match(run.rulesId,/wall-chronology-v2$/);
+  for(let i=1;i<run.events.length;i++){
+    const prior=run.events[i-1],next=run.events[i];
+    assert.ok(next.runningSeconds>=prior.runningSeconds);
+    assert.ok(next.wallSeconds>=prior.wallSeconds);
+    assert.ok(next.wallSeconds-next.runningSeconds>=
+      prior.wallSeconds-prior.runningSeconds);
+  }
+}
 const goalAt=(v8,time)=>v8.events.some(e=>
   e.type==='shot'&&e.outcome==='goal'&&e.elapsedSeconds+1===time);
 const priorSource=input=>simulateM1V8MedicalPhases(input,policy);
 
-test('v23 audit witness: accepted foul substitution precedes an earlier medical wall time',()=>{
+test('v23 schema 2 repairs foul substitution and treatment wall order; schema 1 replays unchanged',()=>{
   let found=null;
   const time=300;
   for(let seed=1;seed<=64;seed++){
@@ -81,11 +97,26 @@ test('v23 audit witness: accepted foul substitution precedes an earlier medical 
   assert.ok(events[departure].wallSeconds<events[applied].wallSeconds,
     'baseline must reproduce backwards wall time');
   assert.equal(verified(input,commands,actions,time,run),true);
-  console.log('V23_MEDICAL_WITNESS',JSON.stringify({seed:input.rngSeed,time,
-    applied:events[applied].wallSeconds,departure:events[departure].wallSeconds}));
+  const corrected=resultV2(input,commands,actions,time);
+  assertMonotonic(corrected);
+  assert.equal(corrected.events[departure].wallSeconds,
+    corrected.events[applied].wallSeconds);
+  const restart=corrected.events.find(e=>
+    e.kind==='synthetic-foul-restart'&&e.runningSeconds===time);
+  assert.ok(restart.sequence>corrected.events[departure].sequence);
+  assert.equal(restart.wallSeconds,corrected.events[departure].wallSeconds);
+  const withoutWall=({wallSeconds,...event})=>event;
+  assert.deepEqual(corrected.events.map(withoutWall),run.events.map(withoutWall));
+  assert.deepEqual(corrected.finalOnField,run.finalOnField);
+  assert.deepEqual(corrected.finalScore,run.finalScore);
+  assert.equal(corrected.rngState,run.rngState);
+  assert.equal(corrected.rngDraws,run.rngDraws);
+  assert.equal(verifiedV2(input,commands,actions,time,corrected),true);
+  assert.equal(verifiedV2(input,commands,actions,time,run),false);
+  assert.equal(verified(input,commands,actions,time,corrected),false);
 });
 
-test('v23 audit witness: mixed goal/foul restart uses foul duration for zero-duration goal boards',()=>{
+test('v23 schema 2 binds mixed goal/foul boards to the actual goal pause',()=>{
   let found=null;
   for(let seed=1;seed<=64&&!found;seed++){
     const input=prematch(seed),base=priorSource(input);
@@ -111,6 +142,24 @@ test('v23 audit witness: mixed goal/foul restart uses foul duration for zero-dur
   assert.ok(boards[1].wallSeconds>applied[0].wallSeconds,
     'baseline must reproduce a board scheduled beyond goal pause');
   assert.equal(verified(input,commands,[],time,run),true);
-  console.log('V23_GOAL_FOUL_WITNESS',JSON.stringify({seed:input.rngSeed,time,
-    lastBoard:boards[1].wallSeconds,firstApplied:applied[0].wallSeconds}));
+  assert.deepEqual(resultV2(input,commands,[],time),
+    {ok:false,error:'STOPPAGE_TOO_SHORT'});
+  const corrected=resultV2(input,commands,[],time,1);
+  assertMonotonic(corrected);
+  const newBoards=corrected.events.filter(e=>
+    e.kind==='board-signal'&&e.runningSeconds===time-1);
+  const newApplied=corrected.events.filter(e=>
+    e.kind==='substitution-applied'&&e.runningSeconds===time-1);
+  assert.equal(newBoards.length,2);
+  assert.equal(newApplied.length,2);
+  assert.equal(newBoards[1].wallSeconds,newApplied[0].wallSeconds);
+  const kickoff=corrected.events.find(e=>
+    e.kind==='restart-kickoff'&&e.runningSeconds===time);
+  const foul=corrected.events.find(e=>
+    e.kind==='synthetic-foul-whistle'&&e.runningSeconds===time);
+  assert.ok(kickoff.sequence<foul.sequence);
+  assert.deepEqual(corrected.finalScore,run.finalScore);
+  assert.equal(corrected.rngState,run.rngState);
+  assert.equal(verifiedV2(input,commands,[],time,corrected,1),true);
+  assert.equal(verifiedV2(input,commands,[],time,run),false);
 });

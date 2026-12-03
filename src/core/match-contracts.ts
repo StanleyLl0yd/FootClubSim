@@ -109,7 +109,7 @@ function hasDataFields(value: unknown, fields: readonly string[]): boolean {
   });
 }
 
-const verifiedReplayCatalogs = new WeakSet<Catalog>();
+const ownedReplayCatalogs = new WeakSet<Catalog>();
 
 function hasCatalogShape(catalog: Catalog): boolean {
   if (!hasDataFields(catalog, CATALOG_FIELDS) ||
@@ -135,14 +135,14 @@ function hasCatalogShape(catalog: Catalog): boolean {
 export function snapshotReplayPrematch(input: unknown): unknown {
   if (!isRecord(input) || !hasExactDataKeys(input, MATCH_FIELDS)) return input;
   const catalog = input.catalog as Catalog;
-  if (verifiedReplayCatalogs.has(catalog)) return input;
+  if (ownedReplayCatalogs.has(catalog)) return input;
   if (!hasCatalogShape(catalog) || !isPlainJsonTree(catalog)) return input;
   try {
     const encoded = JSON.stringify(catalog);
     if (encoded.length > 10_000_000) return input;
     const owned = JSON.parse(encoded) as Catalog;
     if (!hasCatalogShape(owned) || validateCatalog(owned).length) return input;
-    // Only the privately decoded, validated catalog may receive the replay proof.
+    // Only a privately decoded and frozen catalog may reuse descriptor checks.
     for (const player of owned.players) {
       Object.freeze(player.attributes);
       Object.freeze(player);
@@ -154,7 +154,7 @@ export function snapshotReplayPrematch(input: unknown): unknown {
     Object.freeze(owned.players);
     Object.freeze(owned.clubs);
     Object.freeze(owned);
-    verifiedReplayCatalogs.add(owned);
+    ownedReplayCatalogs.add(owned);
     return { ...input, catalog: owned };
   } catch {
     return input;
@@ -166,7 +166,7 @@ function hasBasicMatchShape(input: MatchLedgerInput): boolean {
   if (!hasDataFields(input, MATCH_FIELDS)) return false;
   const { fixture, catalog, homeLineup, awayLineup, homeTactics, awayTactics, rosterRules } = input;
   if (!hasDataFields(fixture, FIXTURE_FIELDS) ||
-      (!verifiedReplayCatalogs.has(catalog) && !hasCatalogShape(catalog)) ||
+      (!ownedReplayCatalogs.has(catalog) && !hasCatalogShape(catalog)) ||
       !hasDataFields(homeLineup, LINEUP_FIELDS) || !hasDataFields(awayLineup, LINEUP_FIELDS) ||
       !hasDataFields(homeTactics, TACTICS_FIELDS) || !hasDataFields(awayTactics, TACTICS_FIELDS) ||
       !hasDataFields(rosterRules, ROSTER_FIELDS) ||
@@ -219,7 +219,7 @@ export function deriveMatchLedger(input: MatchLedgerInput): MatchLedgerResult {
   }
   errors.push(...validateTacticalPlan(input.homeTactics, fixture.homeClubId));
   errors.push(...validateTacticalPlan(input.awayTactics, fixture.awayClubId));
-  if (!verifiedReplayCatalogs.has(catalog)) errors.push(...validateCatalog(catalog));
+  errors.push(...validateCatalog(catalog));
   const homeClub = catalog.clubs.find(club => club.id === fixture.homeClubId);
   const awayClub = catalog.clubs.find(club => club.id === fixture.awayClubId);
   if (!homeClub || !awayClub) errors.push(fail('UNKNOWN_FIXTURE_CLUB', 'fixture'));

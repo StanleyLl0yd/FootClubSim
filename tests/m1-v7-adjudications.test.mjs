@@ -181,3 +181,23 @@ test('mixed v7 event sequence and replay verification detect tampering', () => {
     { ...v7, events: [...v7.events].reverse() }), false);
   assert.equal(verifyM1V7Result(prematch, policy, [], [], v7), false);
 });
+
+test('direct v7 verification rejects accessor and disguised candidate fields without evaluating them', () => {
+  const v7 = match();
+  assert.equal(verifyM1V7Result(prematch, policy, [], [], structuredClone(v7)), true);
+  let reads = 0;
+  const accessor = { ...v7 };
+  Object.defineProperty(accessor, 'report', {
+    enumerable: true, get() { reads++; return v7.report; },
+  });
+  assert.equal(verifyM1V7Result(prematch, policy, [], [], accessor), false);
+  const hidden = { ...v7, unrelated: true };
+  Object.defineProperty(hidden, 'report', { enumerable: false, value: v7.report });
+  assert.equal(verifyM1V7Result(prematch, policy, [], [], hidden), false);
+  const events = [...v7.events];
+  Object.defineProperty(events, '0', {
+    enumerable: true, get() { reads++; return v7.events[0]; },
+  });
+  assert.equal(verifyM1V7Result(prematch, policy, [], [], { ...v7, events }), false);
+  assert.equal(reads, 0);
+});

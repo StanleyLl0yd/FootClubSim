@@ -103,3 +103,17 @@ test('no tampered sample bytes can pass the exact source hash', () => {
   assert.throws(() => inspectPinnedWyscoutResearchSample(
     new Uint8Array(1)), /Invalid source size/);
 });
+
+
+test('team membership must not be established through object or array coercion', () => {
+  for (const teamId of [[4418], {toString: '4418', valueOf: null}, null, true]) {
+    const malformed = candidate();
+    malformed.events[0].teamId = teamId;
+    assert.throws(() => inspectWyscoutEventFacts(malformed, id),
+      /Invalid or duplicate source event/);
+  }
+  const numericText = candidate();
+  numericText.events[0].teamId = '4418';
+  assert.deepEqual(inspectWyscoutEventFacts(numericText, id),
+    inspectWyscoutEventFacts(candidate(), id));
+});

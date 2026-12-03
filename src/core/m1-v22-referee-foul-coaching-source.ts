@@ -89,7 +89,8 @@ interface Change {
   readonly inPlayerId:string;
   readonly sourceId:string;
 }
-const clockStep=(time:number):boolean=>time>=M1_CLOCK_STEP_SECONDS&&
+const clockStep=(time:unknown):time is number=>
+  typeof time==='number'&&Number.isSafeInteger(time)&&time>=M1_CLOCK_STEP_SECONDS&&
   time<M1_CLOCK_END_SECONDS&&time%M1_CLOCK_STEP_SECONDS===0;
 
 /**
@@ -116,7 +117,7 @@ export function simulateM1V22RefereeMedicalFoulCoaching(
   const medical=clone(medicalActions,1_000_000);
   const authorized=clone(foulStopSeconds,1024);
   if(!Array.isArray(authorized)||authorized.length>18||
-      authorized.some(x=>!clockStep(x as number))||
+      authorized.some(x=>!clockStep(x))||
       new Set(authorized).size!==authorized.length){
     return fail('UNSUPPORTED_COMMAND');
   }

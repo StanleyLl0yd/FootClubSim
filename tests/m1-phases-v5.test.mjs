@@ -293,3 +293,13 @@ test('formation-sensitive v2 changes events across paired seeds; v1 replay uncha
   assert.notEqual(total.aXg, total.bXg,
     'v2 role/formation should change aggregate source-derived xG');
 });
+
+test('v5 ledger rejects nonprimitive substitution command IDs without coercion', () => {
+  const run = good(simulateM1V5Phases(initial, policy, [substitute('one', 300)]));
+  assert.equal(deriveM1V5Ledger(initial, policy, run.events).ok, true);
+  for (const commandId of [['one'], { toString: null, valueOf: null }]) {
+    const events = JSON.parse(JSON.stringify(run.events));
+    events.find(e => e.type === 'substitution').command.commandId = commandId;
+    assert.deepEqual(deriveM1V5Ledger(initial, policy, events), { ok: false, error: 'INVALID_EVENT' });
+  }
+});

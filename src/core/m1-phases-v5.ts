@@ -146,6 +146,7 @@ export function deriveM1V5Ledger(
     }
     if (item.type === 'substitution') {
       if (!ownKeys(item, SUB_KEYS) || !rec(item.command) ||
+          !isStableId(item.command.commandId) ||
           item.id !== 'm1-v5-sub-' + item.command.commandId ||
           item.command.elapsedSeconds !== elapsed) return invalid;
       const next = submitM1NormalSubstitution(input, policy, state, item.command);

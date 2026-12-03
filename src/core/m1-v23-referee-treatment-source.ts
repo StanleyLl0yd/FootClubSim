@@ -114,7 +114,8 @@ interface Change {
   readonly inPlayerId:string;
   readonly sourceId:string;
 }
-const clockStep=(time:number):boolean=>time>=M1_CLOCK_STEP_SECONDS&&
+const clockStep=(time:unknown):time is number=>
+  typeof time==='number'&&Number.isSafeInteger(time)&&time>=M1_CLOCK_STEP_SECONDS&&
   time<M1_CLOCK_END_SECONDS&&time%M1_CLOCK_STEP_SECONDS===0;
 
 /**
@@ -183,7 +184,7 @@ export function simulateM1V23RefereeWithTreatment(
   if(!Array.isArray(authorized)||authorized.length>18){
     return unsupported('FOUL_STOP_COUNT_OVER_18');
   }
-  if(authorized.some(x=>!clockStep(x as number))||
+  if(authorized.some(x=>!clockStep(x))||
       new Set(authorized).size!==authorized.length){
     return unsupported('FOUL_STOP_INVALID_OR_DUPLICATE');
   }
@@ -252,15 +253,15 @@ export function simulateM1V23RefereeWithTreatment(
     if(!record(rawPair)||Object.keys(rawPair).length!==4||
         !['elapsedSeconds','teamId','firstPlayerId','secondPlayerId']
           .every(key=>Object.hasOwn(rawPair,key))||
-        !clockStep(rawPair.elapsedSeconds as number)||
-        !foulTimes.has(rawPair.elapsedSeconds as number)||
+        !clockStep(rawPair.elapsedSeconds)||
+        !foulTimes.has(rawPair.elapsedSeconds)||
         typeof rawPair.teamId!=='string'||
         typeof rawPair.firstPlayerId!=='string'||
         typeof rawPair.secondPlayerId!=='string'||
         rawPair.firstPlayerId===rawPair.secondPlayerId||
-        collisionByTime.has(rawPair.elapsedSeconds as number))
+        collisionByTime.has(rawPair.elapsedSeconds))
       return fail('INVALID_SOURCE');
-    collisionByTime.set(rawPair.elapsedSeconds as number,
+    collisionByTime.set(rawPair.elapsedSeconds,
       rawPair as unknown as SyntheticCollision);
   }
   if(!record(input)||!record(input.fixture)||

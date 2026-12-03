@@ -183,3 +183,12 @@ test('generated-source chronology and physical presence are replay-verified', ()
   }
   assert.equal(verify(prematch(777), policy, [], [], a), false);
 });
+
+test('v22 source rejects nonprimitive authorized foul times', async () => {
+  const { simulateM1V22RefereeMedicalFoulCoaching: source } =
+    await import('../dist/core/m1-v22-referee-foul-coaching-source.js');
+  for (const time of ['300', [300], { toString: null, valueOf: null }]) {
+    assert.deepEqual(source(prematch(), policy, [], [], 0, 900, [time]),
+      { ok: false, error: 'UNSUPPORTED_COMMAND' });
+  }
+});

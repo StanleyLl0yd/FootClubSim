@@ -248,3 +248,18 @@ test('invalid inputs and getter-backed objects fail closed', () => {
   cyclic.cycle = cyclic;
   bad(simulate(cyclic,policy),'INVALID_SOURCE');
 });
+
+test('v23 source rejects nonprimitive foul and collision times without coercion', async () => {
+  const { simulateM1V23RefereeWithTreatment: source } =
+    await import('../dist/core/m1-v23-referee-treatment-source.js');
+  for (const time of ['300', [300], { toString: null, valueOf: null }]) {
+    const trace = { subreason: null };
+    assert.deepEqual(source(prematch(), policy, [], [], 0, 900, [time], 20, trace),
+      { ok: false, error: 'UNSUPPORTED_COMMAND' });
+    assert.equal(trace.subreason, 'FOUL_STOP_INVALID_OR_DUPLICATE');
+    const collision = { elapsedSeconds: time, teamId: fixture.homeClubId,
+      firstPlayerId: homeOut[0], secondPlayerId: homeOut[1] };
+    assert.deepEqual(source(prematch(), policy, [], [], 0, 900, [300], 20,
+      undefined, false, [collision]), { ok: false, error: 'INVALID_SOURCE' });
+  }
+});

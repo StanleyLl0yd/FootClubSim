@@ -79,3 +79,12 @@ test('export rejects tampered typed values rather than signing them', async () =
   await assert.rejects(exportInitialCareer({ ...original, selectedClubId: 'unknown' }), RangeError);
   await assert.rejects(exportInitialCareer({ ...original, catalog: { ...catalog, clubs: [] } }), RangeError);
 });
+
+test('checksum must be a primitive SHA-256 string before coercion or hashing', async () => {
+  const valid = JSON.parse(await exportInitialCareer(make()));
+  for (const checksum of [null, 1, [valid.checksum], { toString: null, valueOf: null }]) {
+    assert.deepEqual(await importInitialCareer(JSON.stringify({ ...valid, checksum })),
+      { ok: false, error: 'INVALID_FORMAT' });
+  }
+  assert.equal((await importInitialCareer(JSON.stringify(valid))).ok, true);
+});

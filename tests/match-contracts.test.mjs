@@ -248,3 +248,54 @@ test('frozen M0 ledger refuses version-2 tactical plans', () => {
     e.code === 'INVALID_TACTICS_ID'));
   assert.equal(deriveMatchLedger(base).ok, true);
 });
+
+test('direct M0 prematch boundary rejects consumed accessors and malformed arrays', () => {
+  let reads = 0;
+  const getter = () => { reads++; throw new Error('Untrusted getter invoked'); };
+  const accessed = (object, key) => Object.defineProperty(object, key, {
+    enumerable: true, get: getter,
+  });
+  const first = catalog.players[0];
+  const club = catalog.clubs[0];
+  const withPlayer = player => ({ ...base, catalog: {
+    ...catalog, players: [player, ...catalog.players.slice(1)],
+  } });
+  const withClub = value => ({ ...base, catalog: {
+    ...catalog, clubs: [value, ...catalog.clubs.slice(1)],
+  } });
+  const cases = [
+    accessed({ ...base }, 'catalog'),
+    accessed({ ...base }, 'rngSeed'),
+    { ...base, fixture: accessed({ ...fixture }, 'id') },
+    { ...base, catalog: accessed({ ...catalog }, 'players') },
+    { ...base, catalog: { ...catalog, players: accessed([...catalog.players], 0) } },
+    { ...base, catalog: { ...catalog, clubs: accessed([...catalog.clubs], 'find') } },
+    withPlayer(accessed({ ...first }, 'id')),
+    withPlayer(accessed({ ...first }, 'attributes')),
+    withPlayer({ ...first, attributes: accessed({ ...first.attributes }, 'finishing') }),
+    withPlayer({ ...first, attributes: Object.defineProperty(
+      { ...first.attributes }, 'finishing', { enumerable: false },
+    ) }),
+    withClub(accessed({ ...club }, 'registeredPlayerIds')),
+    withClub({ ...club, registeredPlayerIds: accessed([...club.registeredPlayerIds], 0) }),
+    { ...base, homeLineup: accessed({ ...homeLineup }, 'starters') },
+    { ...base, homeLineup: { ...homeLineup, starters: accessed([...homeLineup.starters], 0) } },
+    { ...base, awayLineup: { ...awayLineup, bench: Array(1) } },
+    { ...base, homeTactics: accessed({ ...base.homeTactics }, 'formation') },
+    { ...base, rosterRules: accessed({ ...base.rosterRules }, 'maxBench') },
+    { ...base, fixture: Object.assign(Object.create({ id: fixture.id }), {
+      round: fixture.round, homeClubId: fixture.homeClubId, awayClubId: fixture.awayClubId,
+    }) },
+  ];
+  for (const candidate of cases) {
+    const result = deriveMatchLedger(candidate);
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.some(e => e.code === 'INVALID_MATCH_SHAPE'));
+  }
+  assert.equal(reads, 0);
+  assert.equal(deriveMatchLedger(base).ok, true);
+  assert.deepEqual(deriveMatchLedger({
+    ...base, fixture: Object.freeze(Object.assign(Object.create(null), fixture)),
+    catalog: { ...catalog, historicalMetadata: 'ignored' },
+  }), deriveMatchLedger(base));
+});

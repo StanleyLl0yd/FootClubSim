@@ -1,6 +1,10 @@
 import type { Fixture } from './fixtures.js';
 import { isStableId } from './identifiers.js';
-import type { Catalog, MatchLineup, MatchRosterRules } from './model.js';
+import {
+  FIELD_ATTRIBUTE_KEYS, GOALKEEPER_ATTRIBUTE_KEYS,
+  type Catalog, type MatchLineup, type MatchRosterRules,
+} from './model.js';
+import { isDenseDataArray } from './exact-data-shape.js';
 import { RNG_VERSION } from './rng.js';
 import { validateTacticalPlan, type TacticalPlan } from './tactics.js';
 import { validateCatalog, validateLineup, type ValidationError } from './validation.js';
@@ -76,28 +80,53 @@ const fail = (code: string, at: string): ValidationError => ({ code, at });
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** Bound collection work and reject sparse or malformed arrays before typed validators. */
-function hasBasicMatchShape(input: MatchLedgerInput): boolean {
-  const { fixture, catalog, homeLineup, awayLineup, homeTactics, awayTactics, rosterRules } = input;
-  if (!isRecord(fixture) || !isRecord(catalog) ||
-      !isRecord(homeLineup) || !isRecord(awayLineup) ||
-      !isRecord(homeTactics) || !isRecord(awayTactics) || !isRecord(rosterRules) ||
-      !Array.isArray(catalog.players) || catalog.players.length > 2048 ||
-      !Array.isArray(catalog.clubs) || catalog.clubs.length > 64 ||
-      !Array.isArray(homeLineup.starters) || !Array.isArray(homeLineup.bench) ||
-      !Array.isArray(awayLineup.starters) || !Array.isArray(awayLineup.bench) ||
-      homeLineup.starters.length > 11 || awayLineup.starters.length > 11 ||
-      homeLineup.bench.length > 128 || awayLineup.bench.length > 128) return false;
+const MATCH_FIELDS = [
+  'schemaVersion', 'engineVersion', 'rulesPackId', 'rulesPackVersion',
+  'fixture', 'catalog', 'homeLineup', 'awayLineup', 'homeTactics', 'awayTactics',
+  'rosterRules', 'rngAlgorithmVersion', 'rngSeed',
+] as const;
+const FIXTURE_FIELDS = ['id', 'round', 'homeClubId', 'awayClubId'] as const;
+const CATALOG_FIELDS = ['schemaVersion', 'source', 'packId', 'packVersion', 'players', 'clubs'] as const;
+const PLAYER_FIELDS = ['id', 'displayName', 'primaryPosition', 'foreignerForCompetition', 'attributes'] as const;
+const ATTRIBUTE_FIELDS = [...FIELD_ATTRIBUTE_KEYS, ...GOALKEEPER_ATTRIBUTE_KEYS];
+const CLUB_FIELDS = ['id', 'displayName', 'registeredPlayerIds'] as const;
+const LINEUP_FIELDS = ['clubId', 'starters', 'bench'] as const;
+const TACTICS_FIELDS = [
+  'schemaVersion', 'clubId', 'formation', 'mentality', 'pressing', 'compactness',
+  'defensiveLine', 'passingRisk', 'tempo',
+] as const;
+const ROSTER_FIELDS = ['starterCount', 'maxBench', 'maxForeignersOnField'] as const;
 
-  // Array.every skips holes; for..of yields undefined and catches sparse arrays.
+// Check consumed fields without reading accessors or imposing new keys on historical records.
+function hasDataFields(value: unknown, fields: readonly string[]): boolean {
+  if (!isRecord(value)) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+  return fields.every(key => {
+    const property = Object.getOwnPropertyDescriptor(value, key);
+    return property?.enumerable === true && Object.hasOwn(property, 'value');
+  });
+}
+
+/** Bound collection work and reject unsafe data descriptors before typed validators. */
+function hasBasicMatchShape(input: MatchLedgerInput): boolean {
+  if (!hasDataFields(input, MATCH_FIELDS)) return false;
+  const { fixture, catalog, homeLineup, awayLineup, homeTactics, awayTactics, rosterRules } = input;
+  if (!hasDataFields(fixture, FIXTURE_FIELDS) || !hasDataFields(catalog, CATALOG_FIELDS) ||
+      !hasDataFields(homeLineup, LINEUP_FIELDS) || !hasDataFields(awayLineup, LINEUP_FIELDS) ||
+      !hasDataFields(homeTactics, TACTICS_FIELDS) || !hasDataFields(awayTactics, TACTICS_FIELDS) ||
+      !hasDataFields(rosterRules, ROSTER_FIELDS) ||
+      !isDenseDataArray(catalog.players, 2048) || !isDenseDataArray(catalog.clubs, 64) ||
+      !isDenseDataArray(homeLineup.starters, 11) || !isDenseDataArray(homeLineup.bench, 128) ||
+      !isDenseDataArray(awayLineup.starters, 11) || !isDenseDataArray(awayLineup.bench, 128)) return false;
+
   for (const player of catalog.players) {
-    if (!isRecord(player) || typeof player.displayName !== 'string' ||
-        !isRecord(player.attributes)) return false;
+    if (!hasDataFields(player, PLAYER_FIELDS) || typeof player.displayName !== 'string' ||
+        !hasDataFields(player.attributes, ATTRIBUTE_FIELDS)) return false;
   }
   for (const club of catalog.clubs) {
-    if (!isRecord(club) || typeof club.displayName !== 'string' ||
-        !Array.isArray(club.registeredPlayerIds) ||
-        club.registeredPlayerIds.length > 128) return false;
+    if (!hasDataFields(club, CLUB_FIELDS) || typeof club.displayName !== 'string' ||
+        !isDenseDataArray(club.registeredPlayerIds, 128)) return false;
     for (const id of club.registeredPlayerIds) {
       if (!isStableId(id)) return false;
     }

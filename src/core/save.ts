@@ -121,7 +121,8 @@ export async function importInitialCareer(json: string): Promise<InitialCareerIm
 
   if (!isRecord(envelope) || envelope.format !== FORMAT ||
       envelope.checksumAlgorithm !== 'sha256' || Object.keys(envelope).length !== 4 ||
-      typeof envelope.payload !== 'string' || !HEX_SHA256.test(String(envelope.checksum))) {
+      typeof envelope.payload !== 'string' || typeof envelope.checksum !== 'string' ||
+      !HEX_SHA256.test(envelope.checksum)) {
     return { ok: false, error: 'INVALID_FORMAT' };
   }
   if (envelope.payload.length > MAX_PAYLOAD_LENGTH) return { ok: false, error: 'TOO_LARGE' };

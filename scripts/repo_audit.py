@@ -21,11 +21,6 @@ ASSET_SUFFIXES = {
     ".tar", ".tgz", ".xz", ".zst",
 }
 SOURCE_SUFFIXES = {".ts", ".tsx", ".mjs", ".py", ".css"}
-TEXT_SUFFIXES = SOURCE_SUFFIXES | {
-    ".md", ".json", ".html", ".yml", ".yaml", ".txt", ".xml", ".toml",
-    ".ini", ".cfg", ".properties", ".sh", ".ps1", ".bat", ".cmd",
-    ".sql", ".gradle", ".kt", ".java", ".go", ".rs", ".graphql",
-}
 GENERATED_DIRS = {"node_modules", "dist", "web-dist", "build", ".git", ".venv"}
 # Repository inventory must not silently allow credential containers or private keys.
 # Public test certificates require explicit review rather than automatic bundling.
@@ -97,12 +92,12 @@ def audit_files(root: Path, files: list[str], declared_assets: set[str]):
             stats["sourceLines"] += len(data.splitlines())
         if suffix not in ASSET_SUFFIXES and b"\x00" in data:
             concerns.append(f"{path}: binary content without reviewed asset declaration")
-        if suffix not in TEXT_SUFFIXES and item.name not in {".gitignore"}:
-            continue
+        # Scan every decodable tracked file, including extensionless and new formats.
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
-            concerns.append(f"{path}: supposedly text file is not UTF-8")
+            if suffix not in ASSET_SUFFIXES:
+                concerns.append(f"{path}: non-asset file is not UTF-8")
             continue
         for label, pattern in TOKEN_PATTERNS.items():
             if pattern.search(text):

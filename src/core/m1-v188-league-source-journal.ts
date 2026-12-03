@@ -37,9 +37,10 @@ import type {M1V35IndependentCollisionWitness,M1V37HeadTraumaWitness}
 export const M1_V188_LEAGUE_SCHEMA=188 as const;
 const RULES:MatchRosterRules={
   starterCount:11,maxBench:12,maxForeignersOnField:7};
-const POLICY={
+const createPolicy=()=>({
   home:{assignedActor:{kind:'player'},availableStaffIds:[]},
-  away:{assignedActor:{kind:'player'},availableStaffIds:[]}};
+  away:{assignedActor:{kind:'player'},availableStaffIds:[]}});
+const POLICY=createPolicy();
 const LIMIT=240,MAX_BYTES=100_000_000,MAX_REQUEST=400_000;
 type Good=Extract<M1V105Run,{ok:true}>;
 type PhysicalClock=Extract<M1V179ClockResult,{ok:true}>;
@@ -336,7 +337,7 @@ function canonicalPrematch(i:InitialCareerSave,f:Fixture,
     rulesPackVersion:M0_RULES_PACK_VERSION,fixture:f,
     catalog:i.catalog,homeLineup,awayLineup,
     homeTactics:defaultTacticalPlan(home.id),
-    awayTactics:defaultTacticalPlan(away.id),rosterRules:RULES,
+    awayTactics:defaultTacticalPlan(away.id),rosterRules:{...RULES},
     rngAlgorithmVersion:RNG_VERSION,
     rngSeed:deriveM1FixtureSeed(i.rngState,f.id)};
 }
@@ -789,7 +790,7 @@ export function prepareM1V188LeagueMatch(
   if(!clock)return {ok:false,error:'GENERATOR_REJECTED',stage:'CLOCK'};
   return{ok:true,fixture:f,clock,request:{schemaVersion:188,
     careerId:initial.careerId,expectedRevision:index,
-    commandId:'v188-league-'+f.id,prematch,policy:POLICY,
+    commandId:'v188-league-'+f.id,prematch,policy:createPolicy(),
     ...(managedXI!==undefined?{managedXI:managedXI as M1V188ManagedXI}:{}),
     plannedCommands:generated.plannedCommands,
     checkpointMedical:generated.checkpointMedical,

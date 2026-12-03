@@ -36,10 +36,11 @@ export interface M1V114SubstitutionSelection {
 const RULES: MatchRosterRules = {
   starterCount: 11, maxBench: 12, maxForeignersOnField: 7,
 };
-const POLICY = {
+const createPolicy=()=>({
   home: { assignedActor: { kind: 'player' }, availableStaffIds: [] },
   away: { assignedActor: { kind: 'player' }, availableStaffIds: [] },
-};
+});
+const POLICY=createPolicy();
 export interface M1V113PlaytestRequest {
   readonly schemaVersion: typeof M1_V8_APPLY_SCHEMA_VERSION;
   readonly commandId: string;
@@ -132,7 +133,7 @@ export function prepareM1V113PlayableMatch(
     fixture, catalog: initial.catalog, homeLineup, awayLineup,
     homeTactics: defaultTacticalPlan(fixture.homeClubId),
     awayTactics: defaultTacticalPlan(fixture.awayClubId),
-    rosterRules: RULES, rngAlgorithmVersion: RNG_VERSION,
+    rosterRules: {...RULES}, rngAlgorithmVersion: RNG_VERSION,
     rngSeed: deriveSeed(initial.rngState, fixture.id),
   };
   const ownSide = fixture.homeClubId === initial.selectedClubId ? 'home' : 'away';
@@ -207,7 +208,7 @@ export function prepareM1V113PlayableMatch(
     schemaVersion: M1_V8_APPLY_SCHEMA_VERSION,
     commandId: 'v113-play-' + fixture.id,
     careerId: initial.careerId, expectedRevision: journal.revision,
-    prematch, policy: POLICY, plannedCommands,
+    prematch, policy: createPolicy(), plannedCommands,
     trustedDecisions: [], medicalActions, result,
   };
   const checkedRequest = applyM1V8MatchResult(initial, journal, request);

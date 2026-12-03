@@ -67,3 +67,17 @@ test('v120 rejects forged outcomes, stale revisions, and wrong catalog',()=>{
   assert.deepEqual(validateM1V120Journal(career,altered),
     {ok:false,error:'INVALID_JOURNAL'});
 });
+
+test('v120 rejects malformed journal entries before reading command IDs',()=>{
+  const started=startM1V120Journal(career);
+  assert.equal(started.ok,true);
+  for(const entry of [null,[],42,{},'not an entry']){
+    const malformed={...started.journal,revision:1,entries:[entry]};
+    const before=JSON.stringify(malformed);
+    assert.deepEqual(validateM1V120Journal(career,malformed),
+      {ok:false,error:'INVALID_JOURNAL'});
+    assert.deepEqual(applyM1V120Source(career,malformed,null),
+      {ok:false,error:'INVALID_JOURNAL'});
+    assert.equal(JSON.stringify(malformed),before);
+  }
+});

@@ -54,8 +54,8 @@ function isPlayer(value:unknown):value is M2RegistrationPlayer{
   if(!rec(value)||Object.keys(value).length!==keys.length||
      !keys.every(k=>Object.hasOwn(value,k))||
      !isStableId(value.personId)||
-     !['3A','3B','3C'].includes(String(value.list))||
-     !['GK','outfield'].includes(String(value.position))||
+     (value.list!=='3A'&&value.list!=='3B'&&value.list!=='3C')||
+     (value.position!=='GK'&&value.position!=='outfield')||
      !(value.birthDate===null||validDate(value.birthDate))||
      !bool(value.legionnaire)||!bool(value.homegrown)||
      !bool(value.clubTrained)||!bool(value.associationTrained)||

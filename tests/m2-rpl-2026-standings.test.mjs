@@ -89,3 +89,11 @@ test('missing discipline never promoted to zero and input stays immutable',()=>{
     disciplinaryPoints:{[A]:0}}),
     {ok:false,error:'INVALID_INPUT'});
 });
+
+test('phase must be a primitive valid enum, never coerced',()=>{
+  for(const phase of [['final'],['current'],null,42,
+    {toString:'final',valueOf:null}]){
+    assert.deepEqual(rank({phase,clubIds:ids,played:[]}),
+      {ok:false,error:'INVALID_INPUT'});
+  }
+});

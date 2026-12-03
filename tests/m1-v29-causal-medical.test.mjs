@@ -35,10 +35,6 @@ const prematch = (seed = 645) => ({
   rosterRules: {starterCount: 11, maxBench: 12, maxForeignersOnField: 7},
   rngAlgorithmVersion: RNG_VERSION, rngSeed: seed,
 });
-const ok = r => {
-  assert.equal(r.ok, true, JSON.stringify(r).slice(0, 420));
-  return r;
-};
 
 test('v29 generates causally named patient and referee/medical lifecycle', () => {
   let seenQuick = 0, seenReturn = 0, successful = 0;
@@ -141,9 +137,14 @@ test('v29 fails closed on bad source, forged assessment or injected authority', 
   assert.equal(simulate(prematch(), null).error, 'SOURCE_MATCH_REJECTED');
   assert.equal(simulate(prematch(), policy, {}, []).error,
     'INVALID_HALF_TIME_COMMANDS');
-  const supported = Array.from({length: 128}, (_, i) => ({
-    seed: i + 1, run: simulate(prematch(i + 1), policy),
-  })).find(x => x.run.ok && x.run.assessments.length > 0);
+  let supported = null;
+  for (let seed = 1; seed <= 128; seed++) {
+    const run = simulate(prematch(seed), policy);
+    if (run.ok && run.assessments.length > 0) {
+      supported = { seed, run };
+      break;
+    }
+  }
   assert.ok(supported, 'no seeded medical decision');
   const forged = structuredClone(supported.run);
   forged.assessments[0].externalMedicalAuthorityAuthenticated = true;

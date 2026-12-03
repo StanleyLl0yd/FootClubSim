@@ -248,3 +248,39 @@ test('frozen M0 ledger refuses version-2 tactical plans', () => {
     e.code === 'INVALID_TACTICS_ID'));
   assert.equal(deriveMatchLedger(base).ok, true);
 });
+
+test('direct M0 event boundary rejects accessors, hidden fields and custom arrays', () => {
+  let reads = 0;
+  const getter = () => { reads++; throw new Error('Untrusted getter invoked'); };
+  const accessed = (object, key) => Object.defineProperty(object, key, {
+    enumerable: true, get: getter,
+  });
+  const hidden = Object.defineProperty({ ...end }, 'id', { enumerable: false });
+  const extra = Object.defineProperty({ ...end }, 'extra', { value: 1 });
+  const symbol = { ...end, [Symbol('extra')]: 1 };
+  const custom = Object.setPrototypeOf([{ ...end }], Object.create(Array.prototype));
+  const unknown = accessed({ ...end, type: 'unsupported' }, 'id');
+  const cases = [
+    accessed({ ...base }, 'events'),
+    { ...base, events: accessed([{ ...end }], 0) },
+    { ...base, events: [accessed({ ...end }, 'type')] },
+    { ...base, events: [accessed({ ...end }, 'elapsedSeconds')] },
+    { ...base, events: [hidden] },
+    { ...base, events: [extra] },
+    { ...base, events: [symbol] },
+    { ...base, events: [Object.assign(Object.create({}), end)] },
+    { ...base, events: custom },
+    { ...base, events: accessed([{ ...end }], 'entries') },
+    { ...base, events: [unknown] },
+    { ...base, events: Array(1) },
+  ];
+  for (const candidate of cases) {
+    const result = deriveMatchLedger(candidate);
+    assert.equal(result.ok, false);
+  }
+  assert.equal(reads, 0);
+  assert.equal(deriveMatchLedger({ ...base, events: [
+    Object.freeze(Object.assign(Object.create(null), end)),
+  ] }).ok, true);
+  assert.equal(deriveMatchLedger(base).ok, true);
+});

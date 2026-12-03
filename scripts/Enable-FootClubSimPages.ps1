@@ -13,6 +13,16 @@ $workflow = 'pages-preview.yml'
 $pagesEndpoint = "repos/$repo/pages"
 $siteUrl = 'https://stanleyll0yd.github.io/FootClubSim/'
 
+function Find-RequestedRunId([object[]]$runs, [string]$title) {
+    $matchingRuns = @($runs | Where-Object { $_.displayTitle -ceq $title })
+    if ($matchingRuns.Count -gt 1) { throw "Ambiguous deployment request: $title" }
+    if ($matchingRuns.Count -eq 0) { return $null }
+    if ($matchingRuns[0].databaseId -notmatch '^[1-9][0-9]*$') {
+        throw 'Invalid deployment run ID.'
+    }
+    return [string]$matchingRuns[0].databaseId
+}
+
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     throw 'GitHub CLI is missing. Install with: winget install --id GitHub.cli -e'
 }
@@ -68,13 +78,8 @@ if (-not $NoWait) {
         Start-Sleep -Seconds 5
         $runs = & gh run list --repo $repo --workflow $workflow --event workflow_dispatch --branch main --limit 100 --json databaseId,displayTitle
         if ($LASTEXITCODE -ne 0) { continue }
-        $matchingRuns = @(($runs -join [Environment]::NewLine) | ConvertFrom-Json |
-            Where-Object { $_.displayTitle -ceq $runTitle })
-        if ($matchingRuns.Count -gt 1) { throw "Ambiguous deployment request: $requestId" }
-        if ($matchingRuns.Count -eq 1 -and $matchingRuns[0].databaseId -match '^\d+$') {
-            $runId = $matchingRuns[0].databaseId
-            break
-        }
+        $runId = Find-RequestedRunId @(($runs -join [Environment]::NewLine) | ConvertFrom-Json) $runTitle
+        if ($runId) { break }
     }
     if (-not $runId) {
         throw "Deployment was requested, but the Actions run was not found. Check https://github.com/$repo/actions/workflows/$workflow"

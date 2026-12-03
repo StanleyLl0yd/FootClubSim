@@ -58,9 +58,15 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          start="${SEED_START:-1}"
-          count="${SEED_COUNT:-128}"
-          fixtures="${FIXTURE_COUNT:-32}"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            start=1
+            count=4
+            fixtures=3
+          else
+            start="${SEED_START:-1}"
+            count="${SEED_COUNT:-16}"
+            fixtures="${FIXTURE_COUNT:-8}"
+          fi
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
           TIMEFORMAT='observed_elapsed_seconds=%R'

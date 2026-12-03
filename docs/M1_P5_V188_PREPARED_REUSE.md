@@ -1,6 +1,8 @@
 # M1 P5-5: bounded reuse of locally prepared, source-verified v188 match
 
-**Experimental until exact-head and exact-main browser CI pass; P3-1 and P5-5 remain separate.**
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
+**Original proposal: experimental pending exact-head and exact-main browser CI; P3-1 and P5-5 remain separate.**
 
 Measured baseline from the real native Linux Chromium [240-fixture observation](https://github.com/StanleyLl0yd/FootClubSim/actions/runs/42697557433): 323,993.6 ms to generate/commit 240 matches, p50/p95 per preparation 638.4/728.3 ms, p50/p95 per commit 707.9/796.9 ms; **cold 240-match replay still 143,626.8 ms**, 3,627,289 journal bytes. These are specific GitHub runner measurements, not target player SLAs.
 

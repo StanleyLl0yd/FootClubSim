@@ -1,12 +1,14 @@
 # M1 P5 v90 - opt-in multi-opportunity research, not a game engine change
 
-The current v8 source calls `computeM1V5PhaseShot` **at most
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
+The historical v8 source calls `computeM1V5PhaseShot` **at most
 once per five-minute checkpoint**, with exactly 18 checkpoints in a
 90-minute game. This hard caps the generated open-play source
 at **18 shots/match**, before any probabilities, fitness or referee
 decisions are considered. The independent RPL 2025/26 observed
 benchmark is **5548 shots / 240 matches = 23.1167
-shots/match** (Sport-Express). The current schema cannot attain
+shots/match** (Sport-Express). That schema cannot attain
 even that average, regardless of choosing a chance probability
 of 100%. This is a **structural impossibility**, not a parameter
 tuning error.

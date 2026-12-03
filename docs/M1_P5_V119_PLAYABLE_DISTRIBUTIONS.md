@@ -1,10 +1,12 @@
 # M1 P5 v119 — real playable v8 distribution, structural calibration blocker
 
-The previous v81/v99/v104 research cohorts do **not** describe the latest
-actual browser-playable v8 engine and persistent journal. This independent
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
+The previous v81/v99/v104 research cohorts do **not** describe the then-current
+browser-playable v8 engine and persistent journal. This independent
 tool measures the **same** M1 preparation, user-facing match calculation,
 full source-replayed journal append, injury/discipline exclusions and
-dossier as the current browser playtest. It is not an alternative simulator.
+dossier as that browser playtest. It is not an alternative simulator.
 
 Run after building `dist/core`:
 
@@ -24,15 +26,15 @@ intervals and a small-sample analytical goal-mean interval. A failure is
 never filtered to improve a numerator. For `internal-referee`, it correctly
 records incomplete opponent sanctions and synthetic, uncalibrated injuries.
 
-**Blocking structural result, independent of random seeds:** today's
+**Blocking structural result, independent of random seeds:** the historical
 playable v8/phase engine has only **18 five-minute shot checkpoints** and
 can create at most one open-play shot at each, hence at most 18 such
 shots in any ordinary match. The independent Sport-Express RPL 2025/26
 reference has **5,548 / 240 = 23.1167 shot attempts per match**.
 Even a perfectly tuned per-checkpoint probability cannot make the
-current engine reach that seasonal average. Therefore increasing
+v8 engine reach that seasonal average. Therefore increasing
 probability, changing save rates, or optimising specific seed scores
-cannot close the P5 shot-distribution gate. A **new versioned denser
+cannot close the P5 shot-distribution gate. At that stage, a **new versioned denser
 shot clock integrated with medical/referee physical transitions and
 career CAS** is required first. Preserve all original v8 saves/PRNG
 and migrate explicitly; research-only v99/v104 engines are NOT

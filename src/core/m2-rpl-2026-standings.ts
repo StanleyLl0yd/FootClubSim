@@ -62,7 +62,7 @@ const compare=(a:readonly number[],b:readonly number[])=>{
 export function deriveM2Rpl2026ResearchStandings(
   raw:unknown,
 ):M2RplStandingResult{
-  if(!record(raw)||!['current','final'].includes(String(raw.phase))||
+  if(!record(raw)||(raw.phase!=='current'&&raw.phase!=='final')||
      !Array.isArray(raw.clubIds)||raw.clubIds.length!==16||
      !raw.clubIds.every((x:unknown)=>typeof x==='string'&&isStableId(x))||
      new Set(raw.clubIds).size!==16||

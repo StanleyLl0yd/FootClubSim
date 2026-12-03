@@ -80,3 +80,19 @@ test('adversarial duplicate and inconsistent claims are rejected, not normalized
   assert.deepEqual(field({players:all,starters:[...all.slice(0,10).map(p=>p.personId),'unknown']}),
     {ok:false,error:'INVALID_INPUT'});
 });
+
+test('list and position must be primitive valid enums',()=>{
+  const all=base();
+  const starters=[all[0],...all.slice(2,12)].map(r=>r.personId);
+  for(const [key,value] of [
+    ['list',['3A']],['list',['3B']],['list',['3C']],
+    ['position',['GK']],['position',['outfield']],
+    ['list',{toString:'3A',valueOf:null}],
+    ['position',{toString:'GK',valueOf:null}],
+  ]){
+    const changed=[{...all[0],[key]:value},...all.slice(1)];
+    assert.deepEqual(audit({players:changed}),{ok:false,error:'INVALID_INPUT'});
+    assert.deepEqual(field({players:changed,starters}),
+      {ok:false,error:'INVALID_INPUT'});
+  }
+});

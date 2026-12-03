@@ -235,7 +235,7 @@ function readJournal(initial:InitialCareerSave,unknown:unknown):M1V120Journal|nu
   const journal=snapshot as unknown as M1V120Journal;
   for(let i=0;i<journal.entries.length;i++){
     const entry=journal.entries[i]!;
-    if (ids.has(entry.commandId)||!schedule[i] ||
+    if (!record(entry)||ids.has(entry.commandId)||!schedule[i] ||
         !replay(initial,entry,schedule[i]!)) return null;
     ids.add(entry.commandId);
   }

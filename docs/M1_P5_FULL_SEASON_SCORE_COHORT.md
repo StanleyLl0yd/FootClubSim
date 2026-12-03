@@ -1,5 +1,7 @@
 # M1 P5: complete-fixture synthetic score diagnosis, development only
 
+**Historical diagnostic scope.** This report describes the original v8 open-play-only development experiment, not the later source-2 default engine or P5 acceptance. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ADR-0013](adr/0013-m1-game-first-acceptance.md) for the later accepted criteria and independent evaluation. The original observations and limitations below are unchanged.
+
 **19 October 2026 - source-labelled diagnostic, NOT football realism
 calibration or P5 acceptance.**
 

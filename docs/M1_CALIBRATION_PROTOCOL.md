@@ -1,5 +1,7 @@
 # Match engine M1 calibration protocol (defined during M0)
 
+**Current acceptance:** the [P3/P5 closure matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) records all five P5 blocks accepted under ADR-0013, including the completed one-shot P5-3 check. The original prospective protocol and dated engineering observations below are retained as historical methodology and evidence, not outstanding M1 requirements. Both full repository-wide exit audits remain mandatory. No rerun or retuning of the frozen evaluation is authorized.
+
 **Status: METHODOLOGY OWNER-APPROVED 2026-10-15 FOR THE M0 DESIGN CONTRACT under [ADR-0010](adr/0010-m0-final-acceptance.md); still a prospective measurement plan, NOT a passed realism benchmark.** As of 2026-10-15 the preliminary **synthetic shot-phase model exists**, but no legally approved external statistical benchmark dataset, threshold or empirical football realism acceptance has been established. Its internal measurements are permitted as **diagnostics only**, never as proof of calibration. This specification describes the later lawful evaluation process.
 
 ## Controlling M1 acceptance scope (2026-11-25)

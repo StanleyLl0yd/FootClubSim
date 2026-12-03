@@ -1,0 +1,55 @@
+name: A05 isolated prematch performance observation
+on:
+  push:
+    branches: [audit/m1-a05-preflight-profile]
+permissions: {}
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build exact baseline and candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/a05-base" 289d1f139f2e78edc725444fb7ebddf5063f2f23
+          git worktree add --detach "$RUNNER_TEMP/a05-head" f68250d4513a94764ce1e1c69108aa6ffd48ea5c
+          test "$(git -C "$RUNNER_TEMP/a05-base" rev-parse HEAD)" = "289d1f139f2e78edc725444fb7ebddf5063f2f23"
+          test "$(git -C "$RUNNER_TEMP/a05-head" rev-parse HEAD)" = "f68250d4513a94764ce1e1c69108aa6ffd48ea5c"
+          cmp "$RUNNER_TEMP/a05-base/package-lock.json" "$RUNNER_TEMP/a05-head/package-lock.json"
+          cmp package-lock.json "$RUNNER_TEMP/a05-base/package-lock.json"
+          npm ci --ignore-scripts --no-audit --no-fund
+          for variant in base head; do
+            dir="$RUNNER_TEMP/a05-$variant"
+            ln -s "$GITHUB_WORKSPACE/node_modules" "$dir/node_modules"
+            (cd "$dir" && npm run build:core)
+          done
+      - name: Compare exact outputs and bounded timing (not release SLA)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for variant in base head head base; do
+            node scripts/a05-preflight-profile.mjs "$RUNNER_TEMP/a05-$variant" "$variant" | tee -a "$RUNNER_TEMP/a05-profile.jsonl"
+          done
+          node --input-type=module - "$RUNNER_TEMP/a05-profile.jsonl" <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const rows=readFileSync(process.argv[2],'utf8').trim().split('\n').map(JSON.parse);
+          assert.deepEqual(rows.map(r=>r.variant),['base','head','head','base']);
+          assert.ok(rows.every(r=>r.digest===rows[0].digest&&r.revision===8));
+          for(const k of ['ledgerMs','clockMs','prepareMs','applyMs','replayMs']){
+            const mean=v=>rows.filter(r=>r.variant===v).reduce((s,r)=>s+r[k],0)/2;
+            console.log(JSON.stringify({metric:k,baselineMs:mean('base'),candidateMs:mean('head'),ratio:mean('head')/mean('base')}));
+          }
+          console.log('PASS: identical bounded synthetic outputs; timing observations only');
+          JS

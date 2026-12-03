@@ -4,7 +4,7 @@
 
 ## Owner's M0-only limited acceptance (2026-10-15)
 
-The owner explicitly changed **M0 exit criteria only** in [ADR-0010](adr/0010-m0-final-acceptance.md), accepting existing verified normal-session native-browser smoke and mocked error handling for M0. The following remain **NOT TESTED** rather than PASS: real Safari Private window, normal-profile Safari full app exit/restart, Safari OS-level downloaded-file recovery, actual enforced IndexedDB quota failure and automatic eviction. They are now tracked as mandatory **pre-release blockers** in [M2 issue #155](https://github.com/StanleyLl0yd/FootClubSim/issues/155). This documented M0-only limitation is not a waiver of browser career recovery or an M2/M5 shipping sign-off.
+The owner explicitly changed **M0 exit criteria only** in [ADR-0010](adr/0010-m0-final-acceptance.md), accepting existing verified normal-session native-browser smoke and mocked error handling for M0. The following remain **NOT TESTED** rather than PASS: real Safari Private window, normal-profile Safari full app exit/restart, Safari OS-level downloaded-file recovery, actual enforced IndexedDB quota failure and automatic eviction. They are now tracked as mandatory **pre-release blockers** in [M2 issue #155](https://github.com/StanleyLl0yd/FootClubSim/issues/155). This documented M0-only limitation is not a waiver of browser career recovery or an M2/M5 shipping sign-off. The later [ADR-0013](adr/0013-m1-game-first-acceptance.md) retains ordinary current-format recovery for M1 and defers the extreme cases to #155. The matrix below is historical M0 evidence, not current-format test results.
 
 ## Already observed versus missing
 

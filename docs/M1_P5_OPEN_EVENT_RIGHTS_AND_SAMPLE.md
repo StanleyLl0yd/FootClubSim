@@ -1,5 +1,7 @@
 # M1 P5: source-rights and cross-league event sample (research only)
 
+**Historical research scope.** This specimen is not part of the accepted M1 comparable goal reference. Later [ADR-0013](adr/0013-m1-game-first-acceptance.md) and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) supersede the original prospective P5 requirements while preserving the original specimen's rights and taxonomy limitations. No new download, research run, raw-data reuse or frozen evaluation rerun is authorized here.
+
 **2026-10-19 - NOT AN ACCEPTED RPL CALIBRATION SOURCE.**
 
 ## Authoritative source and reuse boundaries

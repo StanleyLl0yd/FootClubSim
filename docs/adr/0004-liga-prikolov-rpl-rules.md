@@ -95,4 +95,4 @@ All entries were approved by the owner on 2026-10-14. The real club names below 
 
 The 46 «Надир» parody names are approved but are not certification that all referenced real people were registered with «Зенит» on 2026-10-14. Fifteen more squads remain to be researched; no generated placeholder can be reported as a verified real-world roster. Current M0 remains a synthetic test pack.
 
-**Do not start M1 without explicit separate owner instruction after M0 gate.**
+**Historical authorization boundary:** M1 required separate owner instruction after M0 closure. M1 was subsequently authorized; [ADR-0013](0013-m1-game-first-acceptance.md) controls its exit. Full M2 rules, data and rights gates remain open.

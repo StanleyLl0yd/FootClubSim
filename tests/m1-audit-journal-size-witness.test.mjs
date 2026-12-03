@@ -1,9 +1,7 @@
-// Audit-only witness: this draft must NOT be merged before the assertion
-// is inverted and the append/read closure is fixed. No historical data.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {startM1V8MatchJournal,validateM1V8MatchJournal,
-  applyM1V8MatchResult,applyM1V8MatchResultBatch}
+  applyM1V8MatchResult,applyM1V8MatchResultBatch,applyM1V8MatchResultBatchAtRevision}
   from '../dist/core/m1-v8-result-journal.js';
 import {startM1V26ExposureJournal,validateM1V26ExposureJournal,
   applyM1V26ExposureBatch} from '../dist/core/m1-v26-exposure-journal.js';
@@ -63,7 +61,8 @@ function makeCommand(spec,career,index,revision){
 const variants=[
   {name:'v8',schema:4,itemLimit:160_000,start:startM1V8MatchJournal,
     validate:validateM1V8MatchJournal,derive:simulateM1V8MedicalPhases,
-    append:applyM1V8MatchResult,batch:applyM1V8MatchResultBatch},
+    append:applyM1V8MatchResult,batch:applyM1V8MatchResultBatch,
+    cas:applyM1V8MatchResultBatchAtRevision},
   {name:'v26',schema:5,itemLimit:250_000,start:startM1V26ExposureJournal,
     validate:validateM1V26ExposureJournal,derive:deriveM1V24PhysicalExposure,
     append:(career,journal,command)=>applyM1V26ExposureBatch(
@@ -74,7 +73,7 @@ const variants=[
       career,journal,[command],journal.revision),batch:applyM1V32ExposureBatch},
 ];
 
-for(const spec of variants)test(spec.name+' audit witness: append returns an unreadable journal',()=>{
+for(const spec of variants)test(spec.name+' enforces the inclusive read limit on atomic journal append',()=>{
   const career=createInitialCareer(catalog,catalog.clubs[0].id,42,
     spec.name+'-size-witness');
   const empty=accepted(spec.start(career),'start');
@@ -105,10 +104,35 @@ for(const spec of variants)test(spec.name+' audit witness: append returns an unr
   assert.ok(results.every(row=>length(row)<=spec.itemLimit));
   assert.equal(spec.validate(career,prior).ok,true,'prior must replay at real limit');
   const command=makeCommand(spec,career,count,count);
-  const proposed=accepted(spec.append(career,prior,command),'append');
+  const sizeError={ok:false,error:'JOURNAL_SIZE_LIMIT'};
+  assert.deepEqual(spec.append(career,prior,command),sizeError);
+  assert.equal(length(prior),LIMIT-1,'rejected append did not mutate prior');
+
+  const nextRow=accepted(spec.append(career,empty,
+    {...command,expectedRevision:0}),'next row').results[0];
+  const nextLength=length({...prior,revision:count+1,
+    results:[...results,nextRow]});
+  assert.ok(nextLength>LIMIT);
+  let trim=nextLength-LIMIT;
+  for(const row of results){
+    const text=row.source.prematch.rosterRules.auditPadding;
+    const take=Math.min(trim,text.length);
+    row.source.prematch.rosterRules.auditPadding=text.slice(0,text.length-take);
+    trim-=take;
+  }
+  assert.equal(trim,0);
+  const priorLength=length(prior);
+  const proposed=accepted(spec.append(career,prior,command),'exact limit append');
   assert.equal(proposed.revision,count+1);
-  assert.ok(length(proposed)>LIMIT);
-  assert.deepEqual(spec.validate(career,proposed),{ok:false,error:'INVALID_JOURNAL'});
-  assert.equal(length(prior),LIMIT-1,'append did not mutate prior');
-  // The above PASS proves the baseline bug; it is NOT a release regression.
+  assert.equal(length(proposed),LIMIT);
+  assert.equal(spec.validate(career,proposed).ok,true,'exact cap must replay');
+  const second=makeCommand(spec,career,count+1,count+1);
+  const requests=[command,second];
+  assert.deepEqual(spec.batch(career,prior,requests,count),sizeError);
+  assert.equal(length(prior),priorLength,'failed batch did not mutate prior');
+  assert.equal(prior.revision,count);
+  if(spec.cas){
+    assert.deepEqual(spec.cas(career,prior,count,requests),sizeError);
+    assert.equal(length(prior),priorLength,'failed CAS did not mutate prior');
+  }
 });

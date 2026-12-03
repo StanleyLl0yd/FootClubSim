@@ -41,3 +41,12 @@ no certified intermatch bans, and no official league points.
 This is coherent seeded football model bookkeeping, not reliable
 fitness or a real-football medical data source. P3 #29, P4 #30,
 P5 #31 and M1 exit #3 remain OPEN; M2 prohibited.
+
+## Journal size closure (2026-12-03)
+
+Successful single or batch admission (including revision-bound CAS) must
+fit the existing 16,000,000 UTF-16 code-unit serialized journal read limit.
+An oversized otherwise valid proposal returns `JOURNAL_SIZE_LIMIT` without
+exposing or persisting any partial batch. The inclusive historical read
+limit, per-item limits, schema and replay rules are unchanged. This is not a
+storage quota or UTF-8 byte limit.

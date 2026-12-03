@@ -1,8 +1,8 @@
 import type { Fixture } from './fixtures.js';
 import { isStableId } from './identifiers.js';
 import {
-  FIELD_ATTRIBUTE_KEYS, GOALKEEPER_ATTRIBUTE_KEYS,
-  type Catalog, type MatchLineup, type MatchRosterRules,
+  FIELD_ATTRIBUTE_KEYS, GOALKEEPER_ATTRIBUTE_KEYS, POSITIONS,
+  type Catalog, type MatchLineup, type MatchRosterRules, type Position,
 } from './model.js';
 import { hasExactDataKeys, isDenseDataArray } from './exact-data-shape.js';
 import { isPlainJsonTree } from './plain-json-tree.js';
@@ -109,7 +109,7 @@ function hasDataFields(value: unknown, fields: readonly string[]): boolean {
   });
 }
 
-const ownedReplayCatalogs = new WeakSet<Catalog>();
+const ownedReplayCatalogs = new WeakMap<Catalog, readonly Position[]>();
 
 function hasCatalogShape(catalog: Catalog): boolean {
   if (!hasDataFields(catalog, CATALOG_FIELDS) ||
@@ -142,7 +142,7 @@ export function snapshotReplayPrematch(input: unknown): unknown {
     if (encoded.length > 10_000_000) return input;
     const owned = JSON.parse(encoded) as Catalog;
     if (!hasCatalogShape(owned) || validateCatalog(owned).length) return input;
-    // Only a privately decoded and frozen catalog may reuse descriptor checks.
+    // The frozen catalog can reuse validation of its own fields.
     for (const player of owned.players) {
       Object.freeze(player.attributes);
       Object.freeze(player);
@@ -154,7 +154,7 @@ export function snapshotReplayPrematch(input: unknown): unknown {
     Object.freeze(owned.players);
     Object.freeze(owned.clubs);
     Object.freeze(owned);
-    ownedReplayCatalogs.add(owned);
+    ownedReplayCatalogs.set(owned, [...new Set(owned.players.map(player => player.primaryPosition))]);
     return { ...input, catalog: owned };
   } catch {
     return input;
@@ -219,7 +219,10 @@ export function deriveMatchLedger(input: MatchLedgerInput): MatchLedgerResult {
   }
   errors.push(...validateTacticalPlan(input.homeTactics, fixture.homeClubId));
   errors.push(...validateTacticalPlan(input.awayTactics, fixture.awayClubId));
-  errors.push(...validateCatalog(catalog));
+  // The exported position list is outside the frozen catalog.
+  if (!ownedReplayCatalogs.get(catalog)?.every(position => POSITIONS.includes(position))) {
+    errors.push(...validateCatalog(catalog));
+  }
   const homeClub = catalog.clubs.find(club => club.id === fixture.homeClubId);
   const awayClub = catalog.clubs.find(club => club.id === fixture.awayClubId);
   if (!homeClub || !awayClub) errors.push(fail('UNKNOWN_FIXTURE_CLUB', 'fixture'));

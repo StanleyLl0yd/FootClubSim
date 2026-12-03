@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSyntheticRplScaleCatalog, defaultSyntheticLineup } from '../dist/core/synthetic.js';
 import { generateDoubleRoundRobin } from '../dist/core/fixtures.js';
+import { POSITIONS } from '../dist/core/model.js';
 import { MATCH_LEDGER_VERSION, M0_ENGINE_VERSION, M0_RULES_PACK_ID, M0_RULES_PACK_VERSION, deriveMatchLedger, snapshotReplayPrematch } from '../dist/core/match-contracts.js';
 import { RNG_VERSION } from '../dist/core/rng.js';
 import { defaultTacticalPlan } from '../dist/core/tactics.js';
@@ -356,4 +357,21 @@ test('snapshot fallback never invokes a getter or blesses invalid catalog shapes
   bad.catalog.players[0].id = { toString: null, valueOf: null };
   assert.strictEqual(snapshotReplayPrematch(bad), bad);
   assert.equal(deriveMatchLedger({ ...bad, events }).ok, false);
+});
+
+test('owned replay catalogs still use the current position vocabulary', () => {
+  const { events, ...source } = structuredClone(base);
+  const snapshot = snapshotReplayPrematch(source);
+  assert.notStrictEqual(snapshot.catalog, source.catalog);
+  const positions = [...POSITIONS];
+  try {
+    const position = source.catalog.players[0].primaryPosition;
+    POSITIONS.splice(POSITIONS.indexOf(position), 1);
+    const invalid = deriveMatchLedger({ ...source, events });
+    assert.equal(invalid.ok, false);
+    assert.deepEqual(deriveMatchLedger({ ...snapshot, events }), invalid);
+  } finally {
+    POSITIONS.splice(0, POSITIONS.length, ...positions);
+  }
+  assert.deepEqual(deriveMatchLedger({ ...snapshot, events }), deriveMatchLedger(base));
 });

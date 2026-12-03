@@ -67,6 +67,34 @@ class RepositoryAuditTests(unittest.TestCase):
         self.assertTrue(any("GitHub classic token" in c for c in concerns))
         self.assertFalse(any("z" * 36 in c for c in concerns))
 
+    def test_jsonl_research_records_are_checked_for_secrets_and_encoding(self):
+        filename = "data/observed.jsonl"
+        token = "gh" + "p_" + "z" * 36
+        self.put(filename, '{"seed":1}\n{"token":"' + token + '"}\n')
+        _, concerns = audit_files(self.root, [filename], set())
+        self.assertTrue(any("GitHub classic token" in c for c in concerns))
+        self.assertFalse(any(token in c for c in concerns))
+        self.put(filename, b"\xff")
+        self.assertTrue(any("UTF-8" in c for c in
+                            audit_files(self.root, [filename], set())[1]))
+        self.put(filename, '{"seed":1}\n')
+        self.assertEqual(audit_files(self.root, [filename], set())[1], [])
+
+    def test_unrecognized_text_suffixes_cannot_skip_secret_checks(self):
+        token = "gh" + "p_" + "z" * 36
+        for filename in ("config/credentials", "scripts/example.js", "data/example.custom"):
+            with self.subTest(filename=filename):
+                self.put(filename, token)
+                _, concerns = audit_files(self.root, [filename], set())
+                self.assertTrue(any("GitHub classic token" in c for c in concerns))
+                self.assertFalse(any(token in c for c in concerns))
+                self.put(filename, b"\xff\xfe")
+                self.assertTrue(any("UTF-8" in c for c in
+                                    audit_files(self.root, [filename], set())[1]))
+        self.put("assets/reviewed.png", b"\xff\xfe")
+        self.assertEqual(audit_files(self.root, ["assets/reviewed.png"],
+                                     {"assets/reviewed.png"})[1], [])
+
     def test_unpinned_action_is_rejected_and_sha_action_allowed(self):
         self.put(".github/workflows/example.yml", "steps:\n  - uses: actions/checkout@v4\n")
         files = [".github/workflows/example.yml"]

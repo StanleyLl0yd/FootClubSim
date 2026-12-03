@@ -7,9 +7,14 @@ on:
       - 'scripts/playable-season-*.mjs'
       - 'scripts/chromium-e2e.mjs'
       - 'scripts/macos-safari-smoke.py'
-      - 'src/app/**'
-      - 'src/browser/**'
-      - 'src/core/**'
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'vite.config.ts'
+      - 'tsconfig.json'
+      - 'tsconfig.app.json'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 
 permissions: {}

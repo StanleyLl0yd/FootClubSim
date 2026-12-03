@@ -28,10 +28,11 @@ export type M1V122DenseProposal=
 const RULES:MatchRosterRules={
   starterCount:11,maxBench:12,maxForeignersOnField:7,
 };
-const POLICY={
+const createPolicy=()=>({
   home:{assignedActor:{kind:'player'},availableStaffIds:[]},
   away:{assignedActor:{kind:'player'},availableStaffIds:[]},
-};
+});
+const POLICY=createPolicy();
 
 /**
  * A deliberately narrow continuation of an ordinary-only v120 career.
@@ -87,7 +88,7 @@ export function buildM1V122NextOrdinaryFromVerified(
     fixture,catalog:initial.catalog,homeLineup,awayLineup,
     homeTactics:defaultTacticalPlan(fixture.homeClubId),
     awayTactics:defaultTacticalPlan(fixture.awayClubId),
-    rosterRules:RULES,rngAlgorithmVersion:RNG_VERSION,
+    rosterRules:{...RULES},rngAlgorithmVersion:RNG_VERSION,
     rngSeed:deriveM1FixtureSeed(initial.rngState,fixture.id),
   };
   const result=simulateM1V105SpecialGoalChronology(prematch,POLICY);
@@ -97,7 +98,7 @@ export function buildM1V122NextOrdinaryFromVerified(
     fixture,remainingClubFixtures:schedule.length-prior.revision-1,
     request:{schemaVersion:120,commandId:'v122-ordinary-'+fixture.id,
       careerId:initial.careerId,expectedRevision:prior.revision,
-      prematch,policy:POLICY,plannedCommands:[],checkpointMedical:[],
+      prematch,policy:createPolicy(),plannedCommands:[],checkpointMedical:[],
       intraphaseMedical:[],trustedDecisions:[],result},
     previousExceptionsCannotBeSilentlyCleared:true,v8AndM0Unchanged:true,
   };

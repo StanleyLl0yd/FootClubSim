@@ -1,10 +1,12 @@
-# Experimental new-career special-goal cohort (M1/P5 open)
+# Historical source-1 special-goal cohort
 
 The original `scripts/m1-v188-season-diversity.mjs` defaults to the historical
-v188 source and retains its previous exact output model. For the new playable
-career source added in #513, invoke the same full-journal, source-replayed
-season driver with `--special-goal-source=1`, which passes the
-version discriminator for every fixture and rejects a mid-season fallback.
+v188 source and retains its previous exact output model. The workflow recorded
+here invokes the same full-journal, source-replayed season driver with
+`--special-goal-source=1` to exercise the prototype added in #513. The driver
+passes the version discriminator for every fixture and rejects a mid-season
+fallback. The later [source-2 evidence](M1_P5_V191_OBSERVED_COHORT.md) covers
+the new-career source used in the P5 development cohort.
 
 The separate CI workflow runs seeds 11, 41, 71 and 101 through **240 fixtures
 each**, source-replays final journals and reconciles scored goals with
@@ -18,6 +20,6 @@ This extends the existing deterministic diversity census instead of creating
 a second independent simulation pipeline. It does not alter the default game,
 match source, legacy journal, backup, or user UI. Compare its output with the
 historical v188 report and the source-labelled 2025/26 aggregate diagnostic
-in #514, without treating different event taxonomies as identical. M1 P3/P5,
-M2 and browser storage reliability #155 remain open. The 2024/25 holdout
-remains unused.
+in #514 with each report's own event taxonomy. This cohort's scope excludes
+the 2024/25 reference. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md)
+for the later decision and the [ROADMAP](../ROADMAP.md) for current open gates.

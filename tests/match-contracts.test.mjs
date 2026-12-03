@@ -248,3 +248,33 @@ test('frozen M0 ledger refuses version-2 tactical plans', () => {
     e.code === 'INVALID_TACTICS_ID'));
   assert.equal(deriveMatchLedger(base).ok, true);
 });
+
+test('nonprimitive JSON IDs and full-time values refuse without object coercion', () => {
+  const malformed = JSON.parse('{"toString":null,"valueOf":null}');
+  const cases = [
+    { ...base, catalog: { ...catalog, players: [
+      { ...catalog.players[0], id: malformed }, ...catalog.players.slice(1),
+    ] } },
+    { ...base, catalog: { ...catalog, clubs: [
+      { ...catalog.clubs[0], id: malformed }, ...catalog.clubs.slice(1),
+    ] } },
+    { ...base, homeLineup: { ...homeLineup,
+      starters: [malformed, ...homeLineup.starters.slice(1)],
+    } },
+    { ...base, awayLineup: { ...awayLineup,
+      bench: [malformed, ...awayLineup.bench.slice(1)],
+    } },
+  ];
+  for (const candidate of cases) {
+    const result = deriveMatchLedger(JSON.parse(JSON.stringify(candidate)));
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.some(e => e.code === 'INVALID_MATCH_SHAPE'));
+  }
+  const clock = deriveMatchLedger({ ...base,
+    events: [{ ...end, elapsedSeconds: malformed }],
+  });
+  assert.equal(clock.ok, false);
+  assert.ok(clock.errors.some(e => e.code === 'INVALID_EVENT_ORDER'));
+  assert.ok(clock.errors.some(e => e.code === 'INVALID_FULL_TIME'));
+  assert.equal(deriveMatchLedger(base).ok, true);
+});

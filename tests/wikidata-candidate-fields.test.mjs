@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openEndedCandidateQids, summarizeClaimAvailability, measureFieldAvailability, measureAllClubs } from '../scripts/wikidata-candidate-fields.mjs';
+import { openEndedCandidateQids, summarizeClaimAvailability, measureFieldAvailability, measureAllClubs, fetchEntityBatch } from '../scripts/wikidata-candidate-fields.mjs';
+import { summarizeP54Bindings } from '../scripts/wikidata-p54-coverage.mjs';
 const row = (id, start, end, statementId = id) => ({
   person: { value: 'http://www.wikidata.org/entity/Q' + id },
   statement: { value: 'http://www.wikidata.org/entity/statement/Q' + id + '-' + statementId },
@@ -78,4 +79,30 @@ test('failed measurements do not publish source-person IDs in error summaries', 
   assert.equal(result.completeForRequestedClubs, false);
   assert.equal(result.results[0].status, 'query-failed');
   assert.ok(!JSON.stringify(result).includes('Q10'));
+});
+
+test('field and collision candidates use the same exclusive person class as P54 totals', () => {
+  const rows = [
+    row(10, '2026-01-01', undefined, 'open'),
+    row(10, '2025-01-01', '2027-01-01', 'bounded'),
+    row(20, '2026-01-01'),
+  ];
+  for (const input of [rows, [...rows].reverse()]) {
+    const summary = summarizeP54Bindings(input);
+    assert.equal(summary.distinctPersonClasses.boundedCandidate, 1);
+    assert.equal(summary.distinctPersonClasses.openEndedCandidate, 1);
+    assert.deepEqual(openEndedCandidateQids(input), ['Q20']);
+  }
+});
+
+test('entity batches refuse duplicate, nonprimitive, sparse and oversized ID lists', async () => {
+  const entities = { Q10: { claims: {} } };
+  let requests = 0;
+  const fetch = async () => { requests++; return Response.json({ entities }); };
+  for (const ids of [['Q10', 'Q10'], [['Q10']], Array(1),
+    Array.from({ length: 41 }, (_, i) => 'Q' + (i + 1))]) {
+    assert.throws(() => summarizeClaimAvailability(ids, entities), /Invalid Wikidata entity batch/);
+    await assert.rejects(fetchEntityBatch(ids, fetch), /Invalid Wikidata entity batch/);
+  }
+  assert.equal(requests, 0);
 });

@@ -146,3 +146,23 @@ test('non-JSON aliases, accessors and cycles never reach signing verification', 
   rejected(await verify(envelope, challenge(), trustedDecisions(),
     Array(37).fill(null)), 'INVALID_SOURCE');
 });
+
+test('asynchronous signature verification returns the originally checked scope', async () => {
+  const ctx = challenge(), decisions = trustedDecisions(), actions = medicalActions();
+  const envelope = await signed(ctx, decisions, actions);
+  const { publicKey } = await keys;
+  const pending = verifyM1V8AuthorityAttestation(publicKey, ctx, envelope,
+    decisions, actions);
+  // All inputs are caller-owned; the operation has crossed the await boundary.
+  Object.assign(ctx, { careerId: 'other-career', fixtureId: 'other-fixture',
+    expectedRevision: 8, challengeId: 'other-challenge' });
+  decisions.length = 0;
+  actions.push(medical());
+  assert.deepEqual(await pending, {
+    ok: true, schemaVersion: 1,
+    classification: 'SIGNED_BY_CALLER_SUPPLIED_TRUST_ANCHOR',
+    careerId: 'career-authorization-1', fixtureId: 'fixture-a',
+    expectedRevision: 7, challengeId: 'trusted-challenge-unique-1',
+    decisionsCount: 1, medicalActionsCount: 1,
+  });
+});

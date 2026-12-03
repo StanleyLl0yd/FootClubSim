@@ -161,14 +161,8 @@ export async function verifyM1V8AuthorityAttestation(
   } catch {
     return error('INVALID_ENVELOPE');
   }
-  try {
-    const verified = await crypto.subtle.verify('Ed25519',
-      publicKeyFromTrustedHost, signatureBytes, utf8);
-    if (!verified) return error('INVALID_SIGNATURE');
-  } catch {
-    return error('TRUST_ANCHOR_UNAVAILABLE');
-  }
-  return {
+  // Pin the verified scope before the asynchronous WebCrypto boundary.
+  const result: M1V8AuthorityVerification = {
     ok: true, schemaVersion: M1_V8_AUTHORITY_ATTESTATION_SCHEMA,
     classification: 'SIGNED_BY_CALLER_SUPPLIED_TRUST_ANCHOR',
     careerId: trustedContext.careerId,
@@ -178,4 +172,12 @@ export async function verifyM1V8AuthorityAttestation(
     decisionsCount: trustedDecisions.length,
     medicalActionsCount: medicalActions.length,
   };
+  try {
+    const verified = await crypto.subtle.verify('Ed25519',
+      publicKeyFromTrustedHost, signatureBytes, utf8);
+    if (!verified) return error('INVALID_SIGNATURE');
+  } catch {
+    return error('TRUST_ANCHOR_UNAVAILABLE');
+  }
+  return result;
 }

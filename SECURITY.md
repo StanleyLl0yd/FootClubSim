@@ -1,6 +1,6 @@
 # Security policy
 
-FootClubSim is in early design stage. There is no released playable version yet.
+FootClubSim has an owner-accepted, publicly accessible single-season test preview, not a stable release. Formal M1/M2 exit and release/storage gate #155 remain open. See [ROADMAP.md](ROADMAP.md) for the current acceptance boundaries.
 
 ## Reporting
 

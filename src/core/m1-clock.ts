@@ -1,4 +1,6 @@
 import { isStableId } from './identifiers.js';
+import { hasExactDataKeys as keysMatch, isDenseDataArray } from './exact-data-shape.js';
+import { isPlainJsonTree } from './plain-json-tree.js';
 import {
   deriveMatchLedger, M0_ENGINE_VERSION,
   M0_RULES_PACK_ID, M0_RULES_PACK_VERSION,
@@ -73,8 +75,6 @@ const STATE_KEYS = [
 const EVENT_KEYS = ['schemaVersion', 'id', 'sequence', 'elapsedSeconds', 'type'] as const;
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const keysMatch = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 const error = (code: string, at: string): MatchClockFailure =>
   ({ ok: false, errors: [{ code, at }] });
 
@@ -92,7 +92,8 @@ function clockEvent(sequence: number): M1ClockEvent {
 /** Reuse the proven M0 pre-match validator, using an end-only synthetic ledger. */
 export function startM1Clock(input: unknown): M1ClockStart {
   if (!isRecord(input) || !keysMatch(input, PREMATCH_KEYS) ||
-      input.engineVersion !== M1_ENGINE_VERSION) {
+      input.engineVersion !== M1_ENGINE_VERSION ||
+      !isPlainJsonTree(input.homeTactics) || !isPlainJsonTree(input.awayTactics)) {
     return error('INVALID_M1_PREMATCH', 'input');
   }
   // Reuse M0 structural validation without expanding the immutable M0
@@ -141,7 +142,7 @@ function validState(value: unknown): value is M1ClockState {
       (value.elapsedSeconds as number) < 0 ||
       (value.elapsedSeconds as number) > M1_CLOCK_END_SECONDS ||
       (value.elapsedSeconds as number) % M1_CLOCK_STEP_SECONDS !== 0 ||
-      !Array.isArray(value.events) || value.events.length > M1_CLOCK_MAX_EVENTS ||
+      !isDenseDataArray(value.events, M1_CLOCK_MAX_EVENTS) ||
       value.events.length !== (value.elapsedSeconds as number) / M1_CLOCK_STEP_SECONDS ||
       value.status !== (value.elapsedSeconds === M1_CLOCK_END_SECONDS ? 'full-time' : 'running')) {
     return false;

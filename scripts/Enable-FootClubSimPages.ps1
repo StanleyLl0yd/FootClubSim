@@ -54,8 +54,10 @@ if ($pagesExists) {
     }
 }
 
+$requestId = [Guid]::NewGuid().ToString('N')
+$runTitle = "Pages preview $requestId"
 Write-Host 'Starting the playable preview deployment from main...'
-& gh workflow run $workflow --repo $repo --ref main
+& gh workflow run $workflow --repo $repo --ref main --raw-field "request_id=$requestId"
 if ($LASTEXITCODE -ne 0) {
     throw "Cannot start $workflow. Confirm the workflow is merged into main."
 }
@@ -64,9 +66,13 @@ if (-not $NoWait) {
     $runId = $null
     for ($attempt = 0; $attempt -lt 12; $attempt++) {
         Start-Sleep -Seconds 5
-        $candidate = & gh run list --repo $repo --workflow $workflow --event workflow_dispatch --branch main --limit 1 --json databaseId -q '.[0].databaseId'
-        if ($LASTEXITCODE -eq 0 -and $candidate -match '^\d+$') {
-            $runId = $candidate
+        $runs = & gh run list --repo $repo --workflow $workflow --event workflow_dispatch --branch main --limit 100 --json databaseId,displayTitle
+        if ($LASTEXITCODE -ne 0) { continue }
+        $matchingRuns = @(($runs -join [Environment]::NewLine) | ConvertFrom-Json |
+            Where-Object { $_.displayTitle -ceq $runTitle })
+        if ($matchingRuns.Count -gt 1) { throw "Ambiguous deployment request: $requestId" }
+        if ($matchingRuns.Count -eq 1 -and $matchingRuns[0].databaseId -match '^\d+$') {
+            $runId = $matchingRuns[0].databaseId
             break
         }
     }
@@ -77,6 +83,8 @@ if (-not $NoWait) {
     if ($LASTEXITCODE -ne 0) {
         throw "Deployment workflow failed. Inspect https://github.com/$repo/actions/workflows/$workflow"
     }
+} else {
+    Write-Host "Deployment requested ($requestId); completion has not been verified."
 }
 
 Write-Host ''

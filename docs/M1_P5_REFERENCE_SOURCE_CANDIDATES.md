@@ -1,5 +1,7 @@
 # M1-P5: candidate empirical football reference sources
 
+**Historical screening scope.** The original candidate inventory and prospective research-grade requirements below do not describe the current M1 closure criteria. Later [ADR-0013](adr/0013-m1-game-first-acceptance.md) and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) record the narrower accepted game-plausibility evaluation and prior exposure. Retain the existing restrictions on provider data, attribution and rights; no additional source archive, provider inquiry, evaluation or tuning is authorized.
+
 **Research note, 2026-10-16. NO DATASET APPROVED, IMPORTED OR CALIBRATED.**
 This is a source/rights screening inventory under #31, not a real-world
 reference pack, an official 2026/27 RPL source or M1 exit evidence.

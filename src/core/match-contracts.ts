@@ -118,7 +118,10 @@ export function deriveMatchLedger(input: MatchLedgerInput): MatchLedgerResult {
     return { ok: false, errors: [fail('INVALID_MATCH_SHAPE', 'input')] };
   }
   const errors: ValidationError[] = [];
-  const { fixture, catalog, homeLineup, awayLineup, rosterRules, events } = input;
+  const { fixture, catalog, homeLineup, awayLineup, rosterRules } = input;
+  const eventList = Object.getOwnPropertyDescriptor(input, 'events');
+  const events: unknown = eventList?.enumerable && Object.hasOwn(eventList, 'value')
+    ? eventList.value : null;
 
   if (!isStableId(fixture.id) || !Number.isInteger(fixture.round) || fixture.round < 1 ||
       fixture.homeClubId === fixture.awayClubId ||
@@ -133,7 +136,9 @@ export function deriveMatchLedger(input: MatchLedgerInput): MatchLedgerResult {
       !Number.isInteger(input.rngSeed) || input.rngSeed < 1 || input.rngSeed > 0xffffffff) {
     errors.push(fail('INVALID_MATCH_VERSION_OR_SEED', 'input'));
   }
-  if (!Array.isArray(events) || events.length < 1 || events.length > MAX_EVENTS) {
+  if (!Array.isArray(events) || Object.getPrototypeOf(events) !== Array.prototype ||
+      events.length < 1 || events.length > MAX_EVENTS ||
+      Reflect.ownKeys(events).length !== events.length + 1) {
     return { ok: false, errors: [...errors, fail('INVALID_EVENT_COUNT', 'events')] };
   }
 
@@ -159,19 +164,37 @@ export function deriveMatchLedger(input: MatchLedgerInput): MatchLedgerResult {
   const seenIds = new Set<string>();
   let previousSecond = 0;
   let hasFullTime = false;
-  for (const [index, event] of events.entries()) {
+  for (let index = 0; index < events.length; index++) {
     const at = 'events[' + index + ']';
-    if (event === null || typeof event !== 'object' || Array.isArray(event)) {
+    const item = Object.getOwnPropertyDescriptor(events, index);
+    const candidate: unknown = item?.enumerable && Object.hasOwn(item, 'value')
+      ? item.value : null;
+    if (!isRecord(candidate) ||
+        (Object.getPrototypeOf(candidate) !== Object.prototype &&
+         Object.getPrototypeOf(candidate) !== null)) {
       errors.push(fail('INVALID_EVENT_SHAPE', at));
       continue;
     }
-    const fields = event.type === 'shot' ? SHOT_KEYS :
-      event.type === 'full-time' ? FULL_TIME_KEYS : null;
-    if (fields && (Object.keys(event).length !== fields.length ||
-        fields.some(key => !Object.hasOwn(event, key)))) {
+    const type = Object.getOwnPropertyDescriptor(candidate, 'type');
+    if (!type?.enumerable || !Object.hasOwn(type, 'value')) {
       errors.push(fail('INVALID_EVENT_SHAPE', at));
       continue;
     }
+    const fields = type.value === 'shot' ? SHOT_KEYS :
+      type.value === 'full-time' ? FULL_TIME_KEYS : null;
+    if (!fields) {
+      errors.push(fail('UNSUPPORTED_EVENT', at));
+      continue;
+    }
+    if (Reflect.ownKeys(candidate).length !== fields.length ||
+        fields.some(key => {
+          const property = Object.getOwnPropertyDescriptor(candidate, key);
+          return !property?.enumerable || !Object.hasOwn(property, 'value');
+        })) {
+      errors.push(fail('INVALID_EVENT_SHAPE', at));
+      continue;
+    }
+    const event = candidate as unknown as MatchLedgerEvent;
     if (!isStableId(event.id) || seenIds.has(event.id)) errors.push(fail('INVALID_EVENT_ID', at));
     seenIds.add(event.id);
     if (!Number.isInteger(event.sequence) || event.sequence !== index + 1 ||

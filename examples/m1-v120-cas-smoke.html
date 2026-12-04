@@ -4,6 +4,7 @@
 <body>
 <h1>v120 source/hold admission and persisted CAS browser regression</h1>
 <pre id="status">M1_V120_BROWSER_CAS_RUNNING</pre>
+<pre id="progress">initializing module</pre>
 <script type="module">
   import {createSyntheticRplScaleCatalog}
     from '../dist/core/synthetic.js';
@@ -55,7 +56,8 @@
   }
   const pageParams=new URL(location.href).searchParams;
   const stage=pageParams.get('stage');
-  const firstSample=stage===null?sample():null;
+  const progress=document.getElementById('progress');
+  const mark=step=>{progress.textContent=step;};
   async function rejected(operation,expected){
     try{await operation;}
     catch(error){
@@ -67,10 +69,14 @@
   }
   async function run(){
     if(stage===null){
-      const {career,first,seed}=firstSample;
+      mark('selecting deterministic source');
+      const {career,first,seed}=sample();
+      mark('saving initial career');
       await saveNewInitialCareer(career);
+      mark('creating empty journal');
       const zero=await create(career.careerId);
       check(zero.revision===0,'new journal revision is not zero');
+      mark('building ordinary source baseline');
       const ordinary=buildM1V122NextOrdinaryFromVerified(
         career,zero,new Set());
       check(ordinary?.ok,'no ordinary first-fixture baseline');
@@ -78,6 +84,7 @@
         {...ordinary.request,
           commandId:'unverified-'+ordinary.fixture.id}),
         'ELIGIBILITY_REJECTED');
+      mark('checking forged seed rejection');
       const ordinarySeed=ordinary.request.prematch.rngSeed;
       const forgedPrematch={...ordinary.request.prematch,
         rngSeed:ordinarySeed===1?2:1};
@@ -91,6 +98,7 @@
         'ELIGIBILITY_REJECTED');
       check((await load(career.careerId)).revision===0,
         'source refusals unexpectedly wrote to IndexedDB');
+      mark('checking altered tactics rejection');
       const tactical=structuredClone(first.request);
       tactical.prematch.homeTactics.tempo=
         tactical.prematch.homeTactics.tempo===51?52:51;
@@ -109,6 +117,7 @@
         'ELIGIBILITY_REJECTED');
       check((await load(career.careerId)).revision===0,
         'altered-tactics claim advanced native journal');
+      mark('committing first source');
       const one=await commit(career.careerId,0,first.request);
       check(one.revision===1&&one.entries.length===1&&
         one.entries[0].commandId.startsWith('v166-combined-'),
@@ -117,28 +126,35 @@
       next.searchParams.set('stage','verify');
       next.searchParams.set('expectedSeed',String(seed));
       next.searchParams.set('expectedCommandId',first.request.commandId);
+      mark('navigating to verification');
       location.replace(next.href);
       return;
     }
+    mark('validating navigation parameters');
     check(stage==='verify','unexpected navigation stage');
     const expectedSeed=Number(pageParams.get('expectedSeed'));
     check(Number.isSafeInteger(expectedSeed)&&expectedSeed>=1&&
       expectedSeed<=24,'missing or invalid original fixture seed');
     const career=createInitialCareer(catalog,catalog.clubs[0].id,
       expectedSeed,'m1-v120-native-cas');
+    mark('restoring initial career');
     const restored=await loadInitialCareer(career.careerId);
     check(restored.careerId===career.careerId&&
       restored.rngState===career.rngState,'immutable initial career drifted');
+    mark('restoring first journal revision');
     const prior=await load(career.careerId);
     check(prior.revision===1&&prior.entries.length===1&&
       prior.entries[0].commandId===pageParams.get('expectedCommandId')&&
       prior.entries[0].commandId.startsWith('v166-combined-'),
       'persisted source not recovered after real navigation');
     await rejected(create(career.careerId),'ALREADY_EXISTS');
+    mark('preparing verified continuation');
     const prepared=prepareM1V166CombinedMatch(career,prior,[]);
     check(prepared?.ok,'cannot prepare source-verified continuation');
+    mark('checking stale revision rejection');
     await rejected(commit(career.careerId,0,prepared.request),
       'STALE_REVISION');
+    mark('checking rejected future source atomicity');
     const original=JSON.stringify(await load(career.careerId));
     await rejected(commit(career.careerId,1,{
       ...prepared.request,
@@ -146,6 +162,7 @@
       'ELIGIBILITY_REJECTED');
     check(JSON.stringify(await load(career.careerId))===original,
       'rejected future source mutated journal');
+    mark('racing native commits');
     const racers=await Promise.allSettled([
       commit(career.careerId,1,prepared.request),
       commit(career.careerId,1,prepared.request),
@@ -155,6 +172,7 @@
     const loser=racers.find(x=>x.status==='rejected');
     check(loser?.reason?.code==='STALE_REVISION',
       'loser did not report stale revision');
+    mark('verifying committed revision');
     const committed=await load(career.careerId);
     check(committed.revision===2&&committed.entries.length===2&&
       committed.entries[0].commandId===prior.entries[0].commandId&&
@@ -162,6 +180,7 @@
       'native CAS lost history or duplicated accepted source');
     check((await loadInitialCareer(career.careerId)).careerId===
       career.careerId,'source CAS rewrote M0 save');
+    mark('complete');
     status.textContent='M1_V120_BROWSER_CAS_PASS';
   }
   run().catch(error=>{

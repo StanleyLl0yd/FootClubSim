@@ -40,3 +40,26 @@ export function isPlainJsonTree(value: unknown): boolean {
     return false;
   }
 }
+
+/**
+ * Bounded JSON source rows, inspected before array iteration or field reads.
+ * Inspect each row independently so callers may reuse an immutable actor or
+ * other JSON object across distinct commands, as in historical in-memory APIs.
+ * This is not a sandbox for arbitrary JavaScript Proxy traps.
+ */
+export function isPlainJsonItemArray(value: unknown, maxItems: number):
+  value is readonly unknown[] {
+  try {
+    if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype ||
+        value.length > maxItems ||
+        Reflect.ownKeys(value).length !== value.length + 1) return false;
+    for (let i = 0; i < value.length; i++) {
+      const property = Object.getOwnPropertyDescriptor(value, i);
+      if (!property?.enumerable || !Object.hasOwn(property, 'value') ||
+          !isPlainJsonTree(property.value)) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}

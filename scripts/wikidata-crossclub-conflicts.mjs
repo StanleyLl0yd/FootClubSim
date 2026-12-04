@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { queryWikidata } from './wikidata-p54-coverage.mjs';
+import { isWikidataQid, queryWikidata, ROW_LIMIT } from './wikidata-p54-coverage.mjs';
 import { openEndedCandidateQids } from './wikidata-candidate-fields.mjs';
 
 export function summarizeOpenEndedConflicts(clubSets) {
@@ -10,12 +10,12 @@ export function summarizeOpenEndedConflicts(clubSets) {
   const clubIds = new Set();
   for (const club of clubSets) {
     if (!club || typeof club.clubId !== 'string' || clubIds.has(club.clubId)
-      || !Array.isArray(club.personQids)) throw new Error('Duplicate club or malformed input');
+      || !Array.isArray(club.personQids) || club.personQids.length >= ROW_LIMIT) throw new Error('Duplicate club or malformed input');
     clubIds.add(club.clubId);
     const qids = new Set(club.personQids);
     if (qids.size !== club.personQids.length) throw new Error('Duplicate person in club');
     for (const qid of qids) {
-      if (!/^Q[1-9][0-9]*$/.test(qid)) throw new Error('Invalid person QID');
+      if (!isWikidataQid(qid)) throw new Error('Invalid person QID');
       if (!personClubs.has(qid)) personClubs.set(qid, new Set());
       personClubs.get(qid).add(club.clubId);
     }

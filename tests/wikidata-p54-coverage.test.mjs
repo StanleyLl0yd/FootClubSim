@@ -21,7 +21,7 @@ test('query has verified QID, qualified statement shape and a hard row limit', (
   assert.match(query, /pq:P580/);
   assert.match(query, /pq:P582/);
   assert.ok(query.includes('LIMIT ' + ROW_LIMIT));
-  for (const bad of ['Q0', 'Q29108) . ?person ?x ?y', 'lp-nadir']) {
+  for (const bad of ['Q0', 'Q29108) . ?person ?x ?y', 'lp-nadir', ['Q29108']]) {
     assert.throws(() => buildP54Query(bad));
   }
 });
@@ -154,4 +154,12 @@ test('429 rate limits and 503 overload both halt subsequent WDQS club requests',
     assert.equal(response.results[0].status, 'query-failed');
     assert.equal(response.completeClubCoverage, false);
   }
+});
+
+test('SPARQL result identifiers must be primitive URI strings', () => {
+  const valid = row(10, t('2026-01-01'));
+  for (const candidate of [
+    { ...valid, person: { value: [valid.person.value] } },
+    { ...valid, statement: { value: [valid.statement.value] } },
+  ]) assert.throws(() => summarizeP54Bindings([candidate]), /URI/);
 });

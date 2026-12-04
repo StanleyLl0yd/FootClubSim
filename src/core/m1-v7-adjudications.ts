@@ -1,4 +1,5 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import { isStableId } from './identifiers.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput }
   from './m1-clock.js';
@@ -115,8 +116,8 @@ export function simulateM1V7Phases(
 ): M1V7Run {
   const base = simulateM1V6Phases(prematch, policy, plannedCommands);
   if (!base.ok) return fail('INVALID_BASE_MATCH');
-  if (!record(prematch) || !Array.isArray(trustedDecisions) ||
-      trustedDecisions.length > M1_V7_MAX_DECISIONS) return fail('INVALID_DECISIONS');
+  if (!record(prematch) ||
+      !isPlainJsonItemArray(trustedDecisions, M1_V7_MAX_DECISIONS)) return fail('INVALID_DECISIONS');
   const input = prematch as unknown as M1PrematchInput;
   const parsed: M1V7Decision[] = [];
   const seen = new Set<string>();
@@ -230,5 +231,5 @@ export function verifyM1V7Result(
   trustedDecisions: unknown, candidate: unknown,
 ): boolean {
   const replay = simulateM1V7Phases(prematch, policy, plannedCommands, trustedDecisions);
-  return replay.ok && sameCanonicalValue(replay, candidate);
+  return replay.ok && sameCanonicalDataValue(replay, candidate);
 }

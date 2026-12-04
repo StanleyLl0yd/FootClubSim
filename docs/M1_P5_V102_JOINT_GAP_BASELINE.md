@@ -38,3 +38,7 @@ node scripts/m1-p5-v102-joint-gap.mjs --replay
 `--summary` computes the ratios from pinned evidence without a new simulation. `--replay` executes all 16 source-v100 cohorts again with the original seeds and requires every shard SHA-256 digest, shard counts and all aggregate fields to match exactly. It does **not** access the external holdout or accept calibration. Preserve the original source-v100 job logs as primary immutable evidence.
 
 P5 #31 and P3 #29 remain OPEN. M1 OPEN, M2 prohibited, P4 #30 deferred. M1 exit audit #3 still requires **two complete repository-wide passes** before acceptance.
+
+### Archive integrity audit (2026-12-03)
+
+All 16 original v100 job results from [run 40945616709](https://github.com/StanleyLl0yd/FootClubSim/actions/runs/40945616709) were compared with the archived projections and full aggregate totals. Counts agree. Group 5 ([job 123700061322](https://github.com/StanleyLl0yd/FootClubSim/actions/runs/40945616709/job/123700061322)) had a one-character transcription error in its SHA-256 digest: `d8ea56376b07ced90abcea610218e8df9a0200c66992aae53e8cd77ce0d03e0d` is corrected to the originally logged `d8ea56376b07ced90abcea610218e8df9a0200c66992aae53e8cd77ce0c03e0d`. No simulated result, parameter, freeze, holdout or acceptance flag changes. The canonical JSON snapshot checksum `ffe3f57e9153e7968276ecaf36fbec39e6c2688c86bae6ae18bab9f7e5ceecb3` now guards the audited archive against accidental or coordinated input drift; it is not a signed attestation or a fresh replay.

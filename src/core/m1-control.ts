@@ -1,4 +1,5 @@
 import { isStableId } from './identifiers.js';
+import { hasExactDataKeys as keysMatch, isDenseDataArray } from './exact-data-shape.js';
 import type { CareerActor } from './command-contracts.js';
 import {
   advanceM1Clock, startM1Clock, type M1ClockState,
@@ -73,13 +74,11 @@ export type M1ControlResult =
 const fail = (error: M1ControlError): M1ControlResult => ({ ok: false, error });
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
-const keysMatch = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
 
 function readActor(candidate: unknown): CareerActor | null {
   if (!isRecord(candidate)) return null;
-  if (candidate.kind === 'player' && keysMatch(candidate, ['kind'])) return { kind: 'player' };
-  if (candidate.kind === 'staff' && keysMatch(candidate, ['kind', 'staffId']) &&
+  if (keysMatch(candidate, ['kind']) && candidate.kind === 'player') return { kind: 'player' };
+  if (keysMatch(candidate, ['kind', 'staffId']) && candidate.kind === 'staff' &&
       isStableId(candidate.staffId)) {
     return { kind: 'staff', staffId: candidate.staffId };
   }
@@ -91,8 +90,7 @@ function sameActor(a: CareerActor, b: CareerActor): boolean {
 }
 function readAuthority(candidate: unknown): M1TeamAuthority | null {
   if (!isRecord(candidate) || !keysMatch(candidate, CONTROL_KEYS) ||
-      !Array.isArray(candidate.availableStaffIds) ||
-      candidate.availableStaffIds.length > 32) return null;
+      !isDenseDataArray(candidate.availableStaffIds, 32)) return null;
   const assignedActor = readActor(candidate.assignedActor);
   if (!assignedActor) return null;
   const availableStaffIds: string[] = [];
@@ -163,12 +161,10 @@ function cloneCommand(command: M1RecordedCommand): M1RecordedCommand {
 function readState(value: unknown): M1ControlledState | null {
   if (!isRecord(value) || !keysMatch(value, STATE_KEYS) ||
       value.schemaVersion !== M1_CONTROL_SCHEMA_VERSION ||
-      !isRecord(value.clock) || value.clock.schemaVersion !== M1_CLOCK_SCHEMA_VERSION ||
-      value.clock.engineVersion !== M1_ENGINE_VERSION ||
-      !Array.isArray(value.commands) ||
-      value.commands.length > M1_MAX_TACTICAL_COMMANDS) return null;
+      !isDenseDataArray(value.commands, M1_MAX_TACTICAL_COMMANDS)) return null;
   const verifiedClock = advanceM1Clock(value.clock);
-  if (!verifiedClock.ok) return null;
+  if (!verifiedClock.ok || verifiedClock.state.schemaVersion !== M1_CLOCK_SCHEMA_VERSION ||
+      verifiedClock.state.engineVersion !== M1_ENGINE_VERSION) return null;
   // The clock validator has checked the full canonical event path.
   const clock = copyClock(value.clock as unknown as M1ClockState);
   const initialTactics = readSides(value.initialTactics, (candidate, side) =>

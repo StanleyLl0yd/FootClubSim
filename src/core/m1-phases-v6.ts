@@ -1,4 +1,5 @@
 import { isStableId } from './identifiers.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import { advanceM1Availability, startM1Availability, submitM1AvailabilityAction,
   type M1AvailabilityState, type M1AvailabilityEntry } from './m1-availability.js';
 import { advanceM1PlayerControl, startM1PlayerControl, submitM1PlayerInstruction,
@@ -12,6 +13,7 @@ import type { MatchLedgerReport } from './match-contracts.js';
 export const M1_V6_ENGINE_VERSION = '5' as const;
 export const M1_V6_EVENT_SCHEMA_VERSION = 6 as const;
 export const M1_V6_DRAWS_PER_PHASE = 5 as const;
+export const M1_V6_MAX_COMMANDS = 212 as const;
 export interface M1V6Shot extends Omit<M1V5Shot, 'schemaVersion' | 'id'> {
   readonly schemaVersion: typeof M1_V6_EVENT_SCHEMA_VERSION;
   readonly id: string;
@@ -61,7 +63,7 @@ export function simulateM1V6Phases(
   if (!initial.ok || !started.ok || !record(prematch)) {
     return { ok: false, error: 'INVALID_PREMATCH' };
   }
-  if (!Array.isArray(plannedCommands) || plannedCommands.length > 212) {
+  if (!isPlainJsonItemArray(plannedCommands, M1_V6_MAX_COMMANDS)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
   }
   const input = prematch as unknown as M1PrematchInput;

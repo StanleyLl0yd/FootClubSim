@@ -271,3 +271,43 @@ test('full-time rejects late interventions, but advancing completed clock is ide
     away: { goals: 0, shots: 0, shotsOnTarget: 0, xgMilli: 0 },
   });
 });
+
+test('direct tactical policy, command and checkpoint reject accessors without breaking aliases', () => {
+  let reads = 0;
+  const get = () => { reads++; throw new Error('unexpected getter'); };
+  const accessor = (value, key) => Object.defineProperty(value, key, { enumerable: true, get });
+  for (const candidate of [
+    accessor({ ...policy }, 'home'),
+    { ...policy, home: { ...policy.home,
+      assignedActor: accessor({ ...policy.home.assignedActor }, 'kind') } },
+    { ...policy, home: { ...policy.home,
+      availableStaffIds: accessor([...policy.home.availableStaffIds], '0') } },
+  ]) {
+    requireFailure(startM1ControlledMatch(prematch, candidate), 'INVALID_CONTROL_CONFIG');
+  }
+  const state = requireStart();
+  assert.equal(state.initialTactics.home, state.tactics.home);
+  const raw = command(state);
+  const hidden = { ...raw, extra: true };
+  Object.defineProperty(hidden, 'commandId', { enumerable: false });
+  for (const candidate of [
+    accessor({ ...raw }, 'kind'),
+    { ...raw, actor: accessor({ ...raw.actor }, 'kind') },
+    { ...raw, plan: accessor({ ...raw.plan }, 'tempo') },
+    hidden,
+  ]) {
+    requireFailure(submitM1TacticalCommand(state, candidate), 'INVALID_COMMAND');
+  }
+  const accepted = requireSuccess(submitM1TacticalCommand(state, raw));
+  for (const candidate of [
+    accessor({ ...accepted }, 'clock'),
+    { ...accepted, clock: accessor({ ...accepted.clock }, 'schemaVersion') },
+    { ...accepted, commands: accessor([...accepted.commands], '0') },
+    { ...accepted, commands: [accessor({ ...accepted.commands[0] }, 'sequence')] },
+  ]) {
+    requireFailure(advanceM1ControlledMatch(candidate), 'INVALID_CONTROL_STATE');
+  }
+  assert.equal(reads, 0);
+  assert.equal(advanceM1ControlledMatch(state).ok, true);
+  assert.equal(advanceM1ControlledMatch(accepted).ok, true);
+});

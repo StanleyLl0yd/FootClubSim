@@ -199,3 +199,32 @@ test('P1 does not secretly assign goals from RNG or mutate the M0 synthetic cata
   }
   assert.equal(JSON.stringify(catalog), before);
 });
+
+test('direct clock boundaries reject getter-backed and hidden fields before reading them', () => {
+  let reads = 0;
+  const get = () => { reads++; throw new Error('unexpected getter'); };
+  const accessor = (value, key) => Object.defineProperty(value, key, { enumerable: true, get });
+  assert.equal(startM1Clock(accessor({ ...base }, 'engineVersion')).ok, false);
+  assert.equal(startM1Clock({ ...base,
+    homeTactics: accessor({ ...base.homeTactics }, 'schemaVersion') }).ok, false);
+  const started = startM1Clock(base);
+  assert.equal(started.ok, true);
+  const first = advanceM1Clock(started.state);
+  assert.equal(first.ok, true);
+  const state = first.state;
+  const hidden = { ...state, extra: true };
+  Object.defineProperty(hidden, 'rngSeed', { enumerable: false });
+  for (const candidate of [
+    accessor({ ...state }, 'rngState'),
+    { ...state, events: accessor([...state.events], '0') },
+    { ...state, events: [accessor({ ...state.events[0] }, 'sequence')] },
+    { ...state, events: Object.assign([...state.events], { extra: true }) },
+    hidden,
+  ]) {
+    const result = advanceM1Clock(candidate);
+    assert.equal(result.ok, false);
+    assert.equal(result.errors[0].code, 'INVALID_M1_STATE');
+  }
+  assert.equal(reads, 0);
+  assert.equal(advanceM1Clock(state).ok, true);
+});

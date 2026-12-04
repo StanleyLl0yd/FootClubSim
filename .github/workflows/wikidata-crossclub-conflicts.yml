@@ -34,5 +34,9 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Offline diagnostic contracts
+        if: github.event_name == 'pull_request'
+        run: node --test tests/wikidata-p54-coverage.test.mjs tests/wikidata-candidate-fields.test.mjs tests/wikidata-crossclub-conflicts.test.mjs tests/wikidata-response.test.mjs
       - name: Count dated candidate collisions without publishing identities
+        if: github.event_name == 'workflow_dispatch'
         run: node scripts/wikidata-crossclub-conflicts.mjs

@@ -9,9 +9,13 @@ const USER_AGENT = 'FootClubSim-CC0-roster-diagnostic/0.1 (https://github.com/St
 const WD_ENTITY = /^http:\/\/www\.wikidata\.org\/entity\/Q[1-9][0-9]*$/;
 const WD_STATEMENT = /^http:\/\/www\.wikidata\.org\/entity\/statement\/[a-zA-Z0-9-]+$/;
 
+export function isWikidataQid(value) {
+  return typeof value === 'string' && /^Q[1-9][0-9]*$/.test(value);
+}
+
 /** Diagnostic only. No real people or source URLs are persisted. */
 export function buildP54Query(qid) {
-  if (!/^Q[1-9][0-9]*$/.test(qid)) throw new Error('Invalid club Wikidata QID');
+  if (!isWikidataQid(qid)) throw new Error('Invalid club Wikidata QID');
   return `PREFIX wd: <http://www.wikidata.org/entity/>
 PREFIX p: <http://www.wikidata.org/prop/>
 PREFIX ps: <http://www.wikidata.org/prop/statement/>
@@ -63,7 +67,8 @@ export function classifyP54Bindings(bindings, asOf = AS_OF) {
   for (const row of bindings) {
     const person = row?.person?.value;
     const statement = row?.statement?.value;
-    if (!WD_ENTITY.test(person || '') || !WD_STATEMENT.test(statement || '')) {
+    if (typeof person !== 'string' || typeof statement !== 'string' ||
+        !WD_ENTITY.test(person) || !WD_STATEMENT.test(statement)) {
       throw new Error('Unexpected WDQS entity/statement URI');
     }
     const key = person + '/' + statement;
@@ -82,28 +87,27 @@ export function classifyP54Bindings(bindings, asOf = AS_OF) {
   }));
 }
 
+export function classifyP54Membership(bindings, asOf = AS_OF) {
+  const statements = classifyP54Bindings(bindings, asOf);
+  const people = new Map();
+  const priority = ['boundedCandidate', 'openEndedCandidate', 'unknown', 'outside'];
+  for (const { person, type } of statements) {
+    const previous = people.get(person);
+    if (previous === undefined || priority.indexOf(type) < priority.indexOf(previous))
+      people.set(person, type);
+  }
+  return { statements, people };
+}
+
 export function summarizeP54Bindings(bindings, asOf = AS_OF) {
-  const byPerson = new Map();
-  const classified = classifyP54Bindings(bindings, asOf);
+  const { statements, people: byPerson } = classifyP54Membership(bindings, asOf);
   const byType = { boundedCandidate: 0, openEndedCandidate: 0, unknown: 0, outside: 0 };
-  for (const { person, type } of classified) {
-    byType[type]++;
-    if (!byPerson.has(person)) byPerson.set(person, new Set());
-    byPerson.get(person).add(type);
-  }
-  const people = {
-    boundedCandidate: 0,
-    openEndedCandidate: 0,
-    unknown: 0,
-    outside: 0,
-  };
-  for (const types of byPerson.values()) {
-    const priority = ['boundedCandidate', 'openEndedCandidate', 'unknown', 'outside'];
-    people[priority.find(type => types.has(type))]++;
-  }
+  for (const { type } of statements) byType[type]++;
+  const people = { boundedCandidate: 0, openEndedCandidate: 0, unknown: 0, outside: 0 };
+  for (const type of byPerson.values()) people[type]++;
   return {
     candidatePersonsAllSeasons: byPerson.size,
-    statementCount: classified.length,
+    statementCount: statements.length,
     statementClasses: byType,
     distinctPersonClasses: people,
     registrationVerified: false,

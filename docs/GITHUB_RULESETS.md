@@ -31,10 +31,14 @@ be separate from the two required CodeQL analysis jobs.
 
 For an administrator-only, idempotent configuration procedure, see
 [`scripts/configure-github-rules.ps1`](../scripts/configure-github-rules.ps1).
-That script deliberately waits for passing checks on the exact current
-`main` revision before changing rules. Changes to these rules require
-repository administrator authorization and an explicit verification that
-they are enforced, rather than merely present.
+That script requires passing checks on the exact current `main` revision
+and rechecks the revision before administrative mutations. It creates missing
+rulesets but never replaces an existing ruleset: a mismatch in the known
+policy fingerprint requires manual review, even if the existing rules are
+stricter. It cannot provide an atomic transaction across GitHub API calls;
+coordinate administrative work and verify the resulting settings separately.
+Changes require repository administrator authorization and explicit enforcement
+verification, rather than merely checking that rules are present.
 
 ## Enforcement smoke-test procedure
 

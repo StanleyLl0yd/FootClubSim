@@ -22,7 +22,8 @@ export function describeM1P5CohortVersusReference(cohort,reference){
      cohort.results.length>32||
      cohort.results.length!==cohort.seeds.length||
      cohort.sampleSize!==cohort.results.length||
-     new Set(cohort.seeds).size!==cohort.seeds.length)
+     new Set(cohort.seeds).size!==cohort.seeds.length||
+     cohort.seeds.some(seed=>!Number.isSafeInteger(seed)||seed<1||seed>0xffffffff))
     invalid('at least four independent seeded complete source seasons required');
   if(!reference||reference.schemaVersion!==1||
      reference.season!=='2025/26'||reference.matches!==240||
@@ -61,7 +62,7 @@ export function describeM1P5CohortVersusReference(cohort,reference){
       'cautions','straightReds','secondYellowDismissals',
       'openPlayGoals','ownGoalsFor'];
     if(names.some(k=>!integer(t[k]))||
-       t.penaltyGoals>t.penaltiesTaken||
+       t.penaltyGoals>t.penaltiesTaken||t.shots<t.openPlayGoals||
        t.goals!==r.totalGoals||
        t.goals!==t.openPlayGoals+t.penaltyGoals+t.ownGoalsFor||
        t.straightReds+t.secondYellowDismissals>240*22)

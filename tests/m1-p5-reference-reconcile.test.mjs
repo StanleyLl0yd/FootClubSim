@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { analyzeRplCsvCandidate } from '../scripts/m1-p5-reference-candidate.mjs';
+import { analyzeRplCsvCandidate, wilson } from '../scripts/m1-p5-reference-candidate.mjs';
 import { reconcileRplPublishedAggregates } from '../scripts/m1-p5-reference-reconcile.mjs';
 
 const csv = [
@@ -199,4 +199,35 @@ test('offline CLI accepts local JSON files; rejects unsupported flags and bad in
     assert.notEqual(malformed.status, 0);
     assert.equal(malformed.stdout, '');
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+test('reconciliation rejects impossible minimum goal totals and nonprimitive provenance', () => {
+  const c = candidate();
+  c.goalTotals = { home: 0, away: 4, total: 4 };
+  c.goalsPerMatch.total = 4;
+  c.goalsPerMatch.mean = 4 / 3;
+  const margin = 1.959963984540054 * c.goalsPerMatch.sampleStdDev / Math.sqrt(3);
+  c.goalsPerMatch.normalMean95 = { lower: 4 / 3 - margin, upper: 4 / 3 + margin };
+  c.outcomes.bothScored = wilson(0, 3);
+  assert.throws(() => reconcileRplPublishedAggregates(c, published()), /Inconsistent candidate counts/);
+  const draw = candidate();
+  draw.outcomes.scoreless = wilson(0, 3);
+  draw.outcomes.bothScored = wilson(0, 3);
+  assert.throws(() => reconcileRplPublishedAggregates(draw, published()), /Impossible both-scored/);
+  const p = published();
+  p.observed.homeGoals = 0;
+  p.observed.totalGoals = p.observed.awayGoals;
+  assert.throws(() => reconcileRplPublishedAggregates(candidate(), p), /Inconsistent published/);
+  const hashArray = candidate();
+  hashArray.source.sha256 = [hash];
+  assert.throws(() => reconcileRplPublishedAggregates(hashArray, published()), /Incompatible candidate|incompatible candidate/);
+  for (const date of [['2026-10-17'], '2026-02-29', '2026-13-01']) {
+    const bad = published();
+    bad.retrievedOn = date;
+    assert.throws(() => reconcileRplPublishedAggregates(candidate(), bad), /Invalid published aggregate provenance/);
+  }
+  const leap = published();
+  leap.retrievedOn = '2024-02-29';
+  assert.equal(reconcileRplPublishedAggregates(candidate(), leap).publishedSourceDate, leap.retrievedOn);
 });

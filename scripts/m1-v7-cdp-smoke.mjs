@@ -105,13 +105,19 @@ try {
     console.warn('Page.navigate ACK timed out; verifying actual page marker');
   }
   let lastObservedStatus = '';
+  let lastObservedProgress = '';
   const result = await until(async () => {
     // Navigation can briefly invalidate Runtime's execution context.
     const reply = await send('Runtime.evaluate', {
-      expression: 'document.querySelector("#status")?.textContent ?? ""',
+      expression: '({status:document.querySelector("#status")?.textContent ?? "",' +
+        'progress:document.querySelector("#progress")?.textContent ?? ""})',
       returnByValue: true,
     });
-    const value = reply.result?.value;
+    const snapshot = reply.result?.value;
+    if (typeof snapshot?.progress === 'string') {
+      lastObservedProgress = snapshot.progress.slice(0, 350);
+    }
+    const value = snapshot?.status;
     if (typeof value !== 'string') return null;
     lastObservedStatus = value.slice(0, 350);
     if (value.startsWith(marker + '_FAIL'))
@@ -124,7 +130,8 @@ try {
         2_100_000 : 90_000)
     .catch(error => {
       throw new Error(String(error) +
-        '; last observed page status: ' + JSON.stringify(lastObservedStatus));
+        '; last observed page status: ' + JSON.stringify(lastObservedStatus) +
+        '; last observed progress: ' + JSON.stringify(lastObservedProgress));
     });
   if (marker === 'M1_V188_BROWSER_SEASON') {
     const data = await send('Runtime.evaluate', {

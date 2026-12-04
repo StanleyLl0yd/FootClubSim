@@ -618,8 +618,10 @@ async function run() {
       // fixture CAS, then unmount that career before autopilot can start.
       const selectedSecond = await evaluate(`(() => {
         const select = document.querySelector('#career-saved-select');
-        if (!select || !Array.from(select.options).some(option =>
+        const panel = document.querySelector('.season-panel');
+        if (!panel || !select || !Array.from(select.options).some(option =>
           option.value === ${JSON.stringify(secondLigaId)})) return false;
+        window.__fcsPreviousSeasonPanel = panel;
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')
           .set.call(select, ${JSON.stringify(secondLigaId)});
         select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -627,6 +629,20 @@ async function run() {
       })()`);
       if (!selectedSecond) throw new Error('Cannot restore second same-club career');
       await click('Восстановить из браузера');
+      // Both restores report the same text. Wait for the actual new career,
+      // not the previous restore's status while the new load is still busy.
+      await until(async()=>evaluate(`(() => {
+        const previous=window.__fcsPreviousSeasonPanel;
+        const panel=document.querySelector('.season-panel');
+        const start=Array.from(panel?.querySelectorAll('button')??[]).find(
+          b=>b.textContent.trim()==='Начать или продолжить сезон');
+        const manager=document.querySelector('.manager-saved summary');
+        return Boolean(previous&&!previous.isConnected&&panel&&panel!==previous&&
+          manager?.textContent.startsWith('Второй тренер · ')&&
+          document.querySelector('#career-saved-select')?.value===
+            ${JSON.stringify(secondLigaId)}&&start&&!start.disabled);
+      })()`),'second career restored, remounted and ready');
+      await evaluate('delete window.__fcsPreviousSeasonPanel');
       await waitText('Стартовая карьера восстановлена и проверена по SHA-256');
       await clickSeason('Начать или продолжить сезон');
       await waitText('Сезон проверен и загружен. Сыграно матчей: 0 из 240.');

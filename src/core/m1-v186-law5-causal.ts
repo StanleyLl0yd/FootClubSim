@@ -62,6 +62,17 @@ export function deriveM1V186Law5FromCausalSource(
   source:M1V29CausalSourceRun,result:M1V105Run,
   prematch:unknown=undefined,
 ):M1V186Law5Result {
+  try{return projectExactCausalSource(source,result,prematch);}
+  catch(error){
+    // This typed projection is also a public JS boundary. A plain JSON
+    // tree can still contain nulls or missing nested event fields.
+    if(error instanceof TypeError)return fail('INVALID_CAUSAL_SOURCE');
+    throw error;
+  }
+}
+function projectExactCausalSource(
+  source:M1V29CausalSourceRun,result:M1V105Run,prematch:unknown,
+):M1V186Law5Result{
   if(!isPlainJsonTree(source)||!isPlainJsonTree(result)||
       !source.ok||!result.ok||
       source.fixtureId!==result.fixtureId||
@@ -543,7 +554,7 @@ export function deriveM1V186Law5FromCausalSource(
     status:'SOURCE_BOUND_LAW5_PHYSICAL_OFFENCE_SUBSET',
     evidence,
     ...(source.autonomousHeadTrauma!==undefined?
-      {suspectedHeadTrauma:source.autonomousHeadTrauma}:{}),
+      {suspectedHeadTrauma:source.autonomousHeadTrauma.map(head=>({...head}))}:{}),
     physicalOffenceExceptionSourceVerified:true,
     otherLaw5ExceptionsSupported:false,
     bleedingClearanceAuthenticated:false,

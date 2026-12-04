@@ -1,5 +1,7 @@
 # M1 P3/P5 v120 — versioned dense-source career journal (pure domain)
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This is the first **integrated source-to-career boundary** for the existing
 100-second/three-shot-slot v103/v105 engine. It deliberately does **not**
 overwrite or reinterpret the historically replayed **v8 schema-4** match
@@ -24,7 +26,7 @@ Do **not** silently migrate v8 careers or overwrite their result history.
 The future browser integration must coexist in a separate storage namespace
 or use an explicitly consented, source-replayed migration with rollback.
 
-This removes a major engine-level structural blocker: unlike the current
+This removes a major engine-level structural blocker: unlike the then-current
 18-slot playable v8 source, v105's 3×100-second subslot engine has up to
 54 possible *open-play* shots, with source-preserving physical transitions,
 and allows statistical P5 calibration after validated taxonomy and

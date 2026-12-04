@@ -2,7 +2,7 @@
 
 **Status: M1 explicitly authorized by the project owner on 2026-10-15.** [M0 exit #2](https://github.com/StanleyLl0yd/FootClubSim/issues/2) was closed after complete acceptance. M1 implementation may now proceed incrementally through the listed issues; **M1 exit #3 stays OPEN** pending complete engine, meaningful empirical calibration, owner acceptance, two whole-repository exit audits and final CI. Relative effort estimates are not delivery dates.
 
-**Current technical status (2026-11-30):** P2/P3/P4 ACCEPTED/CLOSED; P1 awaits final purity evidence and signoff; P5-2 refreshed on verified protected main; P5-3 independent reference/freeze OPEN. See the [current ROADMAP](../ROADMAP.md) and [matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md). Historical checkpoints below describe their original scope, not current blockers. Owner-delegated technical acceptance follows ADR-0013; both full exit audits remain pending.
+**Current technical status (2026-12-03):** P1–P5 [#27](https://github.com/StanleyLl0yd/FootClubSim/issues/27) through [#31](https://github.com/StanleyLl0yd/FootClubSim/issues/31) are accepted and closed under [ADR-0013](adr/0013-m1-game-first-acceptance.md). The [P3/P5 matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) is 9/9. [M1 exit #3](https://github.com/StanleyLl0yd/FootClubSim/issues/3) remains open pending both full repository audits and final verification. The checkpoints below describe evidence available at the time. See the [ROADMAP](../ROADMAP.md) for current blockers.
 
 | Order | Issue | Depends on | Relative effort | Main risk |
 | --- | --- | --- | --- | --- |

@@ -1,5 +1,7 @@
 # M1 P5: hash-pinned RPL CSV candidate inspection
 
+**Historical candidate-tool scope.** This optional research utility and its recorded 2024/25 observations are retained, not a current M1 acceptance prerequisite. Later [ADR-0013](adr/0013-m1-game-first-acceptance.md) and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) govern the completed P5 evaluation and prior exposure disclosure. Do not follow the historical manual-source instructions as a new M1 evaluation or use them to retune the frozen model. The utility's rights and authenticity restrictions still apply.
+
 **2026-10-17. Offline inspection utility only. NOT an approved/licensed
 benchmark, release gate, calibration result, or M1 acceptance.**
 

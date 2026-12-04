@@ -1,5 +1,7 @@
 # M1 P1: durable replay-checked in-match pauses
 
+[P1 #27](https://github.com/StanleyLl0yd/FootClubSim/issues/27) was subsequently accepted and closed. The checks listed below describe the original proposal. [M1 exit #3](https://github.com/StanleyLl0yd/FootClubSim/issues/3) remains open.
+
 A compact, untrusted pause draft lives in a separate IndexedDB database.
 It contains only the immutable initial fixture identity, journal revision,
 selected XI, earlier legal coaching/substitution choices, pause minute,
@@ -26,6 +28,6 @@ invalidates an old draft even if cleanup is interrupted.
 
 This is only P1 recoverable virtual-time match state, not physical
 continuous-play clock streaming or source-authoritative external referee
-or medical evidence. P1 remains OPEN pending exact-head CI, native
+or medical evidence. The proposal required exact-head CI, native
 Chrome/Edge/Safari crash/reload checks and final functional acceptance.
-Holdout 2024/25 stays SEALED; M2 and release remain blocked.
+The historical 2024/25 holdout is now exposed and excluded from independent evaluation. M2 and release remain blocked.

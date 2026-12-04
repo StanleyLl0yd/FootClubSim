@@ -1,5 +1,7 @@
 # M1 P3: confirmed match-specific suspension gate (limited)
 
+**Historical prototype scope.** The limitations and original open-gate statements below describe this isolated version, not the current integrated playable source. See [ADR-0013](adr/0013-m1-game-first-acceptance.md) and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) for accepted M1 fictional gameplay and deferred external-authority or rare-rule exceptions. These decisions do not certify official RPL/IFAB compliance or external medical/referee claims. M1 exit audits and M2 remain separate.
+
 **Status:** partial domain validation only, 2026-10-16. Milestone M1 remains open.
 
 `src/core/m1-confirmed-suspensions.ts` introduces a **separate schema 1**, read-only pre-match lineup gate. It accepts only a separately authenticated, complete snapshot of *already-issued* suspension rulings, each listing an explicit set of synthetic fixture IDs affected by that ruling. It never estimates a ban from a red card, a fourth yellow card, a calendar round or a suspended match's date.

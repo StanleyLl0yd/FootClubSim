@@ -1,5 +1,7 @@
 # M1 P3-1: executable v188 clock, on-field keeper and source stops
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 This change is scoped to **P3-1 acceptance criterion 1** and the
 source-related subcases of criteria 2 and 3. It uses the already
 accepted fictional v184/v105 source, **not a new referee simulator**.

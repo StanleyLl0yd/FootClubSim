@@ -1,6 +1,6 @@
 # RPL 2026/27 rule-pack source dependency matrix (M0)
 
-**Status: source inventory and implementation requirements, NOT an executable or fully verified rules pack.** Verified official document indexes and linked primary PDFs on 2026-10-14. The football rules, status/transfer law, sanctions and club licensing must be evaluated **together** and later checked for amendments. Access to a PDF does not authorize bundling the PDF, copyrighted match records or player databases.
+**Historical M0 source inventory and implementation requirements (2026-10-14), NOT an executable or fully verified rules pack.** Later M1 synthetic gameplay acceptance under [ADR-0013](adr/0013-m1-game-first-acceptance.md) does not complete this M2 source and rules review. Verified official document indexes and linked primary PDFs on 2026-10-14. The football rules, status/transfer law, sanctions and club licensing must be evaluated **together** and later checked for amendments. Access to a PDF does not authorize bundling the PDF, copyrighted match records or player databases.
 
 ## Official source register
 

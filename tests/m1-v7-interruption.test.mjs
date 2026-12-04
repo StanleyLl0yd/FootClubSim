@@ -117,3 +117,19 @@ test('source remains immutable and status is never a career result', () => {
   assert.deepEqual(prematch, original);
   assert.deepEqual(decisions, orders);
 });
+
+test('interruption preflight never reads getter-backed historical command or decision fields', () => {
+  let reads = 0;
+  const getter = () => { reads++; throw new Error('unexpected getter'); };
+  const action = Object.defineProperty({ ...decisions[0] }, 'elapsedSeconds',
+    { enumerable: true, get: getter });
+  const array = Object.defineProperty([{ ...decisions[0] }], '0',
+    { enumerable: true, get: getter });
+  for (const actions of [[action], array]) {
+    assert.deepEqual(take(actions, [], 900),
+      { ok: false, error: 'FUTURE_ACTION' });
+    assert.deepEqual(take([], actions, 900),
+      { ok: false, error: 'FUTURE_ACTION' });
+  }
+  assert.equal(reads, 0);
+});

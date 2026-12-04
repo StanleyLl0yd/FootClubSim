@@ -1,7 +1,9 @@
 import { sameCanonicalValue } from './canonical-value.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import { M1_CLOCK_END_SECONDS, M1_CLOCK_STEP_SECONDS } from './m1-clock.js';
-import { M1_V6_DRAWS_PER_PHASE } from './m1-phases-v6.js';
-import { M1_V7_ENGINE_VERSION, M1_V7_EVENT_SCHEMA_VERSION, simulateM1V7Phases,
+import { M1_V6_DRAWS_PER_PHASE, M1_V6_MAX_COMMANDS } from './m1-phases-v6.js';
+import { M1_V7_ENGINE_VERSION, M1_V7_EVENT_SCHEMA_VERSION, M1_V7_MAX_DECISIONS,
+  simulateM1V7Phases,
   type M1V7Event } from './m1-v7-adjudications.js';
 import { SeededRng, RNG_VERSION } from './rng.js';
 
@@ -35,8 +37,8 @@ const fail = (error: 'INVALID_INTERRUPTION' | 'FUTURE_ACTION' |
 const record = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
 
-function beforeStop(items: unknown, cutoff: number): boolean {
-  return Array.isArray(items) && items.every(item =>
+function beforeStop(items: unknown, cutoff: number, maxItems: number): boolean {
+  return isPlainJsonItemArray(items, maxItems) && items.every(item =>
     record(item) && Number.isInteger(item.elapsedSeconds) &&
     (item.elapsedSeconds as number) >= 0 && (item.elapsedSeconds as number) < cutoff);
 }
@@ -58,7 +60,8 @@ export function snapshotM1V7InterruptedMatch(
     return fail('INVALID_INTERRUPTION');
   }
   const cutoff = interruptedAtSeconds as number;
-  if (!beforeStop(commands, cutoff) || !beforeStop(trustedDecisions, cutoff)) {
+  if (!beforeStop(commands, cutoff, M1_V6_MAX_COMMANDS) ||
+      !beforeStop(trustedDecisions, cutoff, M1_V7_MAX_DECISIONS)) {
     return fail('FUTURE_ACTION');
   }
   const simulated = simulateM1V7Phases(prematch, policy, commands, trustedDecisions);

@@ -78,7 +78,11 @@ const int = (value: unknown, min: number, max: number): value is number =>
 
 function trustedInitial(candidate: unknown): InitialCareerSave | null {
   const canonical = readInitialCareer(candidate);
-  return canonical && sameCanonicalValue(canonical, candidate) ? canonical : null;
+  // A valid M0 snapshot need not represent a schedulable competition.
+  // All M1 result journals require the even-club calendar before replay.
+  if (!canonical || canonical.catalog.clubs.length < 2 ||
+      canonical.catalog.clubs.length % 2 !== 0) return null;
+  return sameCanonicalValue(canonical, candidate) ? canonical : null;
 }
 function fixtureMap(catalog: Catalog): ReadonlyMap<string, Fixture> {
   return new Map(generateDoubleRoundRobin(catalog.clubs.map(club => club.id))

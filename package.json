@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "FootClubSim M0 browser shell and isolated headless football domain",
+  "description": "FootClubSim browser-local football club management simulation and headless domain",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.app.json",

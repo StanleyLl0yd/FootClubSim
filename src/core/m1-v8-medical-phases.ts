@@ -1,3 +1,4 @@
+import { snapshotReplayPrematch } from './match-contracts.js';
 import { sameCanonicalValue } from './canonical-value.js';
 import { isStableId } from './identifiers.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput }
@@ -123,6 +124,7 @@ function calculateMedicalPhases(
   allowSubstituteForOffFieldPatient: boolean,
   intraphaseReturns: unknown = [],
 ): M1V8Run {
+  prematch = snapshotReplayPrematch(prematch);
   const baseline = simulateM1V7Phases(prematch, policy, plannedCommands, trustedDecisions);
   if (!baseline.ok || !Array.isArray(plannedCommands)) return fail('INVALID_MATCH_SOURCE');
   if (!Array.isArray(medicalActions) ||

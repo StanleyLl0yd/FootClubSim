@@ -19,7 +19,6 @@ const home = defaultSyntheticLineup(catalog.clubs.find(c => c.id === fixture.hom
 const away = defaultSyntheticLineup(catalog.clubs.find(c => c.id === fixture.awayClubId));
 const positions = new Map(catalog.players.map(p => [p.id, p.primaryPosition]));
 const homeOut = home.starters.filter(id => positions.get(id) !== 'GK');
-const awayOut = away.starters.filter(id => positions.get(id) !== 'GK');
 const homeBench = home.bench.filter(id => positions.get(id) !== 'GK');
 const prematch = (seed = 645) => ({
   schemaVersion: MATCH_LEDGER_VERSION, engineVersion: M1_ENGINE_VERSION,
@@ -41,20 +40,6 @@ const sub = (outPlayerId, inPlayerId, second = 2700) => ({
   stoppage: second === 2700 ? 'half-time' : 'referee-authorized',
   outPlayerId, inPlayerId,
 });
-const departure = (playerId, side = 'home', second = 0, id = 'v16-exit') => ({
-  schemaVersion: 1, id, fixtureId: fixture.id,
-  teamId: side === 'home' ? fixture.homeClubId : fixture.awayClubId,
-  playerId, elapsedSeconds: second, kind: 'treatment-exit',
-  reason: 'medical-staff-entered', restartAtRunningSeconds: second + 15,
-});
-const returning = (playerId, side = 'home', second = 300, id = 'v16-return') => ({
-  schemaVersion: 1, id, fixtureId: fixture.id,
-  teamId: side === 'home' ? fixture.homeClubId : fixture.awayClubId,
-  playerId, elapsedSeconds: second, kind: 'treatment-return',
-  returnContext: 'running-clock', ballInPlay: true, entryBoundary: 'touchline',
-  refereeSignalId: 'claimed-v16-referee-signal',
-});
-const ok = r => { assert.equal(r.ok, true, JSON.stringify(r).slice(0, 450)); return r; };
 const bad = (r, error) => assert.equal(r.error, error, JSON.stringify(r));
 
 

@@ -179,3 +179,24 @@ test('RFU official 2023/24 events remain metadata-only until rights are reviewed
     });
   }
 });
+
+
+test('array policy fields cannot hide sparse entries behind custom keys or prototypes', () => {
+  const policy = source();
+  const row = policy.sources.find(item => item.id === 'original-pappalardo-events');
+  const metrics = ['shots', 'event-tags'];
+  delete metrics[1];
+  metrics.extra = 'event-tags';
+  row.allowedMetrics = metrics;
+  assert.throws(() => inspectM1P5FreeSourcePolicy(policy));
+  const inherited = source();
+  let calls = 0;
+  const proto = Object.create(Array.prototype);
+  Object.defineProperty(proto, 'every', {
+    value() { calls++; return true; },
+  });
+  const original = inherited.sources.find(item => item.id === 'original-pappalardo-events');
+  Object.setPrototypeOf(original.allowedMetrics, proto);
+  assert.throws(() => inspectM1P5FreeSourcePolicy(inherited));
+  assert.equal(calls, 0);
+});

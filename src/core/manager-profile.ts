@@ -1,4 +1,5 @@
 import { sameCanonicalValue } from './canonical-value.js';
+import { hasExactDataKeys, isDenseDataArray } from './exact-data-shape.js';
 import { SeededRng } from './rng.js';
 
 export const MANAGER_SKILL_KEYS = [
@@ -87,12 +88,12 @@ function isStartingSkill(value: unknown): value is number {
     value >= MANAGER_START_MIN && value <= MANAGER_START_MAX;
 }
 function readSkills(value: unknown): ManagerSkills | null {
-  if (!isRecord(value) || Object.keys(value).length !== MANAGER_SKILL_KEYS.length) return null;
+  if (!isRecord(value) || !hasExactDataKeys(value, MANAGER_SKILL_KEYS)) return null;
   const skills = { ...presets.custom };
   let total = 0;
   for (const key of MANAGER_SKILL_KEYS) {
     const skill = value[key];
-    if (!Object.hasOwn(value, key) || !isStartingSkill(skill)) return null;
+    if (!isStartingSkill(skill)) return null;
     skills[key] = skill;
     total += skill;
   }
@@ -144,9 +145,16 @@ export function regenerateManagerBiography(profile: ManagerProfile): ManagerProf
 }
 
 export function readManagerProfile(value: unknown): ManagerProfile | null {
-  if (!isRecord(value) || value.schemaVersion !== 1 ||
+  if (!isRecord(value) || !hasExactDataKeys(value, [
+    'schemaVersion', 'displayName', 'origin', 'skills', 'biography',
+  ]) || value.schemaVersion !== 1 ||
       !isManagerDisplayName(value.displayName) || !isOrigin(value.origin) ||
-      !isRecord(value.biography)) return null;
+      !isRecord(value.biography) || !hasExactDataKeys(value.biography, [
+        'templateVersion', 'seed', 'events',
+      ]) || !isDenseDataArray(value.biography.events, 3) ||
+      value.biography.events.length !== 3 ||
+      value.biography.events.some(event => !isRecord(event) ||
+        !hasExactDataKeys(event, ['kind', 'yearsBeforeStart', 'variant']))) return null;
   const skills = readSkills(value.skills);
   const seed = value.biography.seed;
   if (!skills || typeof seed !== 'number' || !Number.isInteger(seed) ||

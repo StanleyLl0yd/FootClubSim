@@ -1,4 +1,4 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
 import { isStableId } from './identifiers.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput }
   from './m1-clock.js';
@@ -230,5 +230,5 @@ export function verifyM1V7Result(
   trustedDecisions: unknown, candidate: unknown,
 ): boolean {
   const replay = simulateM1V7Phases(prematch, policy, plannedCommands, trustedDecisions);
-  return replay.ok && sameCanonicalValue(replay, candidate);
+  return replay.ok && sameCanonicalDataValue(replay, candidate);
 }

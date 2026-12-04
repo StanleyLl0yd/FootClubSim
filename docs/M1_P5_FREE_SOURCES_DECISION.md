@@ -1,5 +1,7 @@
 # M1 P5 - decision: free sources only
 
+**Historical source-selection policy.** The later [ADR-0013](adr/0013-m1-game-first-acceptance.md) and [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) govern current M1 acceptance, including the disclosed prior reference exposure, explicitly excluded metric categories and completed one-shot P5-3 check. Retain the original research restrictions and rights limitations below; they do not reopen accepted gates or authorize reuse of the frozen evaluation.
+
 **Owner decision: 19 October 2026.** Use free and legally assessable
 football references. No commercial data-service subscription, paid data
 feed, premium API, scraping around access challenges or redistribution of

@@ -1,5 +1,7 @@
 # M1 P3: IFAB 2026/27 medical off-field return gate (limited)
 
+**Historical medical research scope.** The isolated admission check and opt-in policies 6–8 below are retained research contracts, not the current new-career default or additional M1 prerequisites. [ADR-0013](adr/0013-m1-game-first-acceptance.md) freezes medical v5; the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) records accepted ordinary fictional gameplay and deferred rare exceptions. No new medical experiment, external clearance or official-law certification is implied.
+
 **2026-10-16. Research-backed admission validator, not full injury gameplay.**
 
 Primary sources reviewed: [IFAB Law 5, 2026/27 referee and injuries](https://theifab.com/laws/latest/the-referee/), [IFAB Off-field treatment and assessment protocol, 2026/27](https://theifab.com/laws/latest/off-field-treatment-and-assessment-protocol/) and [2026/27 law changes](https://theifab.com/law-changes/latest/). The edition label **2026/27** is required: `latest` URLs can later move to another edition.

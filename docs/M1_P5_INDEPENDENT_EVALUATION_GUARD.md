@@ -1,6 +1,8 @@
 # M1 P5-3 independent game-plausibility execution guard
 
-**Prepared infrastructure only; not a freeze or an acceptance.**
+**Historical preparation and retained execution contract.** P5-3 has since been accepted after the first protected-main freeze and one-shot evaluation, as recorded in the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md). The following pre-execution instructions describe that original process; they are not instructions to introduce, replace or rerun the existing freeze. No retuning or new evaluation is authorized. Both repository-wide exit audits remain outstanding.
+
+**Original preparation status: infrastructure only; not itself a freeze or acceptance.**
 The owner-approved 2026-11-30 clarification in
 [ADR-0013](adr/0013-m1-game-first-acceptance.md) retains the predeclared
 independent seeds and broad goal tolerance, while dropping external

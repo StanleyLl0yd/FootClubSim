@@ -1,5 +1,7 @@
 # M1 P2: paired playable-source tactical sensitivity (development evidence)
 
+[P2 #28](https://github.com/StanleyLl0yd/FootClubSim/issues/28) was subsequently accepted and closed. The [ROADMAP](../ROADMAP.md) links the refreshed P5-2 evidence, and the [P3/P5 matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) records the technical gates.
+
 The dedicated test `tests/m1-v188-p2-paired-tactics.test.mjs` executes the
 **actual v188 two-team career match generator** and full revision-bound
 `applyM1V188LeagueMatch`, not a v5/v57 research-only simulator.
@@ -21,9 +23,9 @@ claim medical/referee/KDK authenticity, clinical clearance, or external
 data rights. All 2024/25 holdout files remain sealed; original career pack
 and historical persisted fixtures are unchanged.
 
-Do not mark P2 or M1 accepted before exact-head and exact-main CI,
-cross-module review and the remaining P1/P2 gate assessment. P3/P5,
-M1 exit #3 and M2/release restrictions remain in force.
+The original P2 review required exact-head and exact-main CI, cross-module
+review and the remaining P1/P2 gate assessment. M1 exit #3 and M2/release
+restrictions remain in force.
 
 ## P5-2 paired player-attribute sensitivity gate (same playable source)
 
@@ -46,7 +48,7 @@ ratings, physical fitness, calibrated match-score prediction or
 the sealed 2024/25 holdout. All P5-2 final model/metric prerequisite
 gates remain independent.
 
-## Default preview configuration evidence (2026-11-25, pending execution)
+## Default preview configuration plan (2026-11-25)
 
 Retain the original 12-seed paired tests and run their same predeclared
 thresholds again with the fixed Liga Prikolov preview catalog (seed 2026),

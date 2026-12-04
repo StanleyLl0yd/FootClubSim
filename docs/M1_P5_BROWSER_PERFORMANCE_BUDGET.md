@@ -1,6 +1,7 @@
 # M1 P5-5 current-format browser performance evidence
 
-**Status: prospective measurement protocol, not acceptance.** The
+**Historical measurement protocol.** The later P5-5 decision is recorded
+in the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md). The
 [owner-approved M1 scope (ADR-0013, #554)](https://github.com/StanleyLl0yd/FootClubSim/pull/554) retains
 measured desktop performance and ordinary recovery; extreme real quota,
 eviction and release lifecycle remain in #155.
@@ -43,7 +44,7 @@ retrospectively change the budgets to accept an observed failure. Any
 revision needs an explicit reason, evidence and a new measured run.
 No engine, save contract, calibration parameter or holdout is changed.
 
-P5-5 remains OPEN until the final default source, ordinary recovery,
-all applicable browser observations, and written exact-main evidence
-are reviewed under the revised M1 matrix. No stable-release or #155
-acceptance follows from this protocol.
+The P5-5 review required the final default source, ordinary recovery,
+applicable browser observations, and written exact-main evidence under the
+revised M1 matrix. [Storage release gate #155](https://github.com/StanleyLl0yd/FootClubSim/issues/155)
+remains open.

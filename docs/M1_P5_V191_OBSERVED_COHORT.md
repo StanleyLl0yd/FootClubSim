@@ -1,5 +1,7 @@
 # Source-1 versus v191 source-2 paired playable-season observations
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 **M1 P5 descriptive diagnostics, not accepted calibration or a release target.**
 The compact [frozen CI census](../data/research/m1-p5-v190-v191-paired-cohorts.json)
 contains only synthetic per-seed event totals and digest values; no user

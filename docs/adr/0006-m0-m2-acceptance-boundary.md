@@ -34,7 +34,7 @@ This decision is **not** approval of pending product choices D03-D05/D07-D11, un
 
 ## Consequences and migration guarantees
 
-- No M1 or M2 implementation starts merely because this boundary was clarified. M1 still requires completed M0 exit and a **separate subsequent owner authorization**.
+- No M1 or M2 implementation starts merely because this boundary was clarified. M1 required completed M0 exit and a **separate subsequent owner authorization**, both subsequently obtained. [ADR-0013](0013-m1-game-first-acceptance.md) controls M1 exit; the formal M2 gates remain separate.
 - No original synthetic pack, its manifest, any revision-0 saved career or approved fictional name/ID is rewritten.
 - No source-derived fact is promoted from research-only `data/drafts` to `data/packs` merely by satisfying this ADR.
 - Unknown registration, rights, rules or testing status remains unknown. No extra checkbox may be marked complete without positive evidence.

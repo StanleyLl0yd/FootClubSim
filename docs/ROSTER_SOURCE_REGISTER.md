@@ -40,7 +40,7 @@ Finding a club's current team page is **not the same as proving a historical ros
 1. Freeze as-of date, obtain lawful/compatible data sourcing and redistribution basis. An indexed web page is evidence of access, **not a license**. If no suitable basis exists, retain the verified source links for manual reference and develop a different independently authored or permissioned database for release.
 2. For each club compare official dated registration reports, dated match protocols and staff announcements. Resolve duplicated names, role changes, player loans and academy/minor eligibility. Mark unknown facts as unknown.
 3. Assign independent fictional identities/person IDs, original skill estimates, field-level provenance and date/version checks. Create no source-derived production player data under the current M0 `fictional-rpl-scale` manifest.
-4. Build the next **separately versioned M2 pack** only after documentation/rights approval. Test compatibility with existing M0 saves and perform the mandatory M0 exit audits before authorizing M1.
+4. Build the next **separately versioned M2 pack** only after documentation/rights approval. M0 subsequently closed under [ADR-0010](adr/0010-m0-final-acceptance.md), and M1 was separately authorized. Development-only preview save resets are permitted under ADR-0012; release-grade save compatibility and #155 remain separate.
 
 **Status:** 16 club website/source candidates identified, 0 club rosters validated for the requested as-of date, 0 licensed player rows imported, 15 non-Nadir teams still need parody person drafts. No finished 2026/27 player database is claimed.
 

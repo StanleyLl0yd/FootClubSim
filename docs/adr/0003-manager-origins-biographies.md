@@ -191,9 +191,9 @@ scripted match wins or preferential treatment because of origin.
 - **Playable Preview:** manager creation, all three origins, approved skill
   budgets, biography preview/regeneration and save/archive persistence
   implemented in [#485](https://github.com/StanleyLl0yd/FootClubSim/pull/485).
-  The owner accepted the *preview criteria* on 2026-11-09, but manual product
-  acceptance remains OPEN in
-  [#488](https://github.com/StanleyLl0yd/FootClubSim/issues/488). This is
+  The owner accepted the single-season preview on 2026-11-09 in
+  [#488](https://github.com/StanleyLl0yd/FootClubSim/issues/488) (ACCEPTED / CLOSED).
+  Only specifically observed manual checks are evidenced; this is not formal M1/M2 acceptance. This is
   authorized prototype work while formal M1/M2 remain open under ADR-0011.
 - **Formal M2:** gameplay effects are **not** implied by the wizard. Any
   future tactical manager effects require a reviewed formula, legal inputs,

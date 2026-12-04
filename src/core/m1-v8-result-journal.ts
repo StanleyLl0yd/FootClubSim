@@ -70,7 +70,7 @@ export type M1V8JournalError =
   'INVALID_INITIAL_CAREER' | 'INVALID_JOURNAL' | 'INVALID_APPLY_COMMAND' |
   'WRONG_CAREER' | 'STALE_REVISION' | 'DUPLICATE_COMMAND' |
   'DUPLICATE_FIXTURE' | 'UNKNOWN_FIXTURE' | 'UNTRUSTED_PACK' |
-  'INVALID_MATCH_RESULT' | 'REVISION_LIMIT' | 'INVALID_BATCH';
+  'INVALID_MATCH_RESULT' | 'REVISION_LIMIT' | 'INVALID_BATCH' | 'JOURNAL_SIZE_LIMIT';
 export type M1V8JournalResult =
   | Readonly<{ ok: true; journal: M1V8MatchJournal }>
   | Readonly<{ ok: false; error: M1V8JournalError }>;
@@ -280,7 +280,10 @@ export function applyM1V8MatchResult(
   const fixtures = fixtureMap(original.catalog);
   const current = readJournal(journalCandidate, original, fixtures);
   if (!current) return fail('INVALID_JOURNAL');
-  return applyCheckedM1V8MatchResult(original, current, candidate, fixtures);
+  const applied = applyCheckedM1V8MatchResult(original, current, candidate, fixtures);
+  if (!applied.ok) return applied;
+  return JSON.stringify(applied.journal).length <= MAX_JOURNAL_BYTES ?
+    applied : fail('JOURNAL_SIZE_LIMIT');
 }
 function applyVerifiedM1V8MatchResultBatch(
   original: InitialCareerSave, current: M1V8MatchJournal,
@@ -292,7 +295,9 @@ function applyVerifiedM1V8MatchResultBatch(
     if (!next.ok) return next;
     nextJournal = next.journal;
   }
-  return { ok: true, journal: nextJournal };
+  // Match the existing read ceiling in UTF-16 code units, once per batch.
+  return JSON.stringify(nextJournal).length <= MAX_JOURNAL_BYTES ?
+    { ok: true, journal: nextJournal } : fail('JOURNAL_SIZE_LIMIT');
 }
 
 export function applyM1V8MatchResultBatch(

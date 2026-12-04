@@ -147,3 +147,29 @@ test('publisher canonical YYYY/YYYY development season and holdout isolation',()
   assert.equal(x.reservedHoldoutUsed,false);
   assert.equal(x.externalModelAcceptance,null);
 });
+
+test('full calendar requires every directed club pairing, not just unique IDs and balanced counts',()=>{
+  const rows=[];
+  for(let home=1;home<=16;home++){
+    for(let away=1;away<=16;away++){
+      if(home===away)continue;
+      rows.push([String(rows.length+1),'235','RPL','2023/24',
+        '2023-08-01','2023-08-01','1','1',String(home),'Home',
+        String(away),'Away','0','0','','','finished','','','','',''].join(','));
+    }
+  }
+  const csv=()=>[matchHeader,...rows].join('\n')+'\n';
+  const emptyEvents=eventHeader+'\n';
+  assert.equal(inspect(csv(),emptyEvents).fullSeasonResultCoverage,true);
+  // Swap the away IDs in 1→3 and 2→4: still 240 unique match IDs,
+  // still 15 home and away games for every club, but two repeated pairs.
+  const index=(h,a)=>rows.findIndex(row=>{
+    const c=row.split(',');
+    return c[8]===String(h)&&c[10]===String(a);
+  });
+  const a=index(1,3),b=index(2,4);
+  const x=rows[a].split(','),y=rows[b].split(',');
+  [x[10],y[10]]=[y[10],x[10]];
+  rows[a]=x.join(',');rows[b]=y.join(',');
+  assert.throws(()=>inspect(csv(),emptyEvents),/DUPLICATE_HOME_AWAY_FIXTURE/);
+});

@@ -22,6 +22,14 @@ FootClubSim is a Russian-language-first, browser-based, single-player football c
 - Keep UI text Russian initially, but design translation boundaries so future localization does not require rewriting game logic. Do not use language-specific strings as internal IDs.
 - Respect current milestone scope and accepted architecture decisions. Do not prematurely introduce real-time multiplayer, server-authoritative simulation, match graphics, or speculative platform layers.
 
+## Controlling product development policy
+
+Follow [ADR-0014](docs/adr/0014-game-first-development.md): **Game-First, Gameplay-Driven, Release-Oriented Development**. Prioritize completed player journeys and playable club-management capabilities over simulation depth, research, PR counts or infrastructure activity. Use end-to-end slices (domain rules, canonical career state, UI, integration, tests and playable build); do not ship empty placeholders. Prefer one default playable engine and a clearly identified active career format. Avoid new research or engine variants absent material gameplay need. Medical v5 remains frozen under ADR-0013. Ordinary development uses roughly 55% gameplay, 20% UX, 15% correctness/security/testing/reliability, 5% engine refinement and 5% architecture/docs; these are priorities, not quotas.
+
+Preserve all applicable approved milestone criteria, source/rights obligations, RUB-only ledger, granular staff delegation, Russian-language UI, local authoritative simulation, browser priorities and protected-main governance. ADR-0012 explicitly permits incompatible disposable prototype saves during the single-user preview; it does not permit corruption of the active career, unrelated data loss or weakening stable-release gate #155. Historical preservation language does not impose mandatory migration of disposable preview formats. Both complete repository-wide audit passes, security/source review and final verification remain mandatory wherever required; the product strategy does not narrow audit scope.
+
+During ordinary development prefer 1–3 active implementation PRs. Consolidate compatible already-prepared audit fixes into dependency-aware, traceable batches with all applicable fresh exact-head checks, protected squash and exact-main verification. Preserve original findings, tests and evidence; close superseded drafts only after their changes are verified on main. Continue useful independent work while CI runs, without inventing access to local/native environments or background execution. Persist the verified checkpoint and next actions in GitHub; do not restart completed work or request routine signoff already delegated.
+
 ## Mandatory repository-wide audit and deep-refactoring protocol
 
 When a task requests a full audit, cleanup, optimization, simplification, or deep refactoring, the rules in this section are mandatory.

@@ -33,6 +33,7 @@ export function observeM1V29VsIndependent2023Rpl(
       !record(cohort.p5Observation.perAcceptedMatch)||
       !integer(cohort.start)||cohort.start<1||
       !integer(cohort.count)||cohort.count<1||cohort.count>128||
+      cohort.start+cohort.count-1>0xffffffff||
       !integer(cohort.fixtureCount)||cohort.fixtureCount<1||
       cohort.fixtureCount>32||
       !integer(cohort.totalCases)||cohort.totalCases!==
@@ -61,7 +62,8 @@ export function observeM1V29VsIndependent2023Rpl(
         Math.abs(x.rate-x.count/sample)>1e-12)fail('OUTCOME:'+name);
   }
   if(outcome.homeWin.count+outcome.draw.count+
-      outcome.awayWin.count!==sample)fail('OUTCOME_CONSERVATION');
+      outcome.awayWin.count!==sample||
+      outcome.scorelessDraw.count>outcome.draw.count)fail('OUTCOME_CONSERVATION');
   const resultRates=pairs.map(([name,key])=>{
     const s=source[key],k=outcome[name].count,n=240;
     if(!integer(s)||s>n)fail('REFERENCE_COUNT:'+key);
@@ -78,7 +80,16 @@ export function observeM1V29VsIndependent2023Rpl(
   if(!record(goals)||goals.count!==sample||
       !integer(goals.total)||!finite(goals.mean)||
       Math.abs(goals.mean-goals.total/sample)>1e-12||
-      goals.total!==cohort.totalGoals)fail('GOALS_CONSERVATION');
+      goals.total!==cohort.totalGoals||
+      goals.total<outcome.homeWin.count+outcome.awayWin.count+
+        2*(outcome.draw.count-outcome.scorelessDraw.count)||
+      goals.total>18*(sample-outcome.scorelessDraw.count))fail('GOALS_CONSERVATION');
+  const interval=goals.normalMean95;
+  if(sample===1?interval!==null:
+      !record(interval)||!finite(interval.lower)||!finite(interval.upper)||
+      interval.lower>goals.mean||interval.upper<goals.mean){
+    fail('GOALS_INTERVAL');
+  }
   const observed=source.allGoals/240,model=goals.mean;
   return {
     schemaVersion:M1_P5_V61_SCHEMA,
@@ -97,7 +108,8 @@ export function observeM1V29VsIndependent2023Rpl(
       observedAllGoalKinds:{goals:source.allGoals,matches:240,
         mean:observed},
       syntheticOpenPlayOnly:{goals:goals.total,acceptedMatches:sample,
-        mean:model,naiveMean95:goals.normalMean95},
+        mean:model,naiveMean95:interval===null?null:
+          {lower:interval.lower,upper:interval.upper}},
       differenceSyntheticMinusObserved:model-observed,
       comparable:false,
       reason:'MODEL_OMITS_GENERATED_PENALTIES_AND_OWN_GOALS',

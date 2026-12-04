@@ -13,7 +13,13 @@ entire match using the exact same source policy; the already-played prefix
 must match byte-for-byte, including the earlier admitted tactical and
 substitution commands even when their effect on a seeded event was null.
 Edited, stale, wrong-career, out-of-order and
-oversized drafts are refused. Read/write CAS for confirmed fixtures is
+oversized drafts are refused. The historical serialized pause-draft limit
+is 1,000,000 JavaScript UTF-16 code units (JSON string length), not UTF-8
+bytes. It is not a browser disk-quota promise. Existing Unicode drafts
+retain the same admission limit. Source/journal text limits are likewise
+measured in code units where the validator uses `JSON.stringify(...).length`;
+transport file-size limits and signed UTF-8 bytes are distinct contracts.
+Read/write CAS for confirmed fixtures is
 unchanged. Draft writes from an older pause cannot overwrite a later
 pause within the same uncommitted match. A successful season commit
 invalidates an old draft even if cleanup is interrupted.

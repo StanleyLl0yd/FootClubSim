@@ -71,6 +71,10 @@ test('v90 seeding is bound to fixture plus index, not reused for every referee c
     assert.throws(()=>researchSeedV90(fixture.id,bad),
       /V90_BAD_RESEARCH_SEED_PAIR/);
   assert.deepEqual(V90_DENSITIES,[1,2,3,4]);
+  assert.ok(Object.isFrozen(V90_DENSITIES));
+  assert.throws(()=>V90_DENSITIES.push(5),TypeError);
+  assert.throws(()=>{V90_DENSITIES[0]=100000;},TypeError);
+  assert.deepEqual(V90_DENSITIES,[1,2,3,4]);
   for(const invalid of [0,-1,5,1.5,NaN,'4',null,undefined])
     assert.equal(inspect(prematch(1),policy,invalid).ok,false);
   assert.equal(inspect(prematch(0),policy,1).ok,false);
@@ -79,6 +83,8 @@ test('v90 seeding is bound to fixture plus index, not reused for every referee c
 test('v90 one hosted research shard conserves every paired density without claiming release calibration',()=>{
   const result=runM1V90ResearchShard(0);
   assert.equal(result.seedPairs,120);
+  assert.throws(()=>result.densityModes.splice(0),TypeError);
+  assert.deepEqual(result.densityModes,[1,2,3,4]);
   assert.equal(result.researchSeedsUnique,120);
   assert.equal(result.holdout2024_25Used,false);
   assert.equal(result.sourceMatchReplayOrPersistenceClaimed,false);

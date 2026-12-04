@@ -36,6 +36,7 @@ test('v71 rejects forged xG, impossible goals, missing and oversized rows',()=>{
     x=>{x[0].xgMilli=-1;},
     x=>{x[0].xgMilli=2000;},
     x=>{x[0].seed=0;},
+    x=>{x[0].seed=0x100000000;},
     x=>{x[0].fixtureId='';},
     x=>{x[0].extra=true;},
   ];
@@ -66,4 +67,11 @@ test('invalid source cohort ranges cannot turn rejected games into scoreless dat
     {firstfixture:240,fixtures:2},{start:0},{start:0xffffffff,count:2}]){
     assert.throws(()=>collect(cfg),/BOUNDED_SOURCE_XG_STRATA_REQUIRED/);
   }
+});
+
+test('v71 refuses duplicate fixture-seed observations even when metrics differ',()=>{
+  const data=rows();
+  assert.throws(()=>stratify([...data,{...data[0]}]),/DUPLICATE_OBSERVATION/);
+  assert.throws(()=>stratify([...data,{...data[0],goals:1}]),/DUPLICATE_OBSERVATION/);
+  assert.equal(stratify([...data,{...data[0],fixtureId:'fixture-b'}]).accepted,4);
 });

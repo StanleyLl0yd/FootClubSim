@@ -5,7 +5,8 @@ import {createInitialCareer} from '../dist/core/save.js';
 import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,
   applyM1V188LeagueMatch} from '../dist/core/m1-v188-league-source-journal.js';
 import {createM1V188PauseDraft,parseM1V188PauseDraft,
-  recoverM1V188PauseDraft} from '../dist/core/m1-v188-pause-draft.js';
+  recoverM1V188PauseDraft,M1_V188_PAUSE_DRAFT_MAX_CHARS,
+  M1_V188_PAUSE_DRAFT_MAX_BYTES} from '../dist/core/m1-v188-pause-draft.js';
 
 const catalog=createSyntheticRplScaleCatalog(2026);
 const selected=catalog.clubs[0].id;
@@ -126,4 +127,20 @@ test('P3-4: first-fixture paused medical-v5/calendar-v2 source survives exact re
   const olderSource=recoverM1V188PauseDraft(initial,journal,legacyDraft);
   assert.ok(olderSource,'Unversioned historical pause remains recoverable');
   assert.deepEqual(olderSource.draft,legacyDraft);
+});
+
+test('historical pause-draft text limit preserves Unicode code units',()=>{
+  const base={schemaVersion:1,careerId:'pause-draft',fixtureId:'fixture-1',
+    expectedRevision:0,pauseMinute:45,substitutions:[],coachingChoices:[],
+    prematchWitness:{label:''},commandPrefix:[],playedPrefix:[]};
+  const limit=M1_V188_PAUSE_DRAFT_MAX_CHARS;
+  assert.equal(M1_V188_PAUSE_DRAFT_MAX_BYTES,limit);
+  const remaining=limit-JSON.stringify(base).length;
+  base.prematchWitness.label='я'.repeat(remaining);
+  const encoded=JSON.stringify(base);
+  assert.equal(encoded.length,limit);
+  assert.ok(Buffer.byteLength(encoded,'utf8')>limit);
+  assert.deepEqual(parseM1V188PauseDraft(base),base);
+  base.prematchWitness.label+='я';
+  assert.equal(parseM1V188PauseDraft(base),null);
 });

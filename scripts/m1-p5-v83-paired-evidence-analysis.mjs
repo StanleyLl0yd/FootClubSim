@@ -1,7 +1,8 @@
 import {argv} from 'node:process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import evidence from '../data/m1-p5-v83-balanced-fixture-evidence.json' with {type:'json'};
+import {createHash} from 'node:crypto';
+import retainedEvidence from '../data/m1-p5-v83-balanced-fixture-evidence.json' with {type:'json'};
 import reference from '../data/rpl-2025-26-p5-reference.json' with {type:'json'};
 
 const FIELDS=['attempted','accepted','rejected','homeWins','draws','awayWins',
@@ -14,8 +15,43 @@ const percentile=(sorted,q)=>sorted[Math.min(sorted.length-1,Math.max(0,
   Math.floor(q*(sorted.length-1))))];
 const pairKey=(a,b)=>[a,b].sort().join('|');
 
-export function verifyM1V83PairedEvidence(){
-  if(evidence.schemaVersion!==1||evidence.shards.length!==16||
+// Independent pins of the retained projection of V81_SHARD_RESULT from
+// each original successful job of run 40904920782, in fixture-group order.
+// This binds aggregate rows and job ID, not merely the claimed replay digest.
+const OBSERVED_SHARD_PINS=Object.freeze([
+  '3921261cf7a68bce6e25918ac52a340e0711267a4479f5dcbd8aba4035b934dc',
+  '30903910e4a3998ead8e562534026d96c9360e2c81ef1ebb6f8e9e85865f8db7',
+  '1765d3d47b12ed356b559ce50fe59f0dbd6ee06dc07a9685e9be18ed9820ef6d',
+  '82c2ef66bbf606f8bdbc5f26e61898e5bddf4f8fd4696b9fb6e8f4ff128a1aaa',
+  '78191f457192599f127d5096b005ce2fe3a3158be6737fffb5983e26eb45c214',
+  '49bbbddf407680ea8da1ec0b79892e44292572597d7429793de71a28d34d2afa',
+  '8c0c507ed4ace6984d794eda2926b3a9770866ebcb0e42c7846ac0136e7337e4',
+  '84713f2067324c3f5f69b94893d7a5cd049594be8d58cab98df12355d402fc50',
+  'ef99d9741983e0d367980323170c16852b20ecfe0a4d5c3816feaab54c775e26',
+  '72519a57e28cf1bde824c54ecc80a3cb9bedb42823eca2a29eb3dc7b6c379aaa',
+  '2f782fa1ddbb2f60b6008c7534acf20be97b45bd6c43835f95872d02f60914c8',
+  '63cd895b743fba5483f7ba5ee98df6943cd990813f4101ddaf139b3f31af2d3c',
+  'd0a7b360d3f257743adf91b975bc1a70f30f3487b17428623e7cf99234edf163',
+  '4ac77a98226609cc8f93f2dd8786924daff750992228df5cf5ef238506c086b0',
+  '995c63200f74ce72ea362b8bae4d816afe5a247d4ce2d81912c2e92379e0880f',
+  'a63577f3739939b8bbd8e16220b64dd0ed38fda8a88da2ad9412ed948167ac27',
+]);
+// Object keys sorted recursively; array order retained. JSON values only.
+const canonical=value=>value===null||typeof value!=='object'?
+  JSON.stringify(value):Array.isArray(value)?
+    '['+value.map(canonical).join(',')+']':
+    '{'+Object.keys(value).sort().map(key=>
+      JSON.stringify(key)+':'+canonical(value[key])).join(',')+'}';
+
+export function verifyM1V83PairedEvidence(evidence=retainedEvidence){
+  if(!evidence||evidence.schemaVersion!==1||
+      !Array.isArray(evidence.shards)||evidence.shards.length!==16||
+      evidence.status!=='SYNTHETIC_V81_REPLAYED_EVIDENCE_NOT_CALIBRATED'||
+      evidence.sourceCommit!=='e07b830b48cc36302c58d0e7eb7ca95b7e6bb097'||
+      evidence.sourceWorkflowUrl!=='https://github.com/StanleyLl0yd/FootClubSim/actions/runs/40904920782'||
+      evidence.sourceCodePath!=='scripts/m1-p5-v81-balanced-final-score-shard.mjs'||
+      evidence.syntheticCatalogSeed!==77||
+      evidence.reference!=='data/rpl-2025-26-p5-reference.json'||
       evidence.sourceWorkflowRun!==40904920782||
       evidence.matchCount!==3840||evidence.fixtureCount!==240||
       evidence.seedsPerFixture!==16||
@@ -28,6 +64,8 @@ export function verifyM1V83PairedEvidence(){
     if(shard.group!==group||shard.perFixture.length!==15||
         !/^[a-f0-9]{64}$/.test(shard.sha256)||
         !boundedInt(shard.jobId))throw Error('V83_BAD_SHARD');
+    if(createHash('sha256').update(canonical(shard)).digest('hex')!==
+        OBSERVED_SHARD_PINS[group])throw Error('V83_OBSERVED_SHARD_CHANGED');
     const sum=empty();
     for(const row of shard.perFixture){
       if(typeof row.fixtureId!=='string'||names.has(row.fixtureId)||
@@ -150,8 +188,8 @@ export function analyzeM1V83Evidence(repetitions=2000){
   return{
     schemaVersion:1,
     status:'P5_V83_FULL_CALENDAR_REPLAY_EVIDENCE_NOT_RELEASE_CALIBRATION',
-    dataSourceCommit:evidence.sourceCommit,
-    dataSourceRun:evidence.sourceWorkflowRun,
+    dataSourceCommit:retainedEvidence.sourceCommit,
+    dataSourceRun:retainedEvidence.sourceWorkflowRun,
     sourceReplayedFixtures:240,syntheticOutcomes:3840,
     twoLegClubPairs:verified.pairs.length,
     outcomeSums:verified.total,

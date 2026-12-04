@@ -10,7 +10,10 @@ import type {InitialCareerSave} from './save.js';
 type Ready=Extract<M1V188Proposal,{ok:true}>;
 type Good=Extract<M1V105Run,{ok:true}>;
 export const M1_V188_PAUSE_DRAFT_SCHEMA=1 as const;
-export const M1_V188_PAUSE_DRAFT_MAX_BYTES=1_000_000;
+// Historical JSON text limit: JavaScript UTF-16 code units, not UTF-8 bytes.
+export const M1_V188_PAUSE_DRAFT_MAX_CHARS=1_000_000;
+/** @deprecated Historical name; the unit has always been UTF-16 code units. */
+export const M1_V188_PAUSE_DRAFT_MAX_BYTES=M1_V188_PAUSE_DRAFT_MAX_CHARS;
 export type M1V188PauseDraft=Readonly<{
   schemaVersion:1;careerId:string;fixtureId:string;
   expectedRevision:number;pauseMinute:number;
@@ -91,9 +94,9 @@ const validEnvelope=(raw:unknown):raw is M1V188PauseDraft=>{
 export function parseM1V188PauseDraft(raw:unknown):M1V188PauseDraft|null{
   if(!validEnvelope(raw))return null;
   try{
-    const bytes=JSON.stringify(raw);
-    if(bytes.length>M1_V188_PAUSE_DRAFT_MAX_BYTES)return null;
-    const cloned:unknown=JSON.parse(bytes);
+    const text=JSON.stringify(raw);
+    if(text.length>M1_V188_PAUSE_DRAFT_MAX_CHARS)return null;
+    const cloned:unknown=JSON.parse(text);
     return validEnvelope(cloned)&&sameCanonicalValue(raw,cloned)?
       cloned:null;
   }catch{return null;}

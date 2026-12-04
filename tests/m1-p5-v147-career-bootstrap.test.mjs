@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {analyzeM1P5V147ObservedBootstrap}
   from '../scripts/m1-p5-v147-career-bootstrap.mjs';
 
@@ -50,4 +51,22 @@ test('v147 rejects mutated records, altered provenance and invalid replication',
     source,manifest,255),/V147_REPLICATE_LIMIT/);
   assert.throws(()=>analyzeM1P5V147ObservedBootstrap(
     source.slice(0,-1),manifest,256),/V147_SOURCE_LINES/);
+});
+
+test('v147 rejects jointly rewritten source and manifest and substituted job IDs',()=>{
+  const prefix='V141_CAREER_CLUSTERS=';
+  const lines=source.split('\n');
+  const shard=JSON.parse(lines[0].slice(prefix.length));
+  shard.careers[0].totals.goals++;
+  shard.totals.goals++;
+  lines[0]=prefix+JSON.stringify(shard);
+  const rewritten=structuredClone(manifest);
+  rewritten.records[0].sha256=createHash('sha256')
+    .update(lines[0]+'\n','utf8').digest('hex');
+  assert.throws(()=>analyzeM1P5V147ObservedBootstrap(
+    lines.join('\n'),rewritten,256),/V147_SOURCE_DIGEST/);
+  const duplicateJob=structuredClone(manifest);
+  duplicateJob.records[0].jobId=duplicateJob.records[1].jobId;
+  assert.throws(()=>analyzeM1P5V147ObservedBootstrap(
+    source,duplicateJob,256),/V147_SOURCE_DIGEST/);
 });

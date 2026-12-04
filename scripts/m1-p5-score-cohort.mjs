@@ -45,7 +45,10 @@ export function compareM1P5ScoreResearchCounts(raw) {
       raw.matches % 240 !== 0 ||
       raw.homeWins + raw.draws + raw.awayWins !== raw.matches ||
       raw.homeGoals + raw.awayGoals !== raw.totalGoals ||
-      raw.scoreless > raw.draws || raw.totalGoals > raw.matches * 22) {
+      raw.scoreless > raw.draws ||
+      raw.homeGoals < raw.homeWins + raw.draws - raw.scoreless ||
+      raw.awayGoals < raw.awayWins + raw.draws - raw.scoreless ||
+      raw.totalGoals > raw.matches * 22) {
     throw Error('Invalid complete-season simulation score counts');
   }
   const perMatch = count => count / raw.matches;

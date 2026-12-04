@@ -21,7 +21,7 @@ test('v87 explicit domain separation preserves 16 unique valid seeds per fixture
     }
   }
   for(const [id,i] of [['fake',1],['a-0-0',0],['b-1-0',17],
-    [null,1],['a-0-0','1']]){
+    [null,1],['a-0-0','1'],['a-'+ '1'.repeat(128)+'-0',1]]){
     assert.throws(()=>researchFixtureSeedV87(id,i),/INVALID_V87_FIXTURE_SEED/);
   }
 });

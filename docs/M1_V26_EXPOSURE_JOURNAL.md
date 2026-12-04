@@ -39,3 +39,12 @@ immutable catalog, malicious JSON, later-fixture atomic rejection, old
 journal poisoning, stale/duplicate retries and explicitly untrusted claims.
 
 M1-P3 #29, P4 #30, P5 #31 and exit audit #3 remain OPEN. Do not start M2.
+
+## Journal size closure (2026-12-03)
+
+Successful single or batch admission (including revision-bound CAS) must
+fit the existing 16,000,000 UTF-16 code-unit serialized journal read limit.
+An oversized otherwise valid proposal returns `JOURNAL_SIZE_LIMIT` without
+exposing or persisting any partial batch. The inclusive historical read
+limit, per-item limits, schema and replay rules are unchanged. This is not a
+storage quota or UTF-8 byte limit.

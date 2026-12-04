@@ -17,7 +17,11 @@ are neither modified nor redistributed.
 
 This v60 comparator rejects partial seasons, source impersonation,
 corrupt counts and attempts to use the reserved 2024/25 holdout. It
-reports eight complete-season outcome/goal-count deltas. Two different
+reports eight complete-season outcome/goal-count deltas. Counts must
+agree with the 240-match denominator, scoreless results must be draws,
+and goals must be sufficient for the reported wins and scoring draws
+and within the inspectors' per-match limits. These structural checks
+do not authenticate caller-supplied aggregate reports. Two different
 sources need not agree; mismatches remain visible as evidence.
 
 The opt-in PR research workflow obtains both sources in an ephemeral

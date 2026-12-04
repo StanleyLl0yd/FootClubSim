@@ -553,6 +553,62 @@ async function run() {
         return ids.length === 2 && new Set(ids).size === 2;
       })()`), 'two independent fictional-club career saves');
       if (!bothPresent) throw new Error('Independent Liga career overwritten');
+
+      // Switching between two saved careers for the SAME club must also
+      // remount the isolated historical panels, not reuse their state or
+      // let an outstanding callback update the newly selected career.
+      await click('Начать или продолжить M1');
+      await waitText('Сохранено матчей выбранного клуба: 0 из 30.');
+      await click('Создать или загрузить отдельный v120');
+      await waitText('v120: проверен и загружен отдельный журнал, матчей: 0.');
+      const oldPanels = await evaluate(`(() => {
+        if (document.querySelector('#club-select')?.value !== 'lp-nadir') return false;
+        window.__fcsPreviousTechnicalPanels = [
+          document.querySelector('#m1-playtest-title'),
+          document.querySelector('#m1-dense-title'),
+        ];
+        return window.__fcsPreviousTechnicalPanels.every(Boolean);
+      })()`);
+      if (!oldPanels) throw new Error('Same-club technical panels missing');
+      const selectedFirst = await evaluate(`(() => {
+        const select = document.querySelector('#career-saved-select');
+        if (!select || !Array.from(select.options).some(option =>
+          option.value === ${JSON.stringify(ligaId)})) return false;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')
+          .set.call(select, ${JSON.stringify(ligaId)});
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      })()`);
+      if (!selectedFirst) throw new Error('Cannot switch directly to first same-club career');
+      await click('Восстановить из браузера');
+      await waitText('Стартовая карьера восстановлена и проверена по SHA-256');
+      await verifyManager();
+      const isolation = await evaluate(`(() => {
+        const previous = window.__fcsPreviousTechnicalPanels;
+        delete window.__fcsPreviousTechnicalPanels;
+        const denseTitles = document.querySelectorAll('#m1-dense-title');
+        const legacyTitles = document.querySelectorAll('#m1-playtest-title');
+        const dense = denseTitles[0]?.closest('section');
+        const legacy = legacyTitles[0]?.closest('section');
+        const next = Array.from(dense?.querySelectorAll('button') ?? []).find(
+          b => b.textContent.trim() === 'Рассчитать и сохранить следующий матч v120');
+        return {
+          club: document.querySelector('#club-select')?.value,
+          oldDisconnected: previous?.map(node => !node.isConnected),
+          denseCount: denseTitles.length, legacyCount: legacyTitles.length,
+          nextDisabled: next?.disabled === true,
+          legacyReset: Array.from(legacy?.querySelectorAll('button') ?? []).some(
+            b => b.textContent.trim() === 'Начать или продолжить M1'),
+        };
+      })()`);
+      if (isolation.club !== 'lp-nadir' ||
+          isolation.oldDisconnected?.length !== 2 ||
+          !isolation.oldDisconnected.every(Boolean) ||
+          isolation.denseCount !== 1 || isolation.legacyCount !== 1 ||
+          !isolation.nextDisabled || !isolation.legacyReset)
+        throw new Error('Historical journal panels leaked state across same-club careers: ' +
+          JSON.stringify(isolation));
+      console.log('PASS: historical v8/v120 panels remount on same-club career switch');
       await send('Page.reload', { ignoreCache: true });
       await waitText('Создайте тренера, выберите клуб');
       const firstStillAvailable = await until(async () => evaluate(`(() => {

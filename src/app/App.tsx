@@ -494,8 +494,8 @@ export function App() {
       {career && <details className="panel technical-tests">
         <summary>Технические сценарии движка (для разработчиков)</summary>
         <p className="subtle">Два отдельных старых журнала для регрессионных проверок. Они не изменяют сезон выше.</p>
-        <M1Playtest key={career.selectedClubId} career={career} disabled={working} />
-        <M1DensePlaytest key={career.selectedClubId} career={career} disabled={working} />
+        <M1Playtest key={'v8:'+career.careerId} career={career} disabled={working} />
+        <M1DensePlaytest key={'v120:'+career.careerId} career={career} disabled={working} />
       </details>}
 
 

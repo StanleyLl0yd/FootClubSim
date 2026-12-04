@@ -46,9 +46,9 @@ export function verifyM1V158CommandShape(
       !Number.isSafeInteger(fixtureSeedBase)||
       fixtureSeedBase<0||fixtureSeedBase>0xffffffff||
       !prematch||typeof prematch!=='object'||
-      (prematch as {rngSeed?:unknown}).rngSeed!==
+      Object.getOwnPropertyDescriptor(prematch,'rngSeed')?.value!==
         deriveM1FixtureSeed(fixtureSeedBase,fixtureId)||
-      !Array.isArray(commands))return false;
+      !Array.isArray(commands)||!isPlainJsonTree(commands))return false;
   const names=new Set<string>(),outs=new Set<string>(),
     ins=new Set<string>();
   let last=-1;
@@ -66,6 +66,8 @@ export function verifyM1V158CommandShape(
         !c.actor||typeof c.actor!=='object'||Array.isArray(c.actor)||
         Reflect.ownKeys(c.actor).length!==1||
         (c.actor as Record<string,unknown>).kind!=='player'||
+        !Number.isSafeInteger(t)||(t as number)<300||
+        (t as number)>5100||(t as number)%300!==0||
         (t as number)<last||
         c.stoppage!==(t===2700?'half-time':'referee-authorized'))
       return false;

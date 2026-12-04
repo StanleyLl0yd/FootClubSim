@@ -1,4 +1,5 @@
 import { isStableId } from './identifiers.js';
+import { isPlainJsonTree } from './plain-json-tree.js';
 import {
   advanceM1PlayerControl, startM1PlayerControl,
   submitM1PlayerInstruction, submitM1TeamTacticsWithPlayerControl,
@@ -29,7 +30,7 @@ export interface M1V104ResearchParameters {
   readonly saveMultiplier: number;
 }
 export function validM1V104ResearchParameters(v: unknown): v is M1V104ResearchParameters {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  if (!isPlainJsonTree(v) || !v || typeof v !== 'object' || Array.isArray(v)) return false;
   const p = v as Record<string, unknown>;
   const names = ['shotOpportunityMultiplier', 'xgMultiplier', 'saveMultiplier'];
   if (Object.keys(p).length !== 3 || !names.every(k => Object.hasOwn(p, k))) return false;

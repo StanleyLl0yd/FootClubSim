@@ -17,12 +17,16 @@ if (!executable || !baseUrl ||
     !/^http:\/\/127\.0\.0\.1:[0-9]+\/examples\/m1-v38-uncommitted-restart\.html$/.test(baseUrl)) {
   throw new Error('Usage: node scripts/m1-v38-cdp-interrupt.mjs CHROME http://127.0.0.1:5173/examples/m1-v38-uncommitted-restart.html');
 }
+class ExplicitBrowserFailure extends Error {}
 async function until(fn, label, timeout = 60_000) {
   const deadline = Date.now() + timeout;
   let last;
   while (Date.now() < deadline) {
     try { const result = await fn(); if (result) return result; }
-    catch (error) { last = error; }
+    catch (error) {
+      if (error instanceof ExplicitBrowserFailure) throw error;
+      last = error;
+    }
     await sleep(100);
   }
   throw new Error('Timeout: ' + label + (last ? ': ' + String(last) : ''));
@@ -49,6 +53,7 @@ async function connect(url) {
       events.putQueued = true;
     }
     if (data.method === 'Debugger.paused') events.paused = true;
+    if (data.method === 'Debugger.resumed') events.paused = false;
     const entry = waiting.get(data.id);
     if (!entry) return;
     waiting.delete(data.id);
@@ -71,6 +76,15 @@ function killGroup(handle) {
   if (!handle || handle.exitCode !== null || handle.signalCode !== null) return;
   try { process.kill(-handle.pid, 'SIGKILL'); }
   catch { handle.kill('SIGKILL'); }
+}
+async function killObservedBrowser(browser, label) {
+  if (!browser.pid || browser.exitCode !== null || browser.signalCode !== null)
+    throw new Error('Browser exited before required SIGKILL: ' + label);
+  process.kill(-browser.pid, 'SIGKILL');
+  await until(() => browser.exitCode !== null || browser.signalCode !== null,
+    label + ' browser exit', 10_000);
+  if (browser.signalCode !== 'SIGKILL')
+    throw new Error('Required SIGKILL not observed: ' + label);
 }
 const profile = await mkdtemp(join(tmpdir(), 'footclubsim-m1-v38-'));
 let current = null;
@@ -117,24 +131,23 @@ async function launch(stage) {
     });
     const value = response.result?.value;
     if (typeof value !== 'string') return false;
-    if (value.startsWith('M1_V38_FAIL:')) throw new Error(value);
+    if (value.startsWith('M1_V38_FAIL:')) throw new ExplicitBrowserFailure(value);
     return value === expected;
   }, 'Chromium ' + expected, 120_000);
   console.log('PASS: ' + expected);
 }
 try {
   await launch('prepare');
+  await killObservedBrowser(current.browser, 'prepared');
   current.cdp?.socket.close();
-  killGroup(current.browser);
-  await until(() => current.browser.exitCode !== null ||
-    current.browser.signalCode !== null, 'prepare browser exit', 10_000);
   current = null;
   await launch('interrupt');
+  if (!current.cdp.events.putQueued || !current.cdp.events.paused ||
+      current.cdp.socket.readyState !== WebSocket.OPEN)
+    throw new Error('Debugger pause lost before required SIGKILL');
+  // Keep the debugger attached: disconnecting can resume the paused callback.
+  await killObservedBrowser(current.browser, 'paused');
   current.cdp?.socket.close();
-  const interrupted = current.browser;
-  killGroup(interrupted);
-  await until(() => interrupted.exitCode !== null ||
-    interrupted.signalCode !== null, 'paused browser SIGKILL', 10_000);
   current = null;
   await launch('verify');
   console.log('PASS: interrupted unacknowledged schema-6 put rolled back; committed baseline and clean retry survived');

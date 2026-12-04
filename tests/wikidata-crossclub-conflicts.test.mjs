@@ -18,6 +18,8 @@ test('counts repeated open-ended club identities without claiming a true double 
 test('malformed or duplicate source person IDs are not tolerated', () => {
   assert.throws(() => summarizeOpenEndedConflicts([{ clubId: 'lp-nadir', personQids: ['Q10', 'Q10'] }]));
   assert.throws(() => summarizeOpenEndedConflicts([{ clubId: 'lp-nadir', personQids: ['N10'] }]));
+  assert.throws(() => summarizeOpenEndedConflicts([{ clubId: 'lp-nadir', personQids: [['Q10']] }]));
+  assert.throws(() => summarizeOpenEndedConflicts([{ clubId: 'lp-nadir', personQids: Array(1) }]));
   assert.throws(() => summarizeOpenEndedConflicts([
     { clubId: 'lp-nadir', personQids: [] },
     { clubId: 'lp-nadir', personQids: [] },

@@ -5,6 +5,7 @@ import {
   simulateM1V7Phases, verifyM1V7Result,
 } from '../dist/core/m1-v7-adjudications.js';
 import { simulateM1V6Phases } from '../dist/core/m1-phases-v6.js';
+import { isPlainJsonItemArray } from '../dist/core/plain-json-tree.js';
 import { M1_ENGINE_VERSION } from '../dist/core/m1-clock.js';
 import { MATCH_LEDGER_VERSION, M0_RULES_PACK_ID, M0_RULES_PACK_VERSION }
   from '../dist/core/match-contracts.js';
@@ -180,4 +181,53 @@ test('mixed v7 event sequence and replay verification detect tampering', () => {
   assert.equal(verifyM1V7Result(prematch, policy, [], decisions,
     { ...v7, events: [...v7.events].reverse() }), false);
   assert.equal(verifyM1V7Result(prematch, policy, [], [], v7), false);
+});
+
+test('direct v7 verification rejects accessor and disguised candidate fields without evaluating them', () => {
+  const v7 = match();
+  assert.equal(verifyM1V7Result(prematch, policy, [], [], structuredClone(v7)), true);
+  let reads = 0;
+  const accessor = { ...v7 };
+  Object.defineProperty(accessor, 'report', {
+    enumerable: true, get() { reads++; return v7.report; },
+  });
+  assert.equal(verifyM1V7Result(prematch, policy, [], [], accessor), false);
+  const hidden = { ...v7, unrelated: true };
+  Object.defineProperty(hidden, 'report', { enumerable: false, value: v7.report });
+  assert.equal(verifyM1V7Result(prematch, policy, [], [], hidden), false);
+  const events = [...v7.events];
+  Object.defineProperty(events, '0', {
+    enumerable: true, get() { reads++; return v7.events[0]; },
+  });
+  assert.equal(verifyM1V7Result(prematch, policy, [], [], { ...v7, events }), false);
+  assert.equal(reads, 0);
+});
+
+test('historical v6 commands and v7 decisions reject accessors before reading them', () => {
+  let reads = 0;
+  const getter = () => { reads++; throw new Error('unexpected getter'); };
+  const command = Object.defineProperty(sub('unsafe'), 'elapsedSeconds',
+    { enumerable: true, get: getter });
+  assert.deepEqual(simulateM1V6Phases(prematch, policy, [command]),
+    { ok: false, error: 'INVALID_SCHEDULE' });
+  assert.deepEqual(simulateM1V7Phases(prematch, policy, [command]),
+    { ok: false, error: 'INVALID_BASE_MATCH' });
+  const decision = Object.defineProperty(penalty('unsafe'), 'kind',
+    { enumerable: true, get: getter });
+  const array = Object.defineProperty([penalty('unsafe')], '0',
+    { enumerable: true, get: getter });
+  for (const decisions of [[decision], array]) {
+    assert.deepEqual(simulateM1V7Phases(prematch, policy, [], decisions),
+      { ok: false, error: 'INVALID_DECISIONS' });
+  }
+  assert.equal(reads, 0);
+});
+
+test('bounded source row preflight retains shared actors across distinct commands', () => {
+  const actor = { kind: 'player' };
+  const rows = [{ ...sub('a', 0), actor }, { ...sub('b', 300), actor }];
+  assert.equal(isPlainJsonItemArray(rows, 2), true);
+  assert.equal(isPlainJsonItemArray(rows, 1), false);
+  assert.equal(isPlainJsonItemArray(new Array(1), 2), false);
+  assert.equal(isPlainJsonItemArray(Object.assign([...rows], { extra: 1 }), 2), false);
 });

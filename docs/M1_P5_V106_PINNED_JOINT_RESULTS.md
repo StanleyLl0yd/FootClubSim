@@ -22,3 +22,7 @@ node scripts/m1-p5-v106-frozen-joint-evidence.mjs --replay 0
 ```
 
 No historical RNG, production generator, persistent career format, CAS admission, M0 source, external physician/referee control, P3 lifecycle or milestone acceptance is changed. P3 #29/P5 #31/M1 OPEN, P4 #30 deferred, M2 forbidden. Exit audit #3 still needs two complete repository-wide passes.
+
+### Archive integrity audit (2026-12-03)
+
+All 16 original v104 job records from [run 40954498398](https://github.com/StanleyLl0yd/FootClubSim/actions/runs/40954498398) agree with the archived group IDs, job IDs, per-candidate counts, source digests, parameters and aggregate totals. The original source flags and reference counts also agree. Canonical JSON snapshot checksum `a3b73b527face8665663dadeeb065873958e27ab522542dbdcefaca6a9a1bb47` now guards the audited archive. This is a read-only comparison with historical logs, not a new experiment or a signed attestation. The original v106 evidence is unchanged.

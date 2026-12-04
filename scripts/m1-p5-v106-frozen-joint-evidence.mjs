@@ -1,10 +1,17 @@
 import {argv} from 'node:process';
+import {frozenEvidenceDigest} from './m1-p5-frozen-evidence-digest.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import evidence from '../data/m1-p5-v106-v104-shard-evidence.json' with {type:'json'};
 import source from '../data/m1-p5-v102-v100-shard-evidence.json' with {type:'json'};
 import reference from '../data/rpl-2025-26-p5-shot-discipline-reference.json' with {type:'json'};
 import {P5_V104_CANDIDATES,runM1V104JointShard}
   from './m1-p5-v104-joint-candidate-shard.mjs';
+
+const observedDigest='a3b73b527face8665663dadeeb065873958e27ab522542dbdcefaca6a9a1bb47';
+function assertObservedEvidence(snapshot){
+  if(frozenEvidenceDigest(snapshot)!==observedDigest)
+    fail('OBSERVED_EVIDENCE_DRIFT');
+}
 
 const fields=['matches','shots','onTarget','goals','saved',
   'blocked','offTarget','xgMilli'];
@@ -21,6 +28,7 @@ function checkCounts(row){
 }
 function empty(){return Object.fromEntries(fields.map(x=>[x,0]));}
 export function summarizeM1V106Evidence(snapshot=evidence){
+  assertObservedEvidence(snapshot);
   if(!snapshot||snapshot.schemaVersion!==1||
       snapshot.status!=='P5_V106_OBSERVED_JOINT_CANDIDATES_NOT_CALIBRATED'||
       snapshot.source?.pr!==382||
@@ -105,6 +113,7 @@ export function summarizeM1V106Evidence(snapshot=evidence){
 }
 export function replayM1V106Shard(group){
   if(!isInt(group)||group>=16)fail('INVALID_GROUP');
+  assertObservedEvidence(evidence);
   const row=evidence.shards[group];
   const actual=runM1V104JointShard(group);
   if(actual.group!==group||

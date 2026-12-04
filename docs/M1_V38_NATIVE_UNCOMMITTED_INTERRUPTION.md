@@ -16,7 +16,9 @@ The synthetic test page uses the unchanged production-prototype
    **inside the same readwrite callback**, before it returns.
 3. The external Node driver requires both the exact console put-queued marker
    and `Debugger.paused`, then kills the browser process group with SIGKILL.
-   There is no acknowledged revision-2 transaction.
+   The current driver keeps the CDP debugger attached through the kill,
+   requires a still-observed pause and verifies the browser's SIGKILL exit
+   signal before disconnecting. There is no acknowledged revision-2 transaction.
 4. Restart a fresh Chromium process using the identical profile.
    Replay-validate the initial career and journal, require revision 1 with
    its exact original fixture and command, then retry the interrupted second

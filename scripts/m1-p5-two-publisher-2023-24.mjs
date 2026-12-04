@@ -49,11 +49,15 @@ export function compare2023RplIndependentScoreReports(footbolno,openfootball){
   for(const [a,b] of FIELDS){
     if(!natural(right[a])||!natural(left[b]))fail('INVALID_COUNT:'+a);
   }
-  if(left.homeWins+left.draws+left.awayWins!==240||
-      right.homeWins+right.draws+right.awayWins!==240||
+  if(left.matches!==240||right.finishedMatches!==240||
       left.homeGoals+left.awayGoals!==left.allGoals||
       right.homeGoals+right.awayGoals!==right.totalGoals||
-      left.scoreless>240||right.scoreless>240){
+      ![[left,30],[right,20]].every(([counts,maxGoals])=>
+        counts.homeWins+counts.draws+counts.awayWins===240&&
+        counts.scoreless<=counts.draws&&
+        counts.homeGoals>=counts.homeWins+counts.draws-counts.scoreless&&
+        counts.awayGoals>=counts.awayWins+counts.draws-counts.scoreless&&
+        counts.homeGoals<=maxGoals*240&&counts.awayGoals<=maxGoals*240)){
     fail('INCONSISTENT_TOTALS');
   }
   const deltas=FIELDS.map(([a,b])=>({

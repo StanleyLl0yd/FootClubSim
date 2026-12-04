@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import evidence from '../data/m1-p5-v83-balanced-fixture-evidence.json' with {type:'json'};
 import {verifyM1V83PairedEvidence,analyzeM1V83Evidence,
   PROVISIONAL_TARGET_WINDOWS}
   from '../scripts/m1-p5-v83-paired-evidence-analysis.mjs';
@@ -54,4 +55,22 @@ test('v83 120-pair clustered bootstrap is fixed-seed reproducible and clearly no
 test('v83 refuses uncontrolled/huge bootstrap requests',()=>{
   for(const bad of [0,99,10001,3.5,NaN,Infinity,'100',null])
     assert.throws(()=>analyzeM1V83Evidence(bad),/INVALID_V83_REPETITIONS/);
+});
+
+test('v83 pins each original observed row projection, not a caller-declared digest',()=>{
+  const changed=structuredClone(evidence);
+  changed.shards[0].perFixture[0].shots++;
+  changed.shards[0].perFixture[1].shots--;
+  // All original shard and global totals and declared digests still agree.
+  assert.throws(()=>verifyM1V83PairedEvidence(changed),/OBSERVED_SHARD_CHANGED/);
+  const job=structuredClone(evidence);
+  job.shards[0].jobId=job.shards[1].jobId;
+  assert.throws(()=>verifyM1V83PairedEvidence(job),/OBSERVED_SHARD_CHANGED/);
+  const commit=structuredClone(evidence);
+  commit.sourceCommit='0'.repeat(40);
+  assert.throws(()=>verifyM1V83PairedEvidence(commit),/BAD_PROVENANCE/);
+  const reordered=structuredClone(evidence);
+  reordered.shards[0]=Object.fromEntries(Object.entries(reordered.shards[0]).reverse());
+  assert.deepEqual(verifyM1V83PairedEvidence(reordered).total,
+    verifyM1V83PairedEvidence().total);
 });

@@ -9,6 +9,25 @@ export const M1_P5_V147_BOOTSTRAP_SCHEMA=147;
 const prefix='V141_CAREER_CLUSTERS=';
 const sourceCommit='66c71880e0bddd32f91503f91cff0030a79103ac';
 const sourceRun=41353522380;
+// Original job IDs and sha256sum lines, independent of the supplied manifest.
+const pinnedSourceRecords=[
+  [124988602528,
+    '2414a133db086486e77014d809c5d64b67eed775132f00560a62654e4472e698'],
+  [124988602428,
+    'b9246b467ca8eef516d3481f8ca9d546028ce884055b4b21471be392219c2c69'],
+  [124988602500,
+    '91a38ea61c1a64854cb73e22ec9e8c86899390e6aee40baea7950253ef156eee'],
+  [124988602301,
+    '1fe8143720161fc34c4320f7055ade1cec7566b3810aac9676916490c1b4175e'],
+  [124988602337,
+    '8f370f62975be23c63123356efa97b80ef26a9b8749c00e3822f44bcb9bc127c'],
+  [124988602358,
+    '721ad36bec98887022b89021f20483d4d320abdea29edc362522879e96a01e44'],
+  [124988602492,
+    '7700bf46ab1d66b793c5453cdc36684a4c66bd4620d83547e3229af236061c8c'],
+  [124988602456,
+    '1a04c240ca237463c68b9073914e0b7ea38b118431a4824bd00a2e5656d4e8d4'],
+];
 const fields=['goals','shots','onTarget','openPlayXgMilli',
   'homeWins','draws','awayWins','cautions','straightReds',
   'fictionalInjuryWithdrawals','secondYellowDismissals','fixturesWithEvents'];
@@ -42,10 +61,10 @@ export function analyzeM1P5V147ObservedBootstrap(raw,manifest,replicates=4096){
   if(lines.length!==9||lines.at(-1)!=='')fail('SOURCE_LINES');
   const shards=lines.slice(0,-1).map((line,i)=>{
     const item=manifest.records[i];
+    const [jobId,sha256]=pinnedSourceRecords[i];
     if(!item||item.firstSeed!==1+8*i||
-        !Number.isSafeInteger(item.jobId)||item.jobId<1||
-        !/^[a-f0-9]{64}$/.test(item.sha256??'')||
-        !line.startsWith(prefix)||hash(line+'\n')!==item.sha256)
+        item.jobId!==jobId||item.sha256!==sha256||
+        !line.startsWith(prefix)||hash(line+'\n')!==sha256)
       fail('SOURCE_DIGEST');
     let parsed;
     try{parsed=JSON.parse(line.slice(prefix.length));}

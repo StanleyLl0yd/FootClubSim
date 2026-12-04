@@ -71,7 +71,8 @@ export type M1V32JournalError = 'INVALID_INITIAL_CAREER' |
   'INVALID_JOURNAL' | 'INVALID_BATCH' | 'INVALID_APPLY_COMMAND' |
   'WRONG_CAREER' | 'DUPLICATE_COMMAND' | 'DUPLICATE_FIXTURE' |
   'STALE_REVISION' | 'REVISION_LIMIT' | 'UNKNOWN_FIXTURE' |
-  'UNTRUSTED_PACK' | 'INVALID_MATCH_RESULT' | 'CAS_REVISION_MISMATCH';
+  'UNTRUSTED_PACK' | 'INVALID_MATCH_RESULT' | 'CAS_REVISION_MISMATCH' |
+  'JOURNAL_SIZE_LIMIT';
 export type M1V32JournalResult =
   | Readonly<{ok: true; journal: M1V32Journal}>
   | Readonly<{ok: false; error: M1V32JournalError}>;
@@ -265,5 +266,7 @@ export function applyM1V32ExposureBatch(
     if (!applied.ok) return applied;
     next = applied.journal;
   }
-  return {ok: true, journal: next};
+  // Match the existing read ceiling in UTF-16 code units, once per batch.
+  return JSON.stringify(next).length <= MAX_JOURNAL_BYTES ?
+    {ok: true, journal: next} : fail('JOURNAL_SIZE_LIMIT');
 }

@@ -28,16 +28,20 @@ export function stratifyM1V71SourceXgObservations(observations){
   const xb=group(xgBands),sb=group(shotBands);
   let shots=0,goals=0,xgMilli=0,scoreless=0;
   const digest=createHash('sha256');
+  const seen=new Set();
   for(const item of observations){
     if(!item||typeof item!=='object'||Array.isArray(item)||
         Object.keys(item).sort().join(',')!=='fixtureId,goals,seed,shots,xgMilli'||
         typeof item.fixtureId!=='string'||!item.fixtureId||
         ![item.goals,item.seed,item.shots,item.xgMilli].every(Number.isSafeInteger)||
-        item.seed<1||item.shots<0||item.shots>18||item.goals<0||
+        item.seed<1||item.seed>0xffffffff||item.shots<0||item.shots>18||item.goals<0||
         item.goals>item.shots||item.xgMilli<20*item.shots||
         item.xgMilli>600*item.shots) {
       throw Error('SOURCE_XG_STRATA_CONSERVATION_FAILED');
     }
+    const key=JSON.stringify([item.fixtureId,item.seed]);
+    if(seen.has(key))throw Error('SOURCE_XG_STRATA_DUPLICATE_OBSERVATION');
+    seen.add(key);
     const x=xgBands.findIndex(b=>item.xgMilli>=b.lo&&item.xgMilli<=b.hi);
     const s=shotBands.findIndex(b=>item.shots>=b.lo&&item.shots<=b.hi);
     if(x<0||s<0)throw Error('SOURCE_XG_STRATA_BUCKET_FAILED');

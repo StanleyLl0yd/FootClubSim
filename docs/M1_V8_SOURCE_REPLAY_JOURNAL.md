@@ -118,3 +118,12 @@ and hostile Proxy traps in the same trusted process. Ordinary JSON
 parses, existing stored schema-4 values and all M0/v3-v7 contracts
 remain unchanged. New adversarial regression tests verify no getter
 execution and fail-closed validation of malformed candidate journals.
+
+## Journal size closure (2026-12-03)
+
+Successful single or batch admission (including revision-bound CAS) must
+fit the existing 16,000,000 UTF-16 code-unit serialized journal read limit.
+An oversized otherwise valid proposal returns `JOURNAL_SIZE_LIMIT` without
+exposing or persisting any partial batch. The inclusive historical read
+limit, per-item limits, schema and replay rules are unchanged. This is not a
+storage quota or UTF-8 byte limit.

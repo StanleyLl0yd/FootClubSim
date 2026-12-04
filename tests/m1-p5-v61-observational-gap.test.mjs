@@ -63,6 +63,15 @@ test('bad accepted denominators, forged scores and missing input fail closed',()
     [x=>{x.p5Observation.outcomeRates.draw.count=12;
       x.p5Observation.outcomeRates.draw.rate=1;},/OUTCOME_CONSERVATION/],
     [x=>{x.totalGoals=20;},/GOALS_CONSERVATION/],
+    [x=>{x.start=0xffffffff;},/CORPUS_PROVENANCE/],
+    [x=>{x.p5Observation.outcomeRates.scorelessDraw.count=5;
+      x.p5Observation.outcomeRates.scorelessDraw.rate=5/12;},/OUTCOME_CONSERVATION/],
+    [x=>{x.totalGoals=11;x.p5Observation.perAcceptedMatch.goals.total=11;
+      x.p5Observation.perAcceptedMatch.goals.mean=11/12;},/GOALS_CONSERVATION/],
+    [x=>{x.totalGoals=181;x.p5Observation.perAcceptedMatch.goals.total=181;
+      x.p5Observation.perAcceptedMatch.goals.mean=181/12;},/GOALS_CONSERVATION/],
+    [x=>{x.p5Observation.perAcceptedMatch.goals.normalMean95={lower:2,upper:3};},/GOALS_INTERVAL/],
+    [x=>{x.p5Observation.perAcceptedMatch.goals.normalMean95={lower:NaN,upper:2};},/GOALS_INTERVAL/],
     [x=>{x.injuryOccurrenceCalibrated=true;},/CORPUS_PROVENANCE/],
   ];
   for(const [mutate,pattern] of edit){

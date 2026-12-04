@@ -20,7 +20,7 @@ export function observeM1V29ShotGoalBudget(corpus){
       !obj(corpus.p5Observation.perAcceptedMatch)||
       !obj(corpus.p5Observation.shotStructure)||
       !int(corpus.accepted)||corpus.accepted===0||
-      !int(corpus.rejected)||!int(corpus.totalCases)||
+      !int(corpus.rejected)||!int(corpus.totalCases)||corpus.totalCases>4096||
       corpus.accepted+corpus.rejected!==corpus.totalCases||
       corpus.p5Observation.accepted!==corpus.accepted||
       corpus.p5Observation.rejected!==corpus.rejected||
@@ -43,7 +43,10 @@ export function observeM1V29ShotGoalBudget(corpus){
       structure.theoreticalShotEventsCapPerMatch!==18||
       structure.oneShotEventPerPhaseVerified!==true||
       structure.realRplShotReferenceAvailable!==false||
-      structure.observedMinimumShotsPerAcceptedMatch<0||
+      !int(structure.observedMinimumShotsPerAcceptedMatch)||
+      !int(structure.observedMaximumShotsPerAcceptedMatch)||
+      structure.observedMinimumShotsPerAcceptedMatch>
+        structure.observedMaximumShotsPerAcceptedMatch||
       structure.observedMaximumShotsPerAcceptedMatch>18||
       !int(structure.observedShotlessAcceptedMatches)||
       structure.observedShotlessAcceptedMatches>corpus.accepted||
@@ -51,7 +54,16 @@ export function observeM1V29ShotGoalBudget(corpus){
       shots.total>18*corpus.accepted){
     fail('SHOT_OR_GOAL_CONSERVATION');
   }
-  if(shots.total===0&&goals.total>0)fail('SHOTS_ZERO_WITH_GOALS');
+  const min=structure.observedMinimumShotsPerAcceptedMatch,
+        max=structure.observedMaximumShotsPerAcceptedMatch,
+        zeros=structure.observedShotlessAcceptedMatches,
+        positive=corpus.accepted-zeros;
+  if((zeros>0)!==(min===0)||
+      (positive===0?(max!==0||shots.total!==0):
+        max===0||shots.total<max+(positive-1)*Math.max(1,min)||
+        shots.total>max*positive-(zeros===0?max-min:0))){
+    fail('SHOT_OR_GOAL_CONSERVATION');
+  }
   const conversion=shots.total===0?null:goals.total/shots.total;
   return {
     schemaVersion:M1_P5_V68_GOAL_BUDGET_SCHEMA,

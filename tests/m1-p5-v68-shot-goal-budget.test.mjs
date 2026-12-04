@@ -52,6 +52,13 @@ test('source tampering, impossible shot totals and forged acceptance fail closed
     [x=>{x.p5Observation.perAcceptedMatch.goals.total=51;},/SHOT_OR_GOAL/],
     [x=>{x.p5Observation.perAcceptedMatch.shots.mean=3;},/SHOT_OR_GOAL/],
     [x=>{x.p5Observation.shotStructure.observedMaximumShotsPerAcceptedMatch=19;},/SHOT_OR_GOAL/],
+    [x=>{delete x.p5Observation.shotStructure.observedMinimumShotsPerAcceptedMatch;},/SHOT_OR_GOAL/],
+    [x=>{x.p5Observation.shotStructure.observedMinimumShotsPerAcceptedMatch=4.5;},/SHOT_OR_GOAL/],
+    [x=>{x.p5Observation.shotStructure.observedMinimumShotsPerAcceptedMatch=10;},/SHOT_OR_GOAL/],
+    [x=>{x.p5Observation.shotStructure.observedMaximumShotsPerAcceptedMatch=6;},/SHOT_OR_GOAL/],
+    [x=>{x.p5Observation.shotStructure.observedShotlessAcceptedMatches=1;},/SHOT_OR_GOAL/],
+    [x=>{x.p5Observation.shotStructure.observedMinimumShotsPerAcceptedMatch=0;
+      x.p5Observation.shotStructure.observedShotlessAcceptedMatches=7;},/SHOT_OR_GOAL/],
     [x=>{x.p5Observation.shotStructure.realRplShotReferenceAvailable=true;},/SHOT_OR_GOAL/],
     [x=>{x.realFootballReferenceSample=true;},/PROVENANCE_OR_DENOMINATOR/],
   ];

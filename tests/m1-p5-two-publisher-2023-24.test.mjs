@@ -68,3 +68,20 @@ test('malformed source, wrong season, invented count and holdout access fail clo
   assert.throws(()=>compare(foot(),o),/INCONSISTENT/);
   assert.throws(()=>compare(null,open()),/INVALID_REPORT/);
 });
+
+test('impossible or contradictory aggregate counts fail even when both reports agree',()=>{
+  const short=foot();short.observedResultCounts.matches=239;
+  assert.throws(()=>compare(short,open()),/INCONSISTENT_TOTALS/);
+  for(const counts of [
+    {scoreless:67},
+    {homeGoals:0,awayGoals:0,allGoals:0,totalGoals:0},
+    {homeGoals:7201,awayGoals:7201,allGoals:14402,totalGoals:14402},
+  ]){
+    const f=foot(),o=open();
+    for(const [key,value] of Object.entries(counts)){
+      if(Object.hasOwn(f.observedResultCounts,key))f.observedResultCounts[key]=value;
+      if(Object.hasOwn(o.observed,key))o.observed[key]=value;
+    }
+    assert.throws(()=>compare(f,o),/INCONSISTENT_TOTALS/);
+  }
+});

@@ -96,6 +96,9 @@ test('v43 definitive persisted errors propagate without changing history',async(
     [failed('DOMAIN_REJECTED',{domainError:'INVALID_BATCH'}),{
       code:'DOMAIN_REJECTED',domainError:'INVALID_BATCH',
     }],
+    [failed('DOMAIN_REJECTED',{domainError:'JOURNAL_SIZE_LIMIT'}),{
+      code:'DOMAIN_REJECTED',domainError:'JOURNAL_SIZE_LIMIT',
+    }],
   ]){
     const worker=fakeWorker(w=>w.send(outcome));
     await assert.rejects(runM1V43WorkerCommit(worker,request()),expected);

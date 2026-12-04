@@ -1,4 +1,5 @@
 import { sameCanonicalValue } from './canonical-value.js';
+import { isPlainJsonItemArray, isPlainJsonTree } from './plain-json-tree.js';
 import { isStableId } from './identifiers.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput }
   from './m1-clock.js';
@@ -73,7 +74,7 @@ const sortIds = (items: Iterable<string>): string[] => [...items].sort();
 export function readM1V7TemporaryMedicalAction(raw: unknown,
   allowIntraphaseReturn=false):
   M1V7TemporaryMedicalAction | null {
-  if (!record(raw) ||
+  if (!isPlainJsonTree(raw) || !record(raw) ||
       !exact(raw, raw.kind === 'treatment-exit' ? EXIT :
         raw.kind === 'treatment-return' ? RETURN : []) ||
       raw.schemaVersion !== M1_V7_TEMPORARY_MEDICAL_SCHEMA_VERSION ||
@@ -107,7 +108,7 @@ export function replayM1V7TemporaryMedicalPresence(
 ): M1V7TemporaryMedicalResult {
   const v7 = simulateM1V7Phases(prematch, policy, commands, decisions);
   if (!v7.ok) return fail('INVALID_MATCH_SOURCE');
-  if (!Array.isArray(medicalActions) || medicalActions.length > MAX_ACTIONS) {
+  if (!isPlainJsonItemArray(medicalActions, MAX_ACTIONS)) {
     return fail('INVALID_ACTIONS');
   }
   const input = prematch as M1PrematchInput;

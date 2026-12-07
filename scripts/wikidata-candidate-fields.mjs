@@ -1,26 +1,35 @@
 import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { classifyP54Bindings, queryWikidata } from './wikidata-p54-coverage.mjs';
+import { classifyP54Membership, isWikidataQid, queryWikidata } from './wikidata-p54-coverage.mjs';
 import { readWikidataJson } from './wikidata-response.mjs';
 
 const API = 'https://www.wikidata.org/w/api.php';
 const USER_AGENT = 'FootClubSim-CC0-roster-diagnostic/0.1 (https://github.com/StanleyLl0yd/FootClubSim)';
-const QID = /^Q[1-9][0-9]*$/;
 const MAX_IDS_PER_BATCH = 40;
 const PROPS = ['P569', 'P27', 'P413'];
 
 export function openEndedCandidateQids(bindings) {
   const people = new Set();
-  for (const { person, type } of classifyP54Bindings(bindings)) {
+  for (const [person, type] of classifyP54Membership(bindings).people) {
     if (type !== 'openEndedCandidate') continue;
     const id = person.replace(/^http:\/\/www\.wikidata\.org\/entity\//, '');
-    if (!QID.test(id)) throw new Error('Invalid candidate QID');
     people.add(id);
   }
-  return [...people].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  return [...people].sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+function validEntityIds(ids) {
+  if (!Array.isArray(ids) || ids.length > MAX_IDS_PER_BATCH) return false;
+  const seen = new Set();
+  for (const id of ids) {
+    if (!isWikidataQid(id) || seen.has(id)) return false;
+    seen.add(id);
+  }
+  return true;
 }
 
 export function summarizeClaimAvailability(ids, entities) {
+  if (!validEntityIds(ids)) throw new Error('Invalid Wikidata entity batch');
   if (!entities || typeof entities !== 'object' || Array.isArray(entities)) {
     throw new Error('Malformed candidate entity response');
   }
@@ -28,7 +37,7 @@ export function summarizeClaimAvailability(ids, entities) {
   const counts = { candidatePersons: ids.length, birthDate: 0, citizenship: 0, position: 0, allThree: 0 };
   for (const id of ids) {
     const entity = entities[id];
-    if (!QID.test(id) || !Object.hasOwn(entities, id) || !entity ||
+    if (!Object.hasOwn(entities, id) || !entity ||
         typeof entity !== 'object' || Array.isArray(entity) || Object.hasOwn(entity, 'missing') ||
         !entity.claims || typeof entity.claims !== 'object' || Array.isArray(entity.claims)) {
       throw new Error('Missing candidate entity or claims in response');
@@ -45,7 +54,7 @@ export function summarizeClaimAvailability(ids, entities) {
 }
 
 export async function fetchEntityBatch(ids, fetchImpl = fetch) {
-  if (!Array.isArray(ids) || ids.length < 1 || ids.length > MAX_IDS_PER_BATCH || ids.some(id => !QID.test(id))) {
+  if (!validEntityIds(ids) || ids.length < 1) {
     throw new Error('Invalid Wikidata entity batch');
   }
   const url = new URL(API);

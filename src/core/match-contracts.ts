@@ -91,15 +91,22 @@ function hasBasicMatchShape(input: MatchLedgerInput): boolean {
 
   // Array.every skips holes; for..of yields undefined and catches sparse arrays.
   for (const player of catalog.players) {
-    if (!isRecord(player) || typeof player.displayName !== 'string' ||
+    if (!isRecord(player) || typeof player.id !== 'string' ||
+        typeof player.displayName !== 'string' ||
         !isRecord(player.attributes)) return false;
   }
   for (const club of catalog.clubs) {
-    if (!isRecord(club) || typeof club.displayName !== 'string' ||
+    if (!isRecord(club) || typeof club.id !== 'string' ||
+        typeof club.displayName !== 'string' ||
         !Array.isArray(club.registeredPlayerIds) ||
         club.registeredPlayerIds.length > 128) return false;
     for (const id of club.registeredPlayerIds) {
       if (!isStableId(id)) return false;
+    }
+  }
+  for (const lineup of [homeLineup, awayLineup]) {
+    for (const ids of [lineup.starters, lineup.bench]) {
+      for (const id of ids) if (typeof id !== 'string') return false;
     }
   }
   return true;
@@ -182,6 +189,7 @@ export function deriveMatchLedger(input: MatchLedgerInput): MatchLedgerResult {
 
     if (event.type === 'full-time') {
       if (hasFullTime || index !== events.length - 1 ||
+          !Number.isInteger(event.elapsedSeconds) ||
           event.elapsedSeconds < 90 * 60) errors.push(fail('INVALID_FULL_TIME', at));
       hasFullTime = true;
     } else if (event.type === 'shot') {

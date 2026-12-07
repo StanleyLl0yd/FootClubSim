@@ -1,7 +1,14 @@
 import {argv} from 'node:process';
+import {frozenEvidenceDigest} from './m1-p5-frozen-evidence-digest.mjs';
 import {runM1V100Shard} from './m1-p5-v100-intraphase-shard.mjs';
 import evidence from '../data/m1-p5-v102-v100-shard-evidence.json' with {type:'json'};
 import reference from '../data/rpl-2025-26-p5-shot-discipline-reference.json' with {type:'json'};
+
+const observedDigest='ffe3f57e9153e7968276ecaf36fbec39e6c2688c86bae6ae18bab9f7e5ceecb3';
+function assertObservedEvidence(snapshot){
+  if(frozenEvidenceDigest(snapshot)!==observedDigest)
+    throw Error('V102_OBSERVED_EVIDENCE_DRIFT');
+}
 
 const fields=['matchesAttempted','matchesAccepted','matchesRejected',
   'shots','onTarget','openPlayGoals'];
@@ -12,6 +19,7 @@ const sourceKeys={
 };
 
 export function summarizeM1V102JointGap(snapshot=evidence){
+  assertObservedEvidence(snapshot);
   const total=snapshot.observedModelTotals,real=reference.regularSeason;
   if(total.matchesAccepted!==1920||real.matches!==240||
       snapshot.interpretation.releaseCalibrationAccepted!==false||
@@ -51,6 +59,7 @@ export function summarizeM1V102JointGap(snapshot=evidence){
 }
 
 export function replayM1V102FrozenShardEvidence(){
+  assertObservedEvidence(evidence);
   const aggregate={attempted:0,accepted:0,rejected:0,
     shots:0,onTarget:0,goals:0,saved:0,blocked:0,offTarget:0,xgMilli:0,
     over18ShotMatches:0,maxShots:0};

@@ -18,3 +18,34 @@ export function sameCanonicalValue(expected: unknown, actual: unknown): boolean 
   return keys.length === Object.keys(right).length &&
     keys.every(key => Object.hasOwn(right, key) && sameCanonicalValue(left[key], right[key]));
 }
+
+/** Compare a trusted replay to an untrusted direct data value without reading accessors.
+ * Shared references in replay results are allowed; identity is not evidence of validity.
+ * This boundary check is not a sandbox for hostile Proxy traps.
+ */
+export function sameCanonicalDataValue(expected: unknown, actual: unknown): boolean {
+  function compare(left: unknown, right: unknown): boolean {
+    if (left === null || typeof left !== 'object') return left === right;
+    if (right === null || typeof right !== 'object') return false;
+    const array = Array.isArray(left);
+    if (array !== Array.isArray(right)) return false;
+    const prototype: unknown = Object.getPrototypeOf(right);
+    if (array ? prototype !== Array.prototype :
+        prototype !== Object.prototype && prototype !== null) return false;
+    const keys = Object.keys(left);
+    if (array && (keys.length !== (left as unknown[]).length ||
+        (left as unknown[]).length !== (right as unknown[]).length)) return false;
+    if (Reflect.ownKeys(right).length !== keys.length + (array ? 1 : 0)) return false;
+    for (const key of keys) {
+      const field = Object.getOwnPropertyDescriptor(right, key);
+      if (!field?.enumerable || !Object.hasOwn(field, 'value') ||
+          !compare((left as Record<string, unknown>)[key], field.value)) return false;
+    }
+    return true;
+  }
+  try {
+    return compare(expected, actual);
+  } catch {
+    return false;
+  }
+}

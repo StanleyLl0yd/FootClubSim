@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replayM1V7TemporaryMedicalPresence,
+import { readM1V7TemporaryMedicalAction, replayM1V7TemporaryMedicalPresence,
   verifyM1V7TemporaryMedicalPresence }
   from '../dist/core/m1-v7-temporary-medical.js';
 import { simulateM1V7Phases } from '../dist/core/m1-v7-adjudications.js';
@@ -155,4 +155,18 @@ test('invalid event ordering, replay collisions and unsupported cases fail close
     elapsedSeconds: 0, teamId: fixture.homeClubId, playerId: safe,
     kind: 'penalty-kick', outcome: 'scored',
   }]), { ok: false, error: 'DUPLICATE_ID' });
+});
+
+test('direct treatment parser and replay reject getter-backed actions without execution', () => {
+  let reads = 0;
+  const getter = () => { reads++; throw new Error('unexpected getter'); };
+  const action = Object.defineProperty(exit(), 'kind',
+    { enumerable: true, get: getter });
+  assert.equal(readM1V7TemporaryMedicalAction(action), null);
+  const array = Object.defineProperty([exit()], '0',
+    { enumerable: true, get: getter });
+  for (const actions of [[action], array]) {
+    assert.deepEqual(check(actions), { ok: false, error: 'INVALID_ACTIONS' });
+  }
+  assert.equal(reads, 0);
 });

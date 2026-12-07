@@ -5,7 +5,8 @@ import {createInitialCareer} from '../dist/core/save.js';
 import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,
   applyM1V188LeagueMatch} from '../dist/core/m1-v188-league-source-journal.js';
 import {createM1V188PauseDraft,parseM1V188PauseDraft,
-  recoverM1V188PauseDraft,M1_V188_PAUSE_DRAFT_MAX_CHARS,
+  recoverM1V188PauseDraft,prepareM1V188PauseContinuation,
+  M1_V188_PAUSE_DRAFT_MAX_CHARS,
   M1_V188_PAUSE_DRAFT_MAX_BYTES} from '../dist/core/m1-v188-pause-draft.js';
 
 const catalog=createSyntheticRplScaleCatalog(2026);
@@ -127,6 +128,30 @@ test('P3-4: first-fixture paused medical-v5/calendar-v2 source survives exact re
   const olderSource=recoverM1V188PauseDraft(initial,journal,legacyDraft);
   assert.ok(olderSource,'Unversioned historical pause remains recoverable');
   assert.deepEqual(olderSource.draft,legacyDraft);
+});
+
+test('recovered first-fixture pauses continue on their original source',()=>{
+  for(const [medical,goal,calendar] of [
+    [undefined,undefined,undefined],[undefined,2,undefined],
+    [5,2,undefined],[5,2,2],
+  ]){
+    const original=prepareM1V188LeagueMatch(initial,journal,
+      [],undefined,medical,undefined,goal,[],calendar);
+    assert.ok(original?.ok);
+    const draft=createM1V188PauseDraft(original,45);
+    assert.ok(draft);
+    const recovered=recoverM1V188PauseDraft(initial,journal,draft);
+    assert.ok(recovered);
+    const continued=prepareM1V188PauseContinuation(initial,journal,
+      recovered.proposal,draft.substitutions,draft.coachingChoices);
+    assert.ok(continued?.ok);
+    assert.deepEqual(continued.request,original.request);
+    const committed=applyM1V188LeagueMatch(initial,journal,continued.request);
+    assert.ok(committed.ok);
+    assert.equal(committed.journal.entries[0].source.fixtureCalendarPolicyVersion,calendar);
+    assert.equal(committed.journal.entries[0].source.specialGoalSourceVersion,goal);
+    assert.equal(committed.journal.entries[0].source.medicalPolicyVersion,medical);
+  }
 });
 
 test('historical pause-draft text limit preserves Unicode code units',()=>{

@@ -1,5 +1,5 @@
 import {isStableId} from '../core/identifiers.js';
-import {parseM1V188PauseDraft,
+import {parseM1V188PauseDraft,M1_V188_PAUSE_DRAFT_SCHEMA,
   type M1V188PauseDraft} from '../core/m1-v188-pause-draft.js';
 
 /** Advisory pause drafts live in their own DB, never in the
@@ -72,9 +72,15 @@ export async function saveM1V188PauseDraft(
   await transact('readwrite',(store,done,abort)=>{
     const req=store.get(draft.careerId);
     req.onsuccess=()=>{
-      const prior=req.result===undefined?null:
-        parseM1V188PauseDraft(req.result);
-      if(req.result!==undefined&&!prior){
+      const rawPrior:unknown=req.result;
+      const prior=rawPrior===undefined?null:
+        parseM1V188PauseDraft(rawPrior);
+      // A new explicit pause may replace an unrecoverable advisory draft.
+      // Do not overwrite an unknown schema (for example after downgrade),
+      // or bypass the revision/minute comparison for any valid draft.
+      if(!prior&&typeof rawPrior==='object'&&rawPrior!==null&&
+          'schemaVersion' in rawPrior&&
+          rawPrior.schemaVersion!==M1_V188_PAUSE_DRAFT_SCHEMA){
         abort('CORRUPTED_DRAFT');return;
       }
       if(prior&&(prior.expectedRevision>draft.expectedRevision||

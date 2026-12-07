@@ -1,12 +1,10 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {isPlainJsonTree} from './plain-json-tree.js';
 import {simulateM1V19InternalReferee} from './m1-v19-internal-foul-injury.js';
-import {buildM1V124GeneratedCommands}
+import {buildM1V124GeneratedCommands,verifyM1V124GeneratedSourceClaim}
   from './m1-v124-generated-source.js';
 import {verifyM1V158SourceClaim,verifyM1V158CommandShape}
   from './m1-v158-generated-goal-stops.js';
-import {verifyM1V124GeneratedSourceClaim}
-  from './m1-v124-generated-source.js';
 import {simulateM1V105SpecialGoalChronology}
   from './m1-v105-special-goal-chronology.js';
 

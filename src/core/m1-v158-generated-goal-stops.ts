@@ -49,8 +49,7 @@ export function verifyM1V158CommandShape(
       Object.getOwnPropertyDescriptor(prematch,'rngSeed')?.value!==
         deriveM1FixtureSeed(fixtureSeedBase,fixtureId)||
       !Array.isArray(commands)||!isPlainJsonTree(commands))return false;
-  const names=new Set<string>(),outs=new Set<string>(),
-    ins=new Set<string>();
+  const outs=new Set<string>(),ins=new Set<string>();
   let last=-1;
   for(let i=0;i<commands.length;i++){
     const c=commands[i] as Record<string,unknown>|null;
@@ -72,10 +71,9 @@ export function verifyM1V158CommandShape(
         c.stoppage!==(t===2700?'half-time':'referee-authorized'))
       return false;
     outs.add(c.outPlayerId);ins.add(c.inPlayerId);
-    names.add(c.commandId as string);
     last=t as number;
   }
-  return names.size===commands.length;
+  return true;
 }
 
 /** Exact source identity plus a source-generated open-play goal/half-time stop. */

@@ -31,6 +31,7 @@ function fakeIndexedDB() {
   const spaces = new Map();
   const pending = new Map();
   let quotaPut = false;
+  let throwQuotaPut = false;
   let beforeWriteStart = null;
   function space(dbName, storeName) {
     if (!spaces.has(dbName)) spaces.set(dbName, new Map());
@@ -61,6 +62,8 @@ function fakeIndexedDB() {
             if (key !== storeName) throw new Error('wrong store');
             function request(kind, value, id) {
               if (mode !== 'readwrite' && kind !== 'get') throw new Error('readonly');
+              if (kind === 'put' && throwQuotaPut)
+                throw new DOMException('storage quota', 'QuotaExceededError');
               const req = { result: undefined, error: null, onsuccess: null, onerror: null };
               operations.push({ kind, value: kind === 'get' ? undefined :
                 structuredClone(value), id, req });
@@ -125,6 +128,7 @@ function fakeIndexedDB() {
   return {
     entries(dbName, storeName) { return space(dbName, storeName); },
     setQuotaPut(value) { quotaPut = value; },
+    setThrowQuotaPut(value) { throwQuotaPut = value; },
     beforeNextSchema6WriteStart(callback) { beforeWriteStart = callback; },
     indexedDB: { open(name) {
       const request = {
@@ -676,4 +680,43 @@ test('v76 rejects source-replayed medical hold before persistent append',async()
     });
     assert.deepEqual(await loadM1V32PersistedJournal(career.careerId),history);
   });
+});
+
+test('v32 and v76 CAS reject non-JSON array properties introduced after preflight', async () => {
+  for (const commit of [
+    (id, request) => commitM1V32PersistedBatch(id, 0, [request]),
+    (id, request) => commitM1V76PersistedMedicallyGatedFixture(id, 0, request),
+  ]) {
+    await withStorage(async mock => {
+      await createM1V32PersistedJournal(career.careerId);
+      mock.beforeNextSchema6WriteStart(store => {
+        const changed = structuredClone(store.get(career.careerId));
+        changed.results.extra = 'not a canonical journal';
+        store.set(career.careerId, changed);
+      });
+      const request = matchRequest(fixtures[0], 0, 'noncanonical-cas');
+      await assert.rejects(commit(career.careerId, request), { code: 'CORRUPTED' });
+      const damaged = mock.entries('footclubsim-m1-v32', 'result-journals').get(career.careerId);
+      assert.equal(damaged.revision, 0);
+      assert.equal(damaged.results.extra, 'not a canonical journal');
+      await assert.rejects(loadM1V32PersistedJournal(career.careerId), { code: 'CORRUPTED' });
+    });
+  }
+});
+
+test('synchronous v32 and v76 put quota failures abort without changing the prior snapshot', async () => {
+  for (const commit of [
+    (id, request) => commitM1V32PersistedBatch(id, 0, [request]),
+    (id, request) => commitM1V76PersistedMedicallyGatedFixture(id, 0, request),
+  ]) {
+    await withStorage(async mock => {
+      const baseline = await createM1V32PersistedJournal(career.careerId);
+      const request = matchRequest(fixtures[0], 0, 'sync-quota-cas');
+      mock.setThrowQuotaPut(true);
+      await assert.rejects(commit(career.careerId, request), { code: 'QUOTA_EXCEEDED' });
+      assert.deepEqual(await loadM1V32PersistedJournal(career.careerId), baseline);
+      mock.setThrowQuotaPut(false);
+      assert.equal((await commit(career.careerId, request)).revision, 1);
+    });
+  }
 });

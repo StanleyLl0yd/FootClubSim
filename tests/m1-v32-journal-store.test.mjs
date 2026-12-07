@@ -7,6 +7,9 @@ import {
 import { saveNewInitialCareer, loadInitialCareer }
   from '../dist/browser/initial-career-store.js';
 import { createHash } from 'node:crypto';
+import { createM1V120PersistedJournal, loadM1V120PersistedJournal,
+  commitM1V120PersistedSource } from '../dist/browser/m1-v120-journal-store.js';
+import { prepareM1V122DenseOrdinaryMatch } from '../dist/core/m1-v122-dense-ordinary-season.js';
 import { exportM1V35Schema6Backup, restoreM1V35Schema6Backup }
   from '../dist/browser/m1-v35-schema6-backup.js';
 import { createInitialCareer, exportInitialCareer } from '../dist/core/save.js';
@@ -719,4 +722,22 @@ test('synchronous v32 and v76 put quota failures abort without changing the prio
       assert.equal((await commit(career.careerId, request)).revision, 1);
     });
   }
+});
+
+test('v120 callback quota failure preserves the dense journal and permits retry', async () => {
+  await withStorage(async mock => {
+    const denseCatalog = createSyntheticRplScaleCatalog(2026);
+    const dense = createInitialCareer(denseCatalog, denseCatalog.clubs[0].id, 42,
+      'v120-sync-quota');
+    await saveNewInitialCareer(dense);
+    const before = await createM1V120PersistedJournal(dense.careerId);
+    const next = prepareM1V122DenseOrdinaryMatch(dense, before);
+    assert.equal(next?.ok, true);
+    mock.setThrowQuotaPut(true);
+    await assert.rejects(commitM1V120PersistedSource(dense.careerId, 0, next.request),
+      { code: 'QUOTA_EXCEEDED' });
+    assert.deepEqual(await loadM1V120PersistedJournal(dense.careerId), before);
+    mock.setThrowQuotaPut(false);
+    assert.equal((await commitM1V120PersistedSource(dense.careerId, 0, next.request)).revision, 1);
+  });
 });

@@ -1,5 +1,7 @@
 # M1-P3: IFAB 2026/27 Law 5 exception-claim inspection
 
+**Historical prototype scope.** The limitations and original open-gate statements below describe this isolated version, not the current integrated playable source. See [ADR-0013](adr/0013-m1-game-first-acceptance.md) and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) for accepted M1 fictional gameplay and deferred external-authority or rare-rule exceptions. These decisions do not certify official RPL/IFAB compliance or external medical/referee claims. M1 exit audits and M2 remain separate.
+
 **2026-10-20. Isolated research-only addition. P3 is NOT accepted.**
 
 Authoritative rule context: [IFAB Law 5, 2026/27](https://www.theifab.com/laws/latest/the-referee/), [2026/27 off-field treatment and assessment protocol](https://www.theifab.com/laws/latest/off-field-treatment-and-assessment-protocol/) and [law changes for 2026/27](https://www.theifab.com/law-changes/latest/). The `latest` paths are not immutable; implementations must remain explicitly pinned to the **2026/27** edition and re-review later editions. The current rules distinguish ordinary post-restart one-minute temporary absence from the Law 5 injury exceptions.

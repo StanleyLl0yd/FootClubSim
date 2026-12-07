@@ -1,8 +1,8 @@
 # Full repository audit and safe refactoring, 2026-10-15
 
-**Status:** both source-review passes and local verification complete. The owner explicitly authorized branch publication, a PR and merge after successful checks on 2026-10-15. Remote verification and final-main evidence are tracked in #157.
+**Historical status (2026-10-15):** both source-review passes and local verification complete. The owner explicitly authorized branch publication, a PR and merge after successful checks. Remote verification and final-main evidence are tracked in [#157](https://github.com/StanleyLl0yd/FootClubSim/issues/157), which subsequently closed. M1 was later authorized; this report is not evidence of either M1 exit audit.
 
-Owner-requested maintenance after M0 closure, tracked in [#157](https://github.com/StanleyLl0yd/FootClubSim/issues/157). This is a new whole-repository review, not a reuse of the earlier milestone audit. **M1 remains unauthorized.** No playable release, source-data rights clearance or exceptional-browser acceptance is asserted.
+Owner-requested maintenance after M0 closure, tracked in [#157](https://github.com/StanleyLl0yd/FootClubSim/issues/157). This is a new whole-repository review, not a reuse of the earlier milestone audit. **M1 had not yet been authorized at this audit checkpoint.** No playable release, source-data rights clearance or exceptional-browser acceptance is asserted.
 
 ## Scope and architecture
 
@@ -79,6 +79,6 @@ Native Safari/macOS and Chrome/Edge/Windows are unavailable in this Linux worksp
 
 Unchanged limits: genuine Safari Private Browsing, normal-profile full application restart and native downloaded-file recovery, real enforced quota and organic eviction remain **NOT TESTED**, carried by [#155](https://github.com/StanleyLl0yd/FootClubSim/issues/155). Complete roster/rules/rights and brand clearance remain [#15](https://github.com/StanleyLl0yd/FootClubSim/issues/15), [#87](https://github.com/StanleyLl0yd/FootClubSim/issues/87) and [#91](https://github.com/StanleyLl0yd/FootClubSim/issues/91). No new full legal opinion, external regulation amendment sweep, empirical match calibration, actual worker execution or M2 career migration can be claimed from M0 checks. Heuristic secret/asset scans are not proof of complete security. **M0 remains closed; M1 is not started.**
 
-## Continuation checkpoint
+## Historical continuation checkpoint
 
 Local branch: `audit/repository-2026-10-15`. First implementation commit: `c72c2070f2fb17458868ec633097973499cc8b22`; second-pass packaging/report commit: `f14d0a2f8fb41a07e75f4511c23bcc7086cf914e`. Documentation-only checkpoints record the initial publication block and its subsequent explicit owner authorization. The audit baseline main is `f71b7873448b3043a0ab8de463259d3f854e7729`. The owner has authorized publication and merge after successful checks. The remaining execution is to verify the PR native browsers and all changed live diagnostics without relaxing checks, then finish exact-main Core/Docs/Security/browser verification and record it in #157. Do not restart completed audit passes or start M1.

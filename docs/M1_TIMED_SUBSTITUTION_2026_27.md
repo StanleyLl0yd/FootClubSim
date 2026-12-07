@@ -1,5 +1,7 @@
 # M1-P3 IFAB 2026/27: narrowly verified departure-time boundary
 
+**Historical prototype scope.** The limitations and original open-gate statements below describe this isolated version, not the current integrated playable source. See [ADR-0013](adr/0013-m1-game-first-acceptance.md) and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) for accepted M1 fictional gameplay and deferred external-authority or rare-rule exceptions. These decisions do not certify official RPL/IFAB compliance or external medical/referee claims. M1 exit audits and M2 remain separate.
+
 **19 October 2026. Research-only pure rule check; not a lawful completed
 substitution, referee authentication or match-clock implementation.**
 No existing M0 or M1 save/journal/event schema was changed.

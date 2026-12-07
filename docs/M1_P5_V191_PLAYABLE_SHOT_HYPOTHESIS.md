@@ -1,5 +1,7 @@
 # M1 P5: v191 shot-probability hypothesis in actual new careers
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 **Experimental, not release-accepted.** The 2025/26 development reference
 (609 *all-type* RPL goals per 240 fixtures) differs materially from the
 historical v188 four-source-replayed-season mean (896 open-play goals).

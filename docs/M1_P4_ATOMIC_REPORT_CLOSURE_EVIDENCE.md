@@ -1,5 +1,7 @@
 # M1 P4: exact playable source report and atomic career application
 
+[P4 #30](https://github.com/StanleyLl0yd/FootClubSim/issues/30#issuecomment-7280055139) was subsequently accepted and closed. This document describes the original evidence campaign. [M1 exit #3](https://github.com/StanleyLl0yd/FootClubSim/issues/3) and [storage release gate #155](https://github.com/StanleyLl0yd/FootClubSim/issues/155) remain open.
+
 This evidence campaign targets existing P4 acceptance criteria on the
 same source-driven v188 playable path used by Chrome, Edge and Safari.
 It does not introduce a different result generator, a second ledger or
@@ -20,8 +22,6 @@ The executable gate covers:
 5. Existing real-platform full 240-fixture browser CAS/backup and native
    crash/reload workflows remain separately mandatory.
 
-This work is a **candidate for P4 evidence**, not a claim that P4,
-P3 or P5 is accepted by a unit test. The parent P1 durable pause PR
-must first be accepted and integrated with 0 CI failures; independent
-exact-main acceptance and further P4 cross-module review are required.
-The 2024/25 holdout remains sealed; no M2/release.
+The original P4 evidence campaign required integration of the P1 durable
+pause change, exact-main acceptance and P4 cross-module review. Its scope
+excluded the 2024/25 reference and M2/release acceptance.

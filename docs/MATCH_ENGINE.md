@@ -1,6 +1,6 @@
 # Match engine (M0 design)
 
-This document specifies a future headless football match simulation. No graphical match rendering is planned in early versions.
+This document preserves the M0 headless match specification and early M1 implementation checkpoints. Descriptions of missing functionality refer to their respective historical versions, not the current playable engine. The current M1 acceptance scope and status are governed by [ADR-0013](adr/0013-m1-game-first-acceptance.md), the [acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and the [ROADMAP](../ROADMAP.md). Formal M2 rules and stable release remain separate gates. No graphical match rendering is planned in early versions.
 
 **M0 version binding:** `MATCH_LEDGER_VERSION=1`, `M0_ENGINE_VERSION="0"` (there is no event generator yet), `M0_RULES_PACK_ID="synthetic-rpl-scale"`, and `M0_RULES_PACK_VERSION="1"` are explicit required fields. An unknown combination is rejected rather than interpreted as the same historical match. The synthetic rules are *not* the official 2026/27 RPL rules pack. Versioned future M1 event protocols must not silently reinterpret the M0 `shot` or `full-time` events.
 
@@ -179,7 +179,7 @@ This initial v6 checkpoint intentionally recomputes a full 18-phase fixture befo
 
 The independent `m1-v6-appearance-report` reader replay-verifies a full v6 result against its trusted prematch, actor policy, seed and source command list, then produces exact per-player participation seconds, goal scorers linked to synthetic shot events, shots, on-target, fixed-point xG, yellow-card counts, second-yellow/straight-red dismissal status and confirmed permanent medical withdrawals. Normal substitutes enter at their recorded virtual second; red/medical exits subtract unused playing seconds from the club total. The reader independently reconciles per-player shot totals and remaining team seconds to the **canonical v6 ledger**, rather than inventing a second match score. It does not add injury healing, card suspensions, league fines, VAR, penalty/own goals or browser save writes. Historic v5 match report semantics and M0 career files are unchanged.
 
-## M1 testing and calibration
+## Historical M1 testing and calibration proposal
 
 Use synthetic clubs. Test 0-0, mismatches, late winning goals, red cards, injuries, penalties, own goals, no bench, substituted scorer, invalid roster, overtime, and multi-fixture batches. Validate ledger and score consistency, deterministic save/load, bounded numbers, match completion and single-apply semantics.
 
@@ -187,6 +187,6 @@ Calibrate using the [M1 calibration protocol](M1_CALIBRATION_PROTOCOL.md), with 
 
 Open design choices: whether to adopt the existing, vector-tested M0 PRNG unchanged for M1; probability curves, spatial zones, saved event detail, competition-specific disciplinary and abandonment policies. The current algorithm and replay semantics are specified and tested, but owner approval for M1 usage is pending.
 
-## Later owner-approved interactive match requirement
+## Historical owner-approved interactive match requirement
 
 [ADR-0007](adr/0007-match-tactics-multicurrency.md) approves **both unattended match completion and player-controlled in-match tactical interventions**. The future match engine must expose deterministic virtual-time pause/checkpoints; accept authorized commands to make legal substitutions, change formation, update team tactics and issue individual player instructions; persist their order/virtual timestamp and exact PRNG continuation; and validate sport-rule constraints before application. This will require explicitly versioned event/command schemas in M1/M2. The present M0 `MATCH_LEDGER_VERSION=1` only reports shots and full time, and is **not** permission to implement the M1 engine before the M0 exit and separate owner authorization.

@@ -1,6 +1,8 @@
 # M1 P5-5: native v188 240-fixture timing observations
 
-**Status: diagnostic only, no accepted performance budget.** This measurement runs on a real Linux Chromium browser with an actual IndexedDB write/replay path. It is **not** a validated proxy for Windows Chrome/Edge, ordinary macOS Safari, user hardware, quota exhaustion, organic eviction or long-running career durability.
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
+**Original measurement: diagnostic only, not an accepted performance budget.** This measurement runs on a real Linux Chromium browser with an actual IndexedDB write/replay path. It is **not** a validated proxy for Windows Chrome/Edge, ordinary macOS Safari, user hardware, quota exhaustion, organic eviction or long-running career durability.
 
 The established `examples/m1-v188-full-season-profile.html` reports 240 canonical sequential fixture commits (30 managed club, 210 others), a full navigation followed by source replay, saved journal byte size, total season progress, maximum per-fixture prepare/commit and cold restore time. Its report `schemaVersion=2` now adds **240 actual observed samples each** for preparation and persistence: mean, median (p50) and p95, alongside maximum. It also records the browser user-agent, post-navigation `performance.memory.usedJSHeapSize` and `navigator.storage.estimate()` **only if exposed**, otherwise `null`. A post-navigation heap estimate is **not** peak resident memory; a storage quota estimate is **not** proof of real quota enforcement or eviction.
 

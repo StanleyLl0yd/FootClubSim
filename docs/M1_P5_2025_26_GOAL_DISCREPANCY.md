@@ -1,5 +1,7 @@
 # M1-P5: localized 2025/26 RPL 609-vs-610-goal source discrepancy
 
+**Historical quality-control scope.** This note remains evidence of the original limited discrepancy investigation. Later P5-1 accepted the all-type-goal category under a narrower game-plausibility methodology, not provider dataset rights or exhaustive match-level authentication. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md); the original observations are unchanged.
+
 **Research observation: 2026-10-17. One discrepancy localized; benchmark NOT approved.**
 This is an evidence note for [#31](https://github.com/StanleyLl0yd/FootClubSim/issues/31),
 not a new source pack, calibration input, legal conclusion or milestone gate.

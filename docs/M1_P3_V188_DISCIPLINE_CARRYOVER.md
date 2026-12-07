@@ -1,5 +1,7 @@
 # M1 P3-3: playable v188 fictional caution carryover
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 The integrated v188 two-team league source now replays **simple cautions across
 club fixtures**, not only the two cautions within one match. Every fourth
 distinct simple caution in this fictional competition creates a one-own-team-game

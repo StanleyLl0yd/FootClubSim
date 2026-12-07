@@ -1,5 +1,7 @@
 # M1 P5 v119 — opt-in distributed *playable-source* observation
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This workflow executes the actual v119 browser-playable-source projector
 and full v8 source journal replay on the exact GitHub Actions commit,
 **not** isolated v31/v99/v104 research generators.
@@ -26,7 +28,7 @@ towards high-sample independent distributional acceptance. A
 64-attempt convenience sample cannot establish realism, performance
 SLA or real game-world event taxonomy equivalence.
 
-Mandatory successor work to actually **unblock** P5: a new
+The original successor plan to **unblock** P5: a new
 versioned denser (100-second or equivalent) source with shot
 capacity above 18 per match, physical medical/referee events and
 full v8-compatible migration or separate journal + native browser

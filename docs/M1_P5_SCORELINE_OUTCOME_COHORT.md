@@ -1,5 +1,7 @@
 # M1-P5: observed home/draw/away balance from full source seasons
 
+**Historical evidence scope.** This note describes the original scoreline research cohort and its limits, not the current P5 closure status. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) for the later accepted development and independent cohorts and the prior aggregate exposure disclosure. This report does not authorize an evaluation rerun.
+
 The already source-replayed deterministic `m1-v188-season-diversity.mjs`
 creates a fixture tuple for every one of 240 league matches.
 `summarizeM1P5ScorelineOutcomes` turns **exactly those final results**

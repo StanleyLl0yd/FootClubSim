@@ -1,6 +1,6 @@
 # M0 original-content review (2026-10-14)
 
-**Historical inventory:** M0 subsequently closed under [ADR-0010](adr/0010-m0-final-acceptance.md). The [post-M0 audit](REPOSITORY_AUDIT_2026_10_15.md) adds generated production dependency notices and verifies them against installed package license texts; earlier pending M0 statements below are historical. Release-specific rights remain open.
+**Historical inventory:** M0 subsequently closed under [ADR-0010](adr/0010-m0-final-acceptance.md). The [post-M0 audit](REPOSITORY_AUDIT_2026_10_15.md) adds generated production dependency notices and verifies them against installed package license texts; earlier pending M0 statements below are historical. Release-specific third-party rights remain open. On November 10 the owner closed separate original-name/badge legal review in [#87](https://github.com/StanleyLl0yd/FootClubSim/issues/87); that decision is not independent legal clearance or permission to distribute third-party data. The earlier brand-review proposals below remain historical.
 
 **Baseline:** `main` commit `620f58335b2bf14061c564348caa0321d3722736`. Technical inventory only; not legal clearance or the mandatory final two-pass audit.
 

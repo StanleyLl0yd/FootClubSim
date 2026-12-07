@@ -1,5 +1,7 @@
 # M1-P3: IFAB 2026/27 multiple substitutions at one stoppage
 
+**Historical prototype scope.** The limitations and original open-gate statements below describe this isolated version, not the current integrated playable source. See [ADR-0013](adr/0013-m1-game-first-acceptance.md) and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) for accepted M1 fictional gameplay and deferred external-authority or rare-rule exceptions. These decisions do not certify official RPL/IFAB compliance or external medical/referee claims. M1 exit audits and M2 remain separate.
+
 **19 October 2026. Isolated observational rule subset, not completed
 substitutions, official referee authority or match engine v9.**
 

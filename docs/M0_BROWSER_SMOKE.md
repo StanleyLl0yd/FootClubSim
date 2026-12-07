@@ -1,5 +1,7 @@
 # M0 browser smoke check (manual)
 
+**Historical M0 QA:** the procedures and evidence here concern revision-0 initial careers, not the current playable format. M0 closed under [ADR-0010](adr/0010-m0-final-acceptance.md); [ADR-0013](adr/0013-m1-game-first-acceptance.md) controls M1 ordinary browser recovery, while [#155](https://github.com/StanleyLl0yd/FootClubSim/issues/155) retains exceptional pre-release storage tests.
+
 This standalone QA page is deliberately **not** the planned React/Vite product UI. It exercises the existing headless domain modules and the preliminary IndexedDB initial-career store in a real browser without introducing new dependencies, a hosted backend or real sports data.
 
 ## Start locally

@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {argv} from 'node:process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -13,8 +14,8 @@ import {MATCH_LEDGER_VERSION,M0_RULES_PACK_ID,M0_RULES_PACK_VERSION}
 import {M1_ENGINE_VERSION} from '../dist/core/m1-clock.js';
 import {RNG_VERSION} from '../dist/core/rng.js';
 import {defaultTacticalPlan} from '../dist/core/tactics.js';
-import reference from '../data/rpl-2025-26-p5-shot-discipline-reference.json'
-  with {type:'json'};
+const reference=JSON.parse(readFileSync(
+  new URL('../data/rpl-2025-26-p5-shot-discipline-reference.json',import.meta.url),'utf8'));
 
 const SHARDS=16,PER_SHARD=15,SEEDS=8;
 const blank=()=>({attempted:0,accepted:0,rejected:0,shots:0,

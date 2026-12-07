@@ -1,11 +1,12 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inspectM1P5V159Compatibility}
   from '../scripts/m1-p5-v159-compatibility-gate.mjs';
-import real from '../data/rpl-2025-26-p5-shot-discipline-reference.json'
-  with {type:'json'};
-import cohort from '../data/m1-p5-v155-observed-full-calendar.json'
-  with {type:'json'};
+const real=JSON.parse(readFileSync(
+  new URL('../data/rpl-2025-26-p5-shot-discipline-reference.json',import.meta.url),'utf8'));
+const cohort=JSON.parse(readFileSync(
+  new URL('../data/m1-p5-v155-observed-full-calendar.json',import.meta.url),'utf8'));
 
 test('v159 keeps all incompatible P5 metrics blocked, regardless of apparent fit',()=>{
   const result=inspectM1P5V159Compatibility();

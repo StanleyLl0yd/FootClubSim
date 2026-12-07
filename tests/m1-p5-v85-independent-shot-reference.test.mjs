@@ -1,9 +1,10 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import season from '../data/rpl-2025-26-p5-shot-discipline-reference.json'
-  with {type:'json'};
-import score from '../data/rpl-2025-26-p5-reference.json'
-  with {type:'json'};
+const season=JSON.parse(readFileSync(
+  new URL('../data/rpl-2025-26-p5-shot-discipline-reference.json',import.meta.url),'utf8'));
+const score=JSON.parse(readFileSync(
+  new URL('../data/rpl-2025-26-p5-reference.json',import.meta.url),'utf8'));
 
 test('v85 independent full-season shots match complete 30-round RPL reference scope',()=>{
   assert.equal(season.schemaVersion,1);

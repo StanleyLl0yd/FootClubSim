@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {argv} from 'node:process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -16,8 +17,8 @@ import {M1_ENGINE_VERSION,M1_CLOCK_MAX_EVENTS}
 import {MATCH_LEDGER_VERSION,M0_RULES_PACK_ID,M0_RULES_PACK_VERSION}
   from '../dist/core/match-contracts.js';
 import {defaultTacticalPlan} from '../dist/core/tactics.js';
-import reference from '../data/rpl-2025-26-p5-shot-discipline-reference.json'
-  with {type:'json'};
+const reference=JSON.parse(readFileSync(
+  new URL('../data/rpl-2025-26-p5-shot-discipline-reference.json',import.meta.url),'utf8'));
 
 export const V90_DENSITIES=Object.freeze([1,2,3,4]);
 const SHARDS=16,PER_SHARD=15,SEEDS=8;

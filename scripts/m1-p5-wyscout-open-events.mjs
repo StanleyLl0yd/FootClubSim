@@ -26,6 +26,7 @@ function validEvent(event, expectedMatchId) {
   if (!event || typeof event !== 'object' || Array.isArray(event) ||
       !Number.isSafeInteger(event.id) || event.id < 1 ||
       event.matchId !== expectedMatchId ||
+      (typeof event.teamId !== 'number' && typeof event.teamId !== 'string') ||
       typeof event.eventName !== 'string' || event.eventName.length < 1 ||
       typeof event.subEventName !== 'string' ||
       typeof event.matchPeriod !== 'string' ||

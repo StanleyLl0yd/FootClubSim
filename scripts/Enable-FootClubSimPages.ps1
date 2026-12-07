@@ -13,6 +13,16 @@ $workflow = 'pages-preview.yml'
 $pagesEndpoint = "repos/$repo/pages"
 $siteUrl = 'https://stanleyll0yd.github.io/FootClubSim/'
 
+function Find-RequestedRunId([object[]]$runs, [string]$title) {
+    $matchingRuns = @($runs | Where-Object { $_.displayTitle -ceq $title })
+    if ($matchingRuns.Count -gt 1) { throw "Ambiguous deployment request: $title" }
+    if ($matchingRuns.Count -eq 0) { return $null }
+    if ($matchingRuns[0].databaseId -notmatch '^[1-9][0-9]*$') {
+        throw 'Invalid deployment run ID.'
+    }
+    return [string]$matchingRuns[0].databaseId
+}
+
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     throw 'GitHub CLI is missing. Install with: winget install --id GitHub.cli -e'
 }
@@ -54,8 +64,10 @@ if ($pagesExists) {
     }
 }
 
+$requestId = [Guid]::NewGuid().ToString('N')
+$runTitle = "Pages preview $requestId"
 Write-Host 'Starting the playable preview deployment from main...'
-& gh workflow run $workflow --repo $repo --ref main
+& gh workflow run $workflow --repo $repo --ref main --raw-field "request_id=$requestId"
 if ($LASTEXITCODE -ne 0) {
     throw "Cannot start $workflow. Confirm the workflow is merged into main."
 }
@@ -64,11 +76,10 @@ if (-not $NoWait) {
     $runId = $null
     for ($attempt = 0; $attempt -lt 12; $attempt++) {
         Start-Sleep -Seconds 5
-        $candidate = & gh run list --repo $repo --workflow $workflow --event workflow_dispatch --branch main --limit 1 --json databaseId -q '.[0].databaseId'
-        if ($LASTEXITCODE -eq 0 -and $candidate -match '^\d+$') {
-            $runId = $candidate
-            break
-        }
+        $runs = & gh run list --repo $repo --workflow $workflow --event workflow_dispatch --branch main --limit 100 --json databaseId,displayTitle
+        if ($LASTEXITCODE -ne 0) { continue }
+        $runId = Find-RequestedRunId @(($runs -join [Environment]::NewLine) | ConvertFrom-Json) $runTitle
+        if ($runId) { break }
     }
     if (-not $runId) {
         throw "Deployment was requested, but the Actions run was not found. Check https://github.com/$repo/actions/workflows/$workflow"
@@ -77,6 +88,8 @@ if (-not $NoWait) {
     if ($LASTEXITCODE -ne 0) {
         throw "Deployment workflow failed. Inspect https://github.com/$repo/actions/workflows/$workflow"
     }
+} else {
+    Write-Host "Deployment requested ($requestId); completion has not been verified."
 }
 
 Write-Host ''

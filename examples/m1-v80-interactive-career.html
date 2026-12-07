@@ -66,7 +66,8 @@
     import {saveNewInitialCareer,loadInitialCareer}
       from '../dist/browser/initial-career-store.js';
     import {createM1V32PersistedJournal,loadM1V32PersistedJournal,
-      commitM1V76PersistedMedicallyGatedFixture}
+      commitM1V76PersistedMedicallyGatedFixture,M1V32PersistenceError,
+      M1V76AdmissionError}
       from '../dist/browser/m1-v32-journal-store.js';
     import {deriveM1V31CausalPhysicalExposure}
       from '../dist/core/m1-v24-physical-exposure.js';
@@ -90,6 +91,8 @@
     let busy=false,opened=false,canPlay=false;
     const message=text=>{node('status').textContent=text;};
     const isMissing=e=>e?.code==='NOT_FOUND';
+    const errorDetail=error=>String(error?.code??error?.message??error)+
+      (error?.gateError?' / '+error.gateError:'');
     function controls(){
       node('open').disabled=busy;
       node('play').disabled=busy||!opened||!canPlay;
@@ -115,10 +118,19 @@
           last.facts.score.home+' : '+last.facts.score.away;
       }
       canPlay=Boolean(fixture);
-      controls();
       return {initial,journal,fixture};
     }
+    async function refreshJournal(prefix=''){
+      try{return await snapshot();}
+      catch(error){
+        canPlay=false;
+        message(prefix+'Не удалось прочитать журнал: '+errorDetail(error)+
+          '. Обновите журнал перед следующим матчем.');
+        return null;
+      }
+    }
     async function openCareer(){
+      if(busy)return;
       busy=true;controls();
       try{
         let initial;
@@ -139,9 +151,9 @@
           try{await createM1V32PersistedJournal(careerId);}
           catch(e){if(e?.code!=='ALREADY_EXISTS')throw e;}
         }
+        await snapshot();
         opened=true;
         message('Карьера открыта. Запись только через защищённый M1 v76.');
-        await snapshot();
       }catch(error){
         opened=false;
         message('Открытие запрещено: '+String(error?.message??error));
@@ -155,10 +167,12 @@
       return new DataView(digest).getUint32(0,false)||1;
     }
     async function playNext(){
-      if(!opened||busy)return;
+      if(!opened||!canPlay||busy)return;
       busy=true;controls();
       try{
-        const {initial,journal,fixture}=await snapshot();
+        const state=await refreshJournal();
+        if(!state)return;
+        const {initial,journal,fixture}=state;
         if(!fixture){message('Все матчи тестового сезона уже записаны.');return;}
         const prematch={
           schemaVersion:MATCH_LEDGER_VERSION,engineVersion:M1_ENGINE_VERSION,
@@ -187,18 +201,36 @@
           prematch:admittedPrematch,policy,
           halfTimeCommands:[],inPlayCommands:[],result,
         };
-        const saved=await commitM1V76PersistedMedicallyGatedFixture(
-          careerId,journal.revision,request);
-        message('Матч '+fixture.id+' сохранён. Ревизия '+saved.revision+
+        let saved;
+        try{
+          saved=await commitM1V76PersistedMedicallyGatedFixture(
+            careerId,journal.revision,request);
+        }catch(error){
+          if(error instanceof M1V76AdmissionError||
+              (error instanceof M1V32PersistenceError&&error.code!=='STORAGE_FAILED'))
+            throw error;
+          canPlay=false;
+          message('Результат сохранения матча неизвестен: '+errorDetail(error)+
+            '. Обновите журнал перед следующим матчем.');
+          return;
+        }
+        const confirmation='Матч '+fixture.id+' сохранён. Ревизия '+saved.revision+
           '. Исключено из составов из-за медицинских ограничений: '+
           lineup.excludedMedicalPlayers.length+
           '; автоматические дисквалификации: '+
-          lineup.excludedAutomaticBanPlayers.length+'.');
-        await snapshot();
+          lineup.excludedAutomaticBanPlayers.length+'.';
+        message(confirmation);
+        await refreshJournal(confirmation+' ');
       }catch(error){
-        message('Матч отклонён без записи: '+
-          String(error?.code??error?.message??error)+
-          (error?.gateError?' / '+error.gateError:''));
+        message('Матч отклонён без записи: '+errorDetail(error));
+      }finally{busy=false;controls();}
+    }
+    async function reloadJournal(){
+      if(!opened||busy)return;
+      busy=true;controls();
+      try{
+        if(await refreshJournal())
+          message('Журнал повторно загружен с полной проверкой source replay.');
       }finally{busy=false;controls();}
     }
     let opening=null,playing=null;
@@ -208,9 +240,7 @@
     node('play').addEventListener('click',()=>{
       playing=playNext();void playing.catch(()=>{});
     });
-    node('reload').addEventListener('click',()=>{void snapshot().then(()=>
-      message('Журнал повторно загружен с полной проверкой source replay.'))
-      .catch(e=>message('Проверка запрещена: '+String(e?.message??e)));});
+    node('reload').addEventListener('click',()=>{void reloadJournal();});
     const selftest=new URL(location.href).searchParams.get('selftest');
     if(selftest==='init'){
       (async()=>{

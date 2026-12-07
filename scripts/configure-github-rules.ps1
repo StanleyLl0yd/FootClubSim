@@ -144,34 +144,49 @@ function Fingerprint([object]$s) {
         ($parts -join ';')
     ) -join '|')
 }
-function Ensure-Rule([object]$spec) {
+function Assert-MainUnchanged {
+    $currentRepo = Invoke-Api "repos/$repo"
+    $currentBranch = Invoke-Api "repos/$repo/branches/main"
+    if (-not $currentRepo.permissions.admin -or $currentRepo.default_branch -cne 'main' -or
+        $currentBranch.commit.sha -cne $sha) {
+        throw 'Repository authorization, default branch or verified main revision changed. Retry from the beginning.'
+    }
+}
+function Find-CompatibleRule([object]$spec) {
     $all = @(Invoke-Api "repos/$repo/rulesets?per_page=100")
+    if ($all.Count -ge 100) { throw 'Ruleset listing may be incomplete; refusing administrative changes.' }
     $matching = @($all | Where-Object { $_.name -eq $spec.name })
     if ($matching.Count -gt 1) { throw "Duplicate rule name: $($spec.name)" }
-    if ($matching.Count -eq 0) {
+    if ($matching.Count -eq 0) { return $null }
+    if ($matching[0].target -cne $spec.target) { throw 'Conflicting ruleset target.' }
+    $existing = Invoke-Api "repos/$repo/rulesets/$($matching[0].id)"
+    if ($existing.source_type -cne 'Repository' -or $existing.source -cne $repo -or
+        (Fingerprint $existing) -cne (Fingerprint $spec)) {
+        throw "Existing ruleset differs: $($spec.name). Refusing to replace it; review manually."
+    }
+    return $existing
+}
+function Ensure-Rule([object]$spec) {
+    $existing = Find-CompatibleRule $spec
+    Assert-MainUnchanged
+    if ($null -eq $existing) {
         $saved = Invoke-Api "repos/$repo/rulesets" 'POST' $spec
         $id = $saved.id
         Write-Host "Created: $($spec.name) ($id)" -ForegroundColor Green
     }
     else {
-        if ($matching[0].target -ne $spec.target) { throw 'Conflicting ruleset target.' }
-        $id = $matching[0].id
-        $old = Invoke-Api "repos/$repo/rulesets/$id"
-        $desiredTypes = @($spec.rules | ForEach-Object { $_.type })
-        $extras = @($old.rules | Where-Object { $_.type -notin $desiredTypes })
-        if ($extras.Count) { throw "Refusing to remove extra rules from $($spec.name)" }
-        if ((Fingerprint $old) -ne (Fingerprint $spec)) {
-            $null = Invoke-Api "repos/$repo/rulesets/$id" 'PUT' $spec
-            Write-Host "Updated: $($spec.name) ($id)" -ForegroundColor Green
-        }
-        else { Write-Host "Unchanged: $($spec.name) ($id)" }
+        $id = $existing.id
+        Write-Host "Unchanged: $($spec.name) ($id)"
     }
     $readBack = Invoke-Api "repos/$repo/rulesets/$id"
-    if ((Fingerprint $readBack) -ne (Fingerprint $spec)) {
+    if ((Fingerprint $readBack) -cne (Fingerprint $spec)) {
         throw "Ruleset read-back mismatch: $($spec.name)"
     }
 }
 
+$null = Find-CompatibleRule $main
+$null = Find-CompatibleRule $tags
+Assert-MainUnchanged
 if (-not $r.delete_branch_on_merge) {
     $null = Invoke-Api "repos/$repo" 'PATCH' @{ delete_branch_on_merge = $true }
     Write-Host 'Enabled automatic deletion of merged branches.'
@@ -179,6 +194,9 @@ if (-not $r.delete_branch_on_merge) {
 Ensure-Rule $main
 Ensure-Rule $tags
 
+Assert-MainUnchanged
+$null = Find-CompatibleRule $main
+$null = Find-CompatibleRule $tags
 $branch = Invoke-Api "repos/$repo/branches/main"
 $all = @(Invoke-Api "repos/$repo/rulesets?per_page=100")
 $active = @($all | Where-Object {

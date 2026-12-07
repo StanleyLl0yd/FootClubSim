@@ -104,3 +104,41 @@ test('the accepted profile survives initial and full-career archives without cha
     initial: career, journal: played.journal,
   });
 });
+
+test('manager profile admission rejects unsafe descriptors before reading fields', () => {
+  const valid = createManagerProfile(name, 'custom', startingManagerSkills('custom'), 42);
+  let reads = 0;
+  const getter = (object, key) => Object.defineProperty(object, key, {
+    enumerable: true, get() { reads++; throw new Error('Untrusted getter invoked'); },
+  });
+  const first = valid.biography.events[0];
+  const changedEvent = event => ({ ...valid, biography: { ...valid.biography,
+    events: [event, ...valid.biography.events.slice(1)] } });
+  const hidden = Object.defineProperty({ ...valid.skills }, 'tacticalKnowledge', {
+    enumerable: false,
+  });
+  const cases = [
+    getter({ ...valid }, 'schemaVersion'),
+    getter({ ...valid }, 'skills'),
+    { ...valid, skills: getter({ ...valid.skills }, 'tacticalKnowledge') },
+    { ...valid, skills: hidden },
+    { ...valid, biography: getter({ ...valid.biography }, 'seed') },
+    { ...valid, biography: getter({ ...valid.biography }, 'events') },
+    { ...valid, biography: { ...valid.biography,
+      events: getter([...valid.biography.events], 0) } },
+    changedEvent(getter({ ...first }, 'variant')),
+    changedEvent(Object.assign(Object.create({ kind: first.kind }), {
+      yearsBeforeStart: first.yearsBeforeStart, variant: first.variant,
+    })),
+    changedEvent({ ...first, [Symbol('hidden')]: true }),
+    { ...valid, biography: { ...valid.biography, events: Array(3) } },
+  ];
+  for (const candidate of cases) assert.equal(readManagerProfile(candidate), null);
+  assert.throws(() => createManagerProfile(name, 'custom',
+    getter({ ...valid.skills }, 'tacticalKnowledge'), 42), RangeError);
+  assert.throws(() => createManagerProfile(name, 'custom', hidden, 42), RangeError);
+  assert.equal(reads, 0);
+  assert.deepEqual(readManagerProfile(valid), valid);
+  assert.deepEqual(readManagerProfile(Object.freeze(Object.assign(
+    Object.create(null), valid))), valid);
+});

@@ -43,6 +43,18 @@ function exactKeys(value, names, label) {
   return item;
 }
 
+function validObservedDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00.000Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function minimumGoalsConsistent(counts) {
+  const scoringDraws = counts.draws - counts.scoreless;
+  return counts.homeGoals >= counts.homeWins + scoringDraws &&
+    counts.awayGoals >= counts.awayWins + scoringDraws;
+}
+
 function verifyCandidateDiagnostics(candidate, result) {
   const source = exactKeys(candidate.source,
     ['url', 'attributionUrl', 'sha256', 'bytes'], 'candidate source');
@@ -146,7 +158,8 @@ function verifyCandidateDiagnostics(candidate, result) {
     }
   }
   const bothScored = outcomes.bothScored.numerator;
-  if (bothScored + result.scoreless > n ||
+  if (bothScored < result.draws - result.scoreless ||
+      bothScored + result.scoreless > n ||
       bothScored > result.homeGoals || bothScored > result.awayGoals) {
     throw Error('Impossible both-scored outcome count');
   }
@@ -184,7 +197,7 @@ function observedCandidateCounts(candidate) {
   }
   if (result.homeWins + result.draws + result.awayWins !== result.finishedMatches ||
       result.homeGoals + result.awayGoals !== result.totalGoals ||
-      result.scoreless > result.draws ||
+      result.scoreless > result.draws || !minimumGoalsConsistent(result) ||
       result.observedClubCount > result.finishedMatches * 2) {
     throw Error('Inconsistent candidate counts');
   }
@@ -199,7 +212,8 @@ export function reconcileRplPublishedAggregates(candidate, published) {
       candidate.status !== STATUS ||
       candidate.rightsStatus !== 'UPSTREAM_RIGHTS_NOT_VERIFIED' ||
       candidate.isCompleteSeason !== 'NOT_ESTABLISHED' ||
-      !/^[a-f0-9]{64}$/.test(object(candidate.source, 'candidate source').sha256) ||
+      typeof object(candidate.source, 'candidate source').sha256 !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(candidate.source.sha256) ||
       candidate.source.url !== 'https://footbolno.ru/data/league/235-matches.csv') {
     throw Error('Unverified or incompatible candidate report');
   }
@@ -207,7 +221,7 @@ export function reconcileRplPublishedAggregates(candidate, published) {
       published.leagueId !== 235 || published.season !== candidate.season ||
       !/^\d{4}\/\d{4}$/.test(published.season) ||
       Number(published.season.slice(5)) !== Number(published.season.slice(0, 4)) + 1 ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(published.retrievedOn) ||
+      !validObservedDate(published.retrievedOn) ||
       published.rightsStatus !== 'NOT_REVIEWED' ||
       published.sourceIndependence !== 'NOT_ESTABLISHED') {
     throw Error('Invalid published aggregate provenance');
@@ -240,7 +254,7 @@ export function reconcileRplPublishedAggregates(candidate, published) {
   for (const name of METRICS) boundedCount(expected[name], 'published ' + name);
   if (expected.homeWins + expected.draws + expected.awayWins !== expected.finishedMatches ||
       expected.homeGoals + expected.awayGoals !== expected.totalGoals ||
-      expected.scoreless > expected.draws ||
+      expected.scoreless > expected.draws || !minimumGoalsConsistent(expected) ||
       expected.observedClubCount > expected.finishedMatches * 2) {
     throw Error('Inconsistent published aggregate arithmetic');
   }

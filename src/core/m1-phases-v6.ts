@@ -1,3 +1,4 @@
+import { snapshotReplayPrematch } from './match-contracts.js';
 import { isStableId } from './identifiers.js';
 import { isPlainJsonItemArray } from './plain-json-tree.js';
 import { advanceM1Availability, startM1Availability, submitM1AvailabilityAction,
@@ -58,6 +59,7 @@ const record = (v: unknown): v is Record<string, unknown> =>
 export function simulateM1V6Phases(
   prematch: unknown, policy: unknown, plannedCommands: unknown = [],
 ): M1V6Run {
+  prematch = snapshotReplayPrematch(prematch);
   const initial = startM1PlayerControl(prematch, policy);
   const started = startM1Availability(prematch, policy);
   if (!initial.ok || !started.ok || !record(prematch)) {

@@ -271,3 +271,21 @@ test('atomic batch is bounded and cannot silently accept empty or oversized runs
   assert.equal(one.revision, 1);
   assert.equal(original.revision, 0);
 });
+
+test('result journal rejects accessor claims and hidden batch or result fields', () => {
+  const before = zero();
+  const getter = () => { throw Error('getter invoked'); };
+  const claim = request(fixtures[0], 0);
+  const prematch = { ...claim.prematch };
+  Object.defineProperty(prematch, 'fixture', { enumerable: true, get: getter });
+  refuse(applyM1MatchResult(career, before, { ...claim, prematch }), 'INVALID_APPLY_COMMAND');
+  const result = { ...claim.result };
+  Object.defineProperty(result, 'report', { enumerable: true, get: getter });
+  refuse(applyM1MatchResult(career, before, { ...claim, result }), 'INVALID_MATCH_RESULT');
+  const batch = [claim];
+  Object.defineProperty(batch, 'extra', { value: true });
+  refuse(applyM1MatchResultBatch(career, before, batch), 'INVALID_BATCH');
+  const results = [...before.results];
+  Object.defineProperty(results, 'extra', { value: true });
+  refuse(applyM1MatchResult(career, { ...before, results }, claim), 'INVALID_JOURNAL');
+});

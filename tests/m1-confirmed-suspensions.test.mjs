@@ -129,3 +129,18 @@ test('odd-sized synthetic calendar fails closed with a typed error', () => {
   assert.deepEqual(admitM1ConfirmedSuspensions(truncated, []),
     { ok: false, error: 'INVALID_PREMATCH' });
 });
+
+test('ruling records and nested arrays reject accessors and hidden fields', () => {
+  let reads = 0;
+  const getter = ruling('getter');
+  Object.defineProperty(getter, 'playerId', { enumerable: true, get() { reads++; return home.starters[0]; } });
+  const nested = ruling('nested');
+  Object.defineProperty(nested.affectedFixtureIds, '0', { enumerable: true, get() { reads++; return fixture.id; } });
+  const hidden = ruling('hidden');
+  Object.defineProperty(hidden, 'extra', { value: true });
+  const outer = [];
+  outer.extra = true;
+  for (const orders of [[getter], [nested], [hidden], outer])
+    assert.deepEqual(check(orders), { ok: false, error: 'INVALID_RULINGS' });
+  assert.equal(reads, 0);
+});

@@ -1,5 +1,7 @@
 import { isStableId } from './identifiers.js';
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as exact } from './exact-data-shape.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import { startM1Clock, advanceM1Clock, M1_CLOCK_END_SECONDS, M1_CLOCK_STEP_SECONDS,
   type M1ClockState, type M1PrematchInput } from './m1-clock.js';
 
@@ -56,8 +58,6 @@ const DECISION_KEYS = [
 const fail = (error: M1RefereeError): M1RefereeResult => ({ ok: false, error });
 const record = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const exact = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 const ordered = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 
 function validDecision(v: unknown): v is M1RefereeDecision {
@@ -165,13 +165,14 @@ function replay(prematch: unknown, candidate: unknown): M1RefereeState | null {
   if (!record(candidate) || !exact(candidate, STATE_KEYS) ||
       candidate.schemaVersion !== M1_REFEREE_SCHEMA_VERSION ||
       candidate.rulesId !== M1_REFEREE_RULES_ID ||
-      !record(candidate.clock) || !Number.isInteger(candidate.clock.elapsedSeconds) ||
-      !Array.isArray(candidate.decisions) ||
-      candidate.decisions.length > M1_REFEREE_EVENT_LIMIT) return null;
+      !record(candidate.clock) ||
+      !isPlainJsonItemArray(candidate.decisions, M1_REFEREE_EVENT_LIMIT)) return null;
+  const elapsed: unknown = Object.getOwnPropertyDescriptor(candidate.clock, 'elapsedSeconds')?.value;
+  if (!Number.isInteger(elapsed)) return null;
   const start = startM1RefereeState(prematch);
   if (!start.ok) return null;
   const input = prematch as M1PrematchInput;
-  const end = candidate.clock.elapsedSeconds as number;
+  const end = elapsed as number;
   if (end < 0 || end > M1_CLOCK_END_SECONDS ||
       end % M1_CLOCK_STEP_SECONDS !== 0) return null;
   let current = start.state;
@@ -196,7 +197,7 @@ function replay(prematch: unknown, candidate: unknown): M1RefereeState | null {
         status: next.state.status === 'full-time' ? 'full-time' : current.status };
     }
   }
-  return index === candidate.decisions.length && sameCanonicalValue(current, candidate) ?
+  return index === candidate.decisions.length && sameCanonicalDataValue(current, candidate) ?
     current : null;
 }
 

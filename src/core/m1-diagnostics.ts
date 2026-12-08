@@ -111,11 +111,15 @@ class SampleMean {
   }
 }
 
-function validPlan(options: M1DiagnosticOptions): boolean {
-  return Boolean(options && Number.isInteger(options.firstSeed) &&
-    Number.isInteger(options.matchCount) && options.firstSeed >= 1 &&
-    options.matchCount >= 1 && options.matchCount <= MAX_DIAGNOSTIC_MATCHES &&
-    options.firstSeed + options.matchCount - 1 <= 0xffffffff);
+function readPlan(options: M1DiagnosticOptions): M1DiagnosticOptions | null {
+  if (!options || typeof options !== 'object') return null;
+  const firstSeed: unknown = Object.getOwnPropertyDescriptor(options, 'firstSeed')?.value;
+  const matchCount: unknown = Object.getOwnPropertyDescriptor(options, 'matchCount')?.value;
+  if (typeof firstSeed !== 'number' || typeof matchCount !== 'number' ||
+      !Number.isInteger(firstSeed) || !Number.isInteger(matchCount) ||
+      firstSeed < 1 || matchCount < 1 || matchCount > MAX_DIAGNOSTIC_MATCHES ||
+      firstSeed + matchCount - 1 > 0xffffffff) return null;
+  return { firstSeed, matchCount };
 }
 
 /**
@@ -127,7 +131,9 @@ function validPlan(options: M1DiagnosticOptions): boolean {
 export function runM1SyntheticDiagnostics(
   prematch: M1PrematchInput, policy: unknown, options: M1DiagnosticOptions,
 ): M1DiagnosticResult {
-  if (!validPlan(options)) return { ok: false, error: 'INVALID_PLAN' };
+  const plan = readPlan(options);
+  if (!plan) return { ok: false, error: 'INVALID_PLAN' };
+  options = plan;
   const goalsMean = new SampleMean(), shotsMean = new SampleMean();
   const targetMean = new SampleMean(), xgMean = new SampleMean();
   const buckets = Array.from({ length: 10 }, () => ({
@@ -248,7 +254,9 @@ export function runM1PairedTacticalDiagnostics(
   baseline: M1PrematchInput, variant: M1PrematchInput,
   policy: unknown, options: M1DiagnosticOptions,
 ): M1PairedTacticalResult {
-  if (!validPlan(options)) return { ok: false, error: 'INVALID_PLAN' };
+  const plan = readPlan(options);
+  if (!plan) return { ok: false, error: 'INVALID_PLAN' };
+  options = plan;
   const fixedKeys = [
     'schemaVersion', 'engineVersion', 'rulesPackId', 'rulesPackVersion',
     'fixture', 'catalog', 'homeLineup', 'awayLineup', 'rosterRules', 'rngAlgorithmVersion',

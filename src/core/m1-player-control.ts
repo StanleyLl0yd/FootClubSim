@@ -1,5 +1,7 @@
 import { isStableId } from './identifiers.js';
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as hasKeys } from './exact-data-shape.js';
+import { isPlainJsonItemArray, isPlainJsonTree } from './plain-json-tree.js';
 import {
   advanceM1ControlledMatch, startM1ControlledMatch, submitM1TacticalCommand,
   type M1ControlledState, type M1RecordedCommand,
@@ -58,12 +60,10 @@ const FOCUS: readonly string[] = ['balanced', 'attack', 'defend'];
 const fail = (error: M1PlayerCommandError): M1PlayerControlResult => ({ ok: false, error });
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const hasKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
 function actorFrom(v: unknown): CareerActor | null {
   if (!isRecord(v)) return null;
-  if (v.kind === 'player' && hasKeys(v, ['kind'])) return { kind: 'player' };
-  if (v.kind === 'staff' && hasKeys(v, ['kind', 'staffId']) && isStableId(v.staffId)) {
+  if (hasKeys(v, ['kind']) && v.kind === 'player') return { kind: 'player' };
+  if (hasKeys(v, ['kind', 'staffId']) && v.kind === 'staff' && isStableId(v.staffId)) {
     return { kind: 'staff', staffId: v.staffId };
   }
   return null;
@@ -159,23 +159,23 @@ function readState(
   if (!isRecord(candidate) || !hasKeys(candidate, RAW_STATE_KEYS) ||
       candidate.schemaVersion !== M1_PLAYER_INSTRUCTION_SCHEMA_VERSION ||
       !isRecord(candidate.controlled) ||
-      !isRecord(candidate.controlled.clock) ||
-      !Number.isInteger(candidate.controlled.clock.elapsedSeconds) ||
-      !Array.isArray(candidate.controlled.commands) ||
-      !Array.isArray(candidate.commands) ||
-      candidate.controlled.commands.length > 64 ||
-      candidate.commands.length > M1_MAX_PLAYER_COMMANDS) return null;
+      !isPlainJsonItemArray(candidate.commands, M1_MAX_PLAYER_COMMANDS)) return null;
+  const clock: unknown = Object.getOwnPropertyDescriptor(candidate.controlled, 'clock')?.value;
+  const tacticalCommands: unknown = Object.getOwnPropertyDescriptor(candidate.controlled, 'commands')?.value;
+  if (!isRecord(clock) || !isPlainJsonItemArray(tacticalCommands, 64)) return null;
+  const elapsed: unknown = Object.getOwnPropertyDescriptor(clock, 'elapsedSeconds')?.value;
+  if (!Number.isInteger(elapsed)) return null;
   const admitted = startM1PlayerControl(prematch, policy);
   if (!admitted.ok) return null;
   const trustedPrematch = prematch as M1PrematchInput;
-  const end = candidate.controlled.clock.elapsedSeconds as number;
+  const end = elapsed as number;
   if (end < 0 || end > M1_CLOCK_END_SECONDS || end % M1_CLOCK_STEP_SECONDS !== 0) {
     return null;
   }
   let current = admitted.state, tacticalIndex = 0, playerIndex = 0;
   for (let now = 0; now <= end; now += M1_CLOCK_STEP_SECONDS) {
-    while (tacticalIndex < candidate.controlled.commands.length) {
-      const raw: unknown = candidate.controlled.commands[tacticalIndex];
+    while (tacticalIndex < tacticalCommands.length) {
+      const raw: unknown = tacticalCommands[tacticalIndex];
       if (!isRecord(raw) || raw.elapsedSeconds !== now ||
           raw.sequence !== tacticalIndex + 1) break;
       const result = submitM1TacticalCommand(current.controlled,
@@ -199,9 +199,9 @@ function readState(
       current = { ...current, controlled: next.state };
     }
   }
-  if (tacticalIndex !== candidate.controlled.commands.length ||
+  if (tacticalIndex !== tacticalCommands.length ||
       playerIndex !== candidate.commands.length ||
-      !sameCanonicalValue(current, candidate)) return null;
+      !sameCanonicalDataValue(current, candidate)) return null;
   return current;
 }
 
@@ -220,6 +220,7 @@ export function submitM1TeamTacticsWithPlayerControl(
 ): M1PlayerControlResult {
   const checked = readState(prematch, policy, state);
   if (!checked) return fail('INVALID_STATE');
+  if (!isPlainJsonTree(command)) return fail('INVALID_COMMAND');
   if (isRecord(command) && checked.commands.some(c => c.commandId === command.commandId)) {
     return fail('DUPLICATE_COMMAND');
   }

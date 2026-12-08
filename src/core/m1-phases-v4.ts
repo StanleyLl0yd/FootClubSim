@@ -1,4 +1,5 @@
 import { isStableId } from './identifiers.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import {
   advanceM1PlayerControl, startM1PlayerControl,
   submitM1PlayerInstruction, submitM1TeamTacticsWithPlayerControl,
@@ -82,8 +83,7 @@ export function deriveM1V4Ledger(
   prematch: unknown, events: unknown,
 ): Readonly<{ ok: true; report: MatchLedgerReport }> |
     Readonly<{ ok: false; error: 'INVALID_EVENT' }> {
-  if (!Array.isArray(events) || events.length < 1 ||
-      events.length > M1_CLOCK_MAX_EVENTS + 1) {
+  if (!isPlainJsonItemArray(events, M1_CLOCK_MAX_EVENTS + 1) || events.length < 1) {
     return { ok: false, error: 'INVALID_EVENT' };
   }
   const legacy: M1SyntheticEvent[] = [];
@@ -178,7 +178,7 @@ export function simulateM1V4Phases(
 ): M1V4Result {
   const start = startM1PlayerControl(prematch, policy);
   if (!start.ok || !rec(prematch)) return { ok: false, error: 'INVALID_PREMATCH' };
-  if (!Array.isArray(plannedCommands) || plannedCommands.length > 128) {
+  if (!isPlainJsonItemArray(plannedCommands, 128)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
   }
   const input = prematch as unknown as M1PrematchInput;

@@ -1,4 +1,6 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as keysMatch } from './exact-data-shape.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import { startM1ControlledMatch, type M1ControlledState, type M1RecordedCommand } from './m1-control.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput } from './m1-clock.js';
 import type { MatchLedgerReport } from './match-contracts.js';
@@ -31,8 +33,6 @@ export type M1PhaseCheckpointResult =
 
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
-const keysMatch = (value: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value, k));
 const CHECKPOINT_KEYS = [
   'engineVersion', 'schemaVersion', 'completedPhases', 'rngSeed', 'rngState',
   'rngDraws', 'controlled', 'events', 'report',
@@ -78,7 +78,7 @@ export function createM1PhaseCheckpoint(
       (completedPhases as number) > M1_CLOCK_MAX_EVENTS) {
     return { ok: false, error: 'INVALID_PHASE' };
   }
-  if (!Array.isArray(commands) || commands.length > 64) {
+  if (!isPlainJsonItemArray(commands, 64)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
   }
   const phaseCount = completedPhases as number;
@@ -114,8 +114,11 @@ export function resumeM1PhaseCheckpoint(
       !Number.isInteger(previous.completedPhases) ||
       (previous.completedPhases as number) < 0 ||
       (previous.completedPhases as number) > M1_CLOCK_MAX_EVENTS ||
-      !record(previous.controlled) || !Array.isArray(previous.controlled.commands) ||
-      previous.controlled.commands.length > 64) {
+      !record(previous.controlled)) {
+    return { ok: false, error: 'INVALID_CHECKPOINT' };
+  }
+  const savedCommands: unknown = Object.getOwnPropertyDescriptor(previous.controlled, 'commands')?.value;
+  if (!isPlainJsonItemArray(savedCommands, 64)) {
     return { ok: false, error: 'INVALID_CHECKPOINT' };
   }
   const priorPhase = previous.completedPhases as number;
@@ -124,18 +127,18 @@ export function resumeM1PhaseCheckpoint(
       (nextCompletedPhases as number) > M1_CLOCK_MAX_EVENTS) {
     return { ok: false, error: 'INVALID_PHASE' };
   }
-  if (!Array.isArray(newCommands) || newCommands.length > 64) {
+  if (!isPlainJsonItemArray(newCommands, 64)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
   }
   const priorCommands: Record<string, unknown>[] = [];
-  for (const raw of previous.controlled.commands) {
+  for (const raw of savedCommands) {
     if (!record(raw)) return { ok: false, error: 'INVALID_CHECKPOINT' };
     // Verified in the deterministic reconstruction below, not trusted here.
     priorCommands.push(commandWithoutSequence(raw as unknown as M1RecordedCommand));
   }
   const regenerated = createM1PhaseCheckpoint(prematch, policy, priorPhase, priorCommands);
   if (!regenerated.ok ||
-      !sameCanonicalValue(regenerated.checkpoint, previous)) {
+      !sameCanonicalDataValue(regenerated.checkpoint, previous)) {
     return { ok: false, error: 'INVALID_CHECKPOINT' };
   }
   const minimum = priorPhase * M1_CLOCK_STEP_SECONDS;

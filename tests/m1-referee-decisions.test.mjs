@@ -215,3 +215,14 @@ test('source preflight rejects malformed starter data, does not alter input', ()
   assert.equal(state.clock.rngState, 42);
   assert.equal(JSON.stringify(prematch), before);
 });
+
+test('referee admission rejects getters and hidden replay fields', () => {
+  const state = at(start(), 300);
+  const claim = decision(state);
+  Object.defineProperty(claim, 'kind', { enumerable: true, get() { throw Error('getter invoked'); } });
+  bad(submitM1RefereeDecision(prematch, state, claim), 'INVALID_DECISION');
+  const saved = apply(state, { id: 'valid' });
+  const decisions = [...saved.decisions];
+  Object.defineProperty(decisions, 'extra', { value: true });
+  bad(advanceM1RefereeState(prematch, { ...saved, decisions }), 'INVALID_STATE');
+});

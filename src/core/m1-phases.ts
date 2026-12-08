@@ -8,6 +8,7 @@ import type { Player, MatchLineup } from './model.js';
 import { SeededRng, RNG_VERSION } from './rng.js';
 import type { TacticalPlan } from './tactics.js';
 import { isStableId } from './identifiers.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 
 /** M1 P2 synthetic phase protocol. NEVER silently reinterpret the M0 v1 ledger. */
 export const M1_ACTION_ENGINE_VERSION = '2' as const;
@@ -82,7 +83,7 @@ export function deriveM1SyntheticLedger(prematch: unknown, events: unknown): M1S
     away: { assignedActor: { kind: 'player' }, availableStaffIds: [] },
   });
   if (!preflight.ok) return { ok: false, error: 'INVALID_PREMATCH' };
-  if (!Array.isArray(events) || events.length < 1 || events.length > MAX_ACTION_EVENTS) {
+  if (!isPlainJsonItemArray(events, MAX_ACTION_EVENTS) || events.length < 1) {
     return { ok: false, error: 'INVALID_LEDGER' };
   }
   const fixture = (prematch as unknown as M1PrematchInput).fixture;
@@ -275,7 +276,7 @@ export function extendTrustedM1PhaseWindow(
       !Number.isInteger(previous.rngState) || previous.rngState < 1 ||
       previous.rngState > 0xffffffff ||
       previous.rngDraws !== completed * M1_ACTION_DRAW_COUNT_PER_PHASE ||
-      !Array.isArray(plannedCommands) || plannedCommands.length > 64) {
+      !isPlainJsonItemArray(plannedCommands, 64)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
   }
   const rng = new SeededRng(previous.rngState);

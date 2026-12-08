@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {admitM1V56ModelledAutomaticDiscipline as admitSingle}
+  from '../dist/core/m1-v56-automatic-discipline.js';
 import {simulateM1V58TwoClubDisciplineGatedFixture as run,
   verifyM1V58TwoClubDisciplineGatedFixture as verify}
   from '../dist/core/m1-v58-two-club-discipline-fixture.js';
@@ -85,6 +87,8 @@ test('two-club admission executes actual replayed first fixture only once both g
   assert.ok(checked,'no v29 replayed first fixture');
   const {run:result}=checked;
   assert.equal(result.schemaVersion,1);
+  assert.deepEqual(result.home,admitSingle(career,journal,checked.input,first.homeClubId));
+  assert.deepEqual(result.away,admitSingle(career,journal,checked.input,first.awayClubId));
   assert.equal(result.home.verifiedPriorClubFixtures,0);
   assert.equal(result.away.verifiedPriorClubFixtures,0);
   assert.deepEqual(result.home.automaticBans,[]);

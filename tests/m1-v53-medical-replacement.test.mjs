@@ -140,3 +140,18 @@ test('v53 rejects post-substitution medical return and false or malformed eviden
   // Strict plain-JSON admission prevents running untrusted getters.
   assert.deepEqual(evaluate([hostile]),{ok:false,error:'INVALID_INPUT'});
 });
+
+
+test('v53 rejects oversized command and medical lists before inspecting rows',()=>{
+  let inspected=0;
+  const row=new Proxy({}, {ownKeys(){inspected++;throw Error('unexpected row inspection');}});
+  for(const [commands,decisions,medical,sourceError] of [
+    [Array(213).fill(row),[],[],'INVALID_MATCH_SOURCE'],
+    [[],Array(19).fill(row),[],'INVALID_MATCH_SOURCE'],
+    [[],[],Array(37).fill(row),'INVALID_MEDICAL_SCHEDULE'],
+  ]){
+    assert.deepEqual(simulate(input,policy,commands,decisions,medical),
+      {ok:false,error:'SOURCE_MATCH_REJECTED',sourceError});
+  }
+  assert.equal(inspected,0);
+});

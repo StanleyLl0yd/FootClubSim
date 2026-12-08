@@ -1,5 +1,6 @@
 import {sameCanonicalValue} from './canonical-value.js';
-import {isPlainJsonTree} from './plain-json-tree.js';
+import {isPlainJsonTree,snapshotPlainJson} from './plain-json-tree.js';
+import {readM1JournalInitialCareer} from './m1-result-journal.js';
 import {validateM1V32ExposureJournal,applyM1V32ExposureBatch,
   type M1V32Journal,type M1V32JournalError}
   from './m1-v32-causal-medical-journal.js';
@@ -49,28 +50,30 @@ export function commitM1V75MedicallyGatedFixture(
   initial:unknown,journalCandidate:unknown,request:unknown,
   expectedRevision:unknown,
 ):M1V75GatedCommitResult{
-  if(!isPlainJsonTree(initial)||!isPlainJsonTree(journalCandidate)||
-      !isPlainJsonTree(request)||!rec(request)||
+  if(!isPlainJsonTree(initial)||!isPlainJsonTree(journalCandidate)) {
+    return {ok:false,error:'INVALID_INPUT'};
+  }
+  request=snapshotPlainJson(request,16_000_000);
+  if(!rec(request)||
       Reflect.ownKeys(request).length!==reqKeys.length||
       reqKeys.some(k=>!Object.hasOwn(request,k))||
       request.schemaVersion!==6||
       !Number.isSafeInteger(expectedRevision)||
       (expectedRevision as number)<0||
-      !isPlainJsonTree(request.prematch)||
-      !isPlainJsonTree(request.policy)||
       !Array.isArray(request.halfTimeCommands)||
-      !Array.isArray(request.inPlayCommands)||
-      !isPlainJsonTree(request.result)){
+      !Array.isArray(request.inPlayCommands)){
     return {ok:false,error:'INVALID_INPUT'};
   }
-  const checked=validateM1V32ExposureJournal(initial,journalCandidate);
+  const original=readM1JournalInitialCareer(initial);
+  if(!original)return {ok:false,error:'INVALID_JOURNAL'};
+  const checked=validateM1V32ExposureJournal(original,journalCandidate);
   if(!checked.ok)return {ok:false,error:'INVALID_JOURNAL'};
   if(checked.journal.revision!==expectedRevision||
       request.expectedRevision!==expectedRevision){
     return {ok:false,error:'CAS_REVISION_MISMATCH'};
   }
   const gated=simulateM1V63UnresolvedMedicalHoldFixture(
-    initial,checked.journal,request.prematch,request.policy,
+    original,checked.journal,request.prematch,request.policy,
     request.halfTimeCommands,request.inPlayCommands);
   if(!gated.ok){
     return {ok:false,error:'ADMISSION_DENIED',
@@ -86,7 +89,7 @@ export function commitM1V75MedicallyGatedFixture(
     return {ok:false,error:'CLAIMED_SOURCE_RESULT_MISMATCH'};
   }
   const applied=applyM1V32ExposureBatch(
-    initial,checked.journal,[request],expectedRevision as number);
+    original,checked.journal,[request],expectedRevision as number);
   if(!applied.ok){
     return {ok:false,error:'JOURNAL_APPEND_DENIED',
       journalError:applied.error};

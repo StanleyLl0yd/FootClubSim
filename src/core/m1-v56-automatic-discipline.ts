@@ -2,7 +2,7 @@ import {sameCanonicalValue} from './canonical-value.js';
 import {generateDoubleRoundRobin} from './fixtures.js';
 import {snapshotPlainJson} from './plain-json-tree.js';
 import {startM1Clock, type M1PrematchInput} from './m1-clock.js';
-import {validateM1V32ExposureJournal}
+import {validateM1V32ExposureJournal, type M1V32Journal}
   from './m1-v32-causal-medical-journal.js';
 import {readM1JournalInitialCareer} from './m1-result-journal.js';
 
@@ -61,14 +61,17 @@ type State={
   pending:M1V56AutomaticBan|null;
   unresolvedDirectRedSource:string|null;
 };
+type Denied=Extract<M1V56DisciplineGateRun,{ok:false}>;
+type Accepted=Extract<M1V56DisciplineGateRun,{ok:true}>;
+type AdmissionContext=Readonly<{ok:true;input:M1PrematchInput;journal:M1V32Journal}>;
 const fail=(error:M1V56DisciplineGateError,
-  fields:Readonly<Record<string,unknown>>={}):M1V56DisciplineGateRun=>
+  fields:Readonly<Record<string,unknown>>={}):Denied=>
   ({ok:false,error,...fields});
 const cmp=(a:string,b:string)=>a<b?-1:a>b?1:0;
 
-export function admitM1V56ModelledAutomaticDiscipline(
-  initial:unknown,journal:unknown,prematch:unknown,clubId:unknown,
-):M1V56DisciplineGateRun{
+function readAdmissionContext(
+  initial:unknown,journal:unknown,prematch:unknown,
+):AdmissionContext|Denied{
   const original=readM1JournalInitialCareer(initial);
   if(!original)return fail('INVALID_INITIAL_OR_JOURNAL');
   const checked=validateM1V32ExposureJournal(original,journal);
@@ -81,7 +84,32 @@ export function admitM1V56ModelledAutomaticDiscipline(
   if(!pre.ok ||
       !sameCanonicalValue(original.catalog,
         (snapshot as M1PrematchInput).catalog))return fail('INVALID_PREMATCH');
-  const input=snapshot as M1PrematchInput;
+  return {ok:true,input:snapshot as M1PrematchInput,journal:checked.journal};
+}
+
+export function admitM1V56ModelledAutomaticDiscipline(
+  initial:unknown,journal:unknown,prematch:unknown,clubId:unknown,
+):M1V56DisciplineGateRun{
+  const context=readAdmissionContext(initial,journal,prematch);
+  return context.ok?admitFromContext(context,clubId):context;
+}
+
+/** Both clubs share one private, fully replayed journal and prematch snapshot. */
+export function admitM1V56BothClubs(
+  initial:unknown,journal:unknown,prematch:unknown,
+):Readonly<{ok:false;side:'home'|'away';failure:Denied}>|
+  Readonly<{ok:true;home:Accepted;away:Accepted;prematch:M1PrematchInput}>{
+  const context=readAdmissionContext(initial,journal,prematch);
+  if(!context.ok)return {ok:false,side:'home',failure:context};
+  const home=admitFromContext(context,context.input.fixture.homeClubId);
+  if(!home.ok)return {ok:false,side:'home',failure:home};
+  const away=admitFromContext(context,context.input.fixture.awayClubId);
+  if(!away.ok)return {ok:false,side:'away',failure:away};
+  return {ok:true,home,away,prematch:context.input};
+}
+
+function admitFromContext(context:AdmissionContext,clubId:unknown):M1V56DisciplineGateRun{
+  const {input,journal}=context;
   const fixture=input.fixture;
   if(clubId!==fixture.homeClubId&&clubId!==fixture.awayClubId) {
     return fail('UNRELATED_CLUB');
@@ -95,7 +123,7 @@ export function admitM1V56ModelledAutomaticDiscipline(
   }
   const teamSchedule=games.filter(x=>x.homeClubId===teamId||
     x.awayClubId===teamId).sort((a,b)=>a.round-b.round);
-  const completed=new Map(checked.journal.results.map(x=>[
+  const completed=new Map(journal.results.map(x=>[
     x.fixtureId,x,
   ]));
   if(completed.has(fixture.id))return fail('ALREADY_COMMITTED_FIXTURE');
@@ -188,8 +216,8 @@ export function admitM1V56ModelledAutomaticDiscipline(
     ok:true,schemaVersion:M1_V56_AUTOMATIC_DISCIPLINE_SCHEMA,
     rulesId:M1_V56_AUTOMATIC_DISCIPLINE_RULES,
     status:'MODELLED_AUTOMATIC_BANS_CONTROLLED_CLUB_ONLY',
-    clubId:teamId,fixtureId:fixture.id,careerId:checked.journal.careerId,
-    journalRevision:checked.journal.revision,
+    clubId:teamId,fixtureId:fixture.id,careerId:journal.careerId,
+    journalRevision:journal.revision,
     verifiedPriorClubFixtures:previous.length,automaticBans:bans,
     currentNamedLineupClearOfAutomaticBans:true,
     fullSourceReplayVerified:true,syntheticRoundNotRealCalendar:true,

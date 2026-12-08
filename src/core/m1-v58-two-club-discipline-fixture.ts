@@ -1,7 +1,6 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {isPlainJsonTree} from './plain-json-tree.js';
-import {type M1PrematchInput} from './m1-clock.js';
-import {admitM1V56ModelledAutomaticDiscipline,
+import {admitM1V56BothClubs,
   type M1V56DisciplineGateRun} from './m1-v56-automatic-discipline.js';
 import {deriveM1V31CausalPhysicalExposure,
   type M1V31CausalExposureRun} from './m1-v24-physical-exposure.js';
@@ -55,44 +54,21 @@ export function simulateM1V58TwoClubDisciplineGatedFixture(
       !Array.isArray(inPlayCommands)) {
     return {ok:false,error:'INVALID_INPUT'};
   }
-  // The complete source journal and original M0 catalog are checked inside
-  // the v56 admissibility function, not caller-supplied identity claims.
-  const input=prematch as M1PrematchInput;
-  const home=admitM1V56ModelledAutomaticDiscipline(
-    initial,journal,prematch,input.fixture?.homeClubId);
-  if(!home.ok) {
+  const admitted=admitM1V56BothClubs(initial,journal,prematch);
+  if(!admitted.ok){
+    const failure=admitted.failure;
     return {
-      ok:false,error:'HOME_DISCIPLINE_DENIED',gateError:home.error,
-      ...('affectedFixtureId' in home ? {
-        affectedFixtureId:home.affectedFixtureId,
-      } : {}),
-      ...('missingFixtureIds' in home ? {
-        missingFixtureIds:home.missingFixtureIds,
-      } : {}),
-      ...('affectedPlayerIds' in home ? {
-        affectedPlayerIds:home.affectedPlayerIds,
-      } : {}),
+      ok:false,error:admitted.side==='home'?'HOME_DISCIPLINE_DENIED':'AWAY_DISCIPLINE_DENIED',
+      gateError:failure.error,
+      ...('affectedFixtureId' in failure ? {affectedFixtureId:failure.affectedFixtureId} : {}),
+      ...('missingFixtureIds' in failure ? {missingFixtureIds:failure.missingFixtureIds} : {}),
+      ...('affectedPlayerIds' in failure ? {affectedPlayerIds:failure.affectedPlayerIds} : {}),
     };
   }
-  const away=admitM1V56ModelledAutomaticDiscipline(
-    initial,journal,prematch,input.fixture.awayClubId);
-  if(!away.ok){
-    return {
-      ok:false,error:'AWAY_DISCIPLINE_DENIED',gateError:away.error,
-      ...('affectedFixtureId' in away ? {
-        affectedFixtureId:away.affectedFixtureId,
-      } : {}),
-      ...('missingFixtureIds' in away ? {
-        missingFixtureIds:away.missingFixtureIds,
-      } : {}),
-      ...('affectedPlayerIds' in away ? {
-        affectedPlayerIds:away.affectedPlayerIds,
-      } : {}),
-    };
-  }
+  const {home,away,prematch:input}=admitted;
   // Source gameplay executes only after BOTH clubs are admitted.
   const result=deriveM1V31CausalPhysicalExposure(
-    prematch,policy,halfTimeCommands,inPlayCommands);
+    input,policy,halfTimeCommands,inPlayCommands);
   if(!result.ok){
     return {ok:false,error:'SOURCE_MATCH_REJECTED',
       sourceError:result.error};

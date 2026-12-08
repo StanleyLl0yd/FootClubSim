@@ -97,3 +97,23 @@ test('phase must be a primitive valid enum, never coerced',()=>{
       {ok:false,error:'INVALID_INPUT'});
   }
 });
+
+test('standings rejects sparse arrays and accessor-backed claims without reading them',()=>{
+  const sparse=[...ids];
+  delete sparse[0];
+  const invalid={ok:false,error:'INVALID_INPUT'};
+  assert.deepEqual(rank({phase:'current',clubIds:sparse,played:[]}),invalid);
+  assert.deepEqual(rank({phase:'current',clubIds:ids,played:Array(1)}),invalid);
+  let accessed=false;
+  const row=fixture('x',A,B,0,0);
+  Object.defineProperty(row,'homeGoals',{enumerable:true,get(){accessed=true;return 0;}});
+  assert.deepEqual(rank({phase:'current',clubIds:ids,played:[row]}),invalid);
+  const discipline=blankCards();
+  Object.defineProperty(discipline,A,{enumerable:true,get(){accessed=true;return 0;}});
+  assert.deepEqual(rank({phase:'current',clubIds:ids,played:[],
+    disciplinaryPoints:discipline}),invalid);
+  const input={phase:'current',clubIds:ids,played:[]};
+  Object.defineProperty(input,'played',{enumerable:true,get(){accessed=true;return [];}});
+  assert.deepEqual(rank(input),invalid);
+  assert.equal(accessed,false);
+});

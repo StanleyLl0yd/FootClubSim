@@ -1,7 +1,7 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { M1_CLOCK_END_SECONDS } from './m1-clock.js';
 import { simulateM1V8MedicalPhases } from './m1-v8-medical-phases.js';
-import { isArrayWithinLimit, isPlainJsonTree } from './plain-json-tree.js';
+import { isArrayWithinLimit, isPlainJsonTree, snapshotPlainJson } from './plain-json-tree.js';
 
 /** IFAB 2026/27 Laws 3 and 7: internal half-time whistle, no in-play window. */
 export const M1_V14_HALF_TIME_SCHEMA = 1 as const;
@@ -49,11 +49,6 @@ const fail = (error:M1V14HalfTimeError):M1V14HalfTimeRun=>({ok:false,error});
 const rec=(v:unknown):v is Record<string,unknown>=>
   v!==null&&typeof v==='object'&&!Array.isArray(v);
 const sorted=(xs:Iterable<string>):string[]=>[...xs].sort();
-function snapshot(v:unknown,max:number):unknown|null{
-  if(!isPlainJsonTree(v))return null;
-  try{const text=JSON.stringify(v);if(text.length>max)return null;
-    return JSON.parse(text) as unknown;}catch{return null;}
-}
 /**
  * Sources from v8 current legal roster engine; unlike v10, there is
  * no caller-supplied goal/stoppage reason or time. Law 3 explicitly
@@ -69,9 +64,9 @@ export function simulateM1V14HalfTimeSubstitutions(
     return fail('INVALID_INTERVAL');
   }
   if(!isArrayWithinLimit(plannedCommands,10))return fail('INVALID_SOURCE');
-  const input=snapshot(prematch,10_000_000);
-  const control=snapshot(policy,128_000);
-  const requests=snapshot(plannedCommands,1_000_000);
+  const input=snapshotPlainJson(prematch,10_000_000);
+  const control=snapshotPlainJson(policy,128_000);
+  const requests=snapshotPlainJson(plannedCommands,1_000_000);
   if(!rec(input)||!rec(input.fixture)||!rec(input.homeLineup)||
       !rec(input.awayLineup)||
       !Array.isArray(input.homeLineup.starters)||

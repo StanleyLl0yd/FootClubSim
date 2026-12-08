@@ -195,3 +195,20 @@ test('a generated open-play goal restarts with the conceding team', () => {
     assert.notEqual(restart.teamId, goal.teamId);
   }
 });
+
+test('oversized command and treatment streams reject before recursive source inspection', () => {
+  let visits = 0;
+  const oversized = length => {
+    const rows = Array.from({length}, () => ({}));
+    rows[0] = new Proxy({}, {
+      ownKeys(target) { visits++; return Reflect.ownKeys(target); },
+    });
+    return rows;
+  };
+  assert.equal(run(oversized(75)).error, 'INVALID_SOURCE');
+  assert.equal(run([], oversized(37)).error, 'INVALID_SOURCE');
+  assert.equal(visits, 0);
+  const revoked = Proxy.revocable([], {});
+  revoked.revoke();
+  assert.equal(run([], revoked.proxy).error, 'INVALID_SOURCE');
+});

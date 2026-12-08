@@ -73,3 +73,14 @@ export function isArrayWithinLimit(value: unknown, maxItems: number):
     return false;
   }
 }
+
+/** Clone a strict JSON tree within an encoded UTF-16 code-unit limit. */
+export function snapshotPlainJson(value: unknown, maxCodeUnits: number): unknown | null {
+  if (!isPlainJsonTree(value)) return null;
+  try {
+    const encoded = JSON.stringify(value);
+    return encoded.length <= maxCodeUnits ? JSON.parse(encoded) as unknown : null;
+  } catch {
+    return null;
+  }
+}

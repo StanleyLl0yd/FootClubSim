@@ -1,12 +1,12 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalValue, sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as exact, isDenseDataArray } from './exact-data-shape.js';
 import { generateDoubleRoundRobin, type Fixture } from './fixtures.js';
 import { isStableId } from './identifiers.js';
-import { startM1MatchResultJournal } from './m1-result-journal.js';
 import { isPlainJsonTree } from './plain-json-tree.js';
 import { deriveM1V24PhysicalExposure, M1_V24_EXPOSURE_RULES,
   type M1V24ExposureRun } from './m1-v24-physical-exposure.js';
 import type { Catalog } from './model.js';
-import type { InitialCareerSave } from './save.js';
+import { readInitialCareer, type InitialCareerSave } from './save.js';
 
 /**
  * Experimental v26 schema-5 journal. Full source replay is required on EVERY
@@ -77,8 +77,6 @@ const fail = (error: M1V26JournalError): M1V26JournalResult =>
   ({ok: false, error});
 const rec = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const exact = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 const int = (v: unknown, min: number, max: number): v is number =>
   Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= max;
 function copy<T>(v: unknown, limit: number): T | null {
@@ -90,8 +88,13 @@ function copy<T>(v: unknown, limit: number): T | null {
     return sameCanonicalValue(v, parsed) ? parsed as T : null;
   } catch { return null; }
 }
-const initialCareer = (v: unknown): InitialCareerSave | null =>
-  startM1MatchResultJournal(v).ok ? v as InitialCareerSave : null;
+function initialCareer(v: unknown): InitialCareerSave | null {
+  if (!isPlainJsonTree(v)) return null;
+  const canonical = readInitialCareer(v);
+  if (!canonical || canonical.catalog.clubs.length < 2 ||
+      canonical.catalog.clubs.length % 2 !== 0) return null;
+  return sameCanonicalDataValue(canonical, v) ? canonical : null;
+}
 const fixturesFor = (catalog: Catalog): ReadonlyMap<string, Fixture> =>
   new Map(generateDoubleRoundRobin(catalog.clubs.map(c => c.id))
     .flatMap(round => round.fixtures).map(f => [f.id, f]));
@@ -148,6 +151,8 @@ function read(
   candidate: unknown, original: InitialCareerSave,
   fixtures: ReadonlyMap<string, Fixture>,
 ): M1V26Journal | null {
+  if (!rec(candidate) || !exact(candidate, JOURNAL_KEYS) ||
+      !isDenseDataArray(candidate.results, MAX_FIXTURES)) return null;
   const raw = copy<Record<string, unknown>>(candidate, MAX_JOURNAL_BYTES);
   if (!rec(raw) || !exact(raw, JOURNAL_KEYS) ||
       raw.schemaVersion !== M1_V26_JOURNAL_SCHEMA ||
@@ -252,8 +257,7 @@ export function applyM1V26ExposureBatch(
   if (expectedRevision !== undefined && current.revision !== expectedRevision) {
     return fail('CAS_REVISION_MISMATCH');
   }
-  if (!Array.isArray(requests) || requests.length < 1 ||
-      requests.length > MAX_BATCH) return fail('INVALID_BATCH');
+  if (!isDenseDataArray(requests, MAX_BATCH) || requests.length < 1) return fail('INVALID_BATCH');
   let next = current;
   for (const request of requests) {
     const applied = applyOne(original, next, request, fixtures);

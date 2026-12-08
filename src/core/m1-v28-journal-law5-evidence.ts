@@ -1,5 +1,5 @@
 import { isStableId } from './identifiers.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { snapshotPlainJson } from './plain-json-tree.js';
 import { validateM1V26ExposureJournal }
   from './m1-v26-exposure-journal.js';
 import { inspectM1V25GeneratedFoulLaw5Evidence,
@@ -65,13 +65,15 @@ export function inspectM1V28JournalBoundLaw5Evidence(
   expectedRevision: unknown, fixtureId: unknown,
   claim: unknown, incidentId: unknown,
 ): M1V28JournalLaw5Review {
+  const asserted = snapshotPlainJson(claim, 8192);
   if (!Number.isSafeInteger(expectedRevision) ||
       (expectedRevision as number) < 0 ||
       (expectedRevision as number) > 240 ||
       !isStableId(fixtureId) || !isStableId(incidentId) ||
-      !isPlainJsonTree(claim)) return fail('INVALID_REVIEW_SCOPE');
+      (asserted === null && claim !== null)) return fail('INVALID_REVIEW_SCOPE');
 
-  const validated = validateM1V26ExposureJournal(initial, journalCandidate);
+  const original = snapshotPlainJson(initial, 10_000_000);
+  const validated = validateM1V26ExposureJournal(original, journalCandidate);
   if (!validated.ok) {
     return fail(validated.error === 'INVALID_INITIAL_CAREER' ?
       'INVALID_INITIAL_CAREER' : 'INVALID_JOURNAL');
@@ -80,10 +82,10 @@ export function inspectM1V28JournalBoundLaw5Evidence(
   if (journal.revision !== expectedRevision) return fail('STALE_REVISION');
   const row = journal.results.find(r => r.fixtureId === fixtureId);
   if (!row) return fail('FIXTURE_NOT_FINALIZED');
-  const original = initial as InitialCareerSave;
-  const prematch = {...row.source.prematch, catalog: original.catalog};
+  const prematch = {...row.source.prematch,
+    catalog: (original as InitialCareerSave).catalog};
   const sourceArgs = [
-    prematch, row.source.policy, claim, incidentId,
+    prematch, row.source.policy, asserted, incidentId,
     row.source.halfTimeCommands, row.source.inPlayCommands,
   ] as const;
   const strict = inspectM1V25GeneratedFoulLaw5Evidence(...sourceArgs);

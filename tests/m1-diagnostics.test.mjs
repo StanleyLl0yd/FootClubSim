@@ -200,3 +200,10 @@ test('paired scenarios must share the same protected fixture/catalog/lineup', ()
     { ok: false, error: 'INVALID_PLAN' },
   );
 });
+
+test('diagnostic workload bounds cannot be replaced by an accessor after validation', () => {
+  const options = { firstSeed: 1 };
+  Object.defineProperty(options, 'matchCount', { enumerable: true, get() { throw Error('getter invoked'); } });
+  assert.deepEqual(runM1SyntheticDiagnostics(input, policy, options), { ok: false, error: 'INVALID_PLAN' });
+  assert.deepEqual(runM1PairedTacticalDiagnostics(input, input, policy, options), { ok: false, error: 'INVALID_PLAN' });
+});

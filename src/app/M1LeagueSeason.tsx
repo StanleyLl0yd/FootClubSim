@@ -12,7 +12,8 @@ import {deriveM1V188CheckpointScore,sameM1V188CheckpointPrefix}
 import {inspectM1V188PauseSubstitutions,
   type M1V188PauseSubstitutionChoice}
   from '../core/m1-v188-pause-substitutions.js';
-import {createM1V188PauseDraft,recoverM1V188PauseDraft}
+import {createM1V188PauseDraft,recoverM1V188PauseDraft,
+  prepareM1V188PauseContinuation}
   from '../core/m1-v188-pause-draft.js';
 import {saveM1V188PauseDraft,loadM1V188PauseDraft,
   clearM1V188PauseDraft}
@@ -23,7 +24,7 @@ import {deriveM1V188RememberedXI} from '../core/m1-v188-manager-defaults.js';
 import {sameCanonicalValue} from '../core/canonical-value.js';
 import {deriveM1V188ProvisionalTable}
   from '../core/m1-v188-provisional-table.js';
-import {planM1V188NextOwnMatch}
+import {planM1V188NextOwnMatch,resolveM1V188CalendarPolicy}
   from '../core/m1-v188-season-navigation.js';
 import type {M1PrematchInput} from '../core/m1-clock.js';
 import {inspectM1V188LeagueCalendar,prepareM1V188LeagueMatch,
@@ -128,8 +129,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     'Нажмите «Начать или продолжить сезон». Начальная карьера сохранится автоматически.');
   // Journals loaded from IndexedDB have already passed source replay.
   // Recomputing that full replay on each UI commit would be quadratic.
-  const calendarVersion=journal?.revision?
-    journal.entries[0]?.source.fixtureCalendarPolicyVersion:2;
+  // A recovered first-fixture pause may predate the current calendar.
+  const pendingCalendar=halfTime?halfTime.request.fixtureCalendarPolicyVersion:
+    preview?preview.request.fixtureCalendarPolicyVersion:2;
+  const calendarVersion=resolveM1V188CalendarPolicy(journal,pendingCalendar);
   const calendar=useMemo(()=>inspectM1V188LeagueCalendar(
     career,undefined,calendarVersion),[career,calendarVersion]);
   const fixtures=useMemo(()=>calendar.ok?calendar.fixtures:[],[calendar]);
@@ -491,8 +494,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         ...(pauseSubEnabled?[{outPlayerId:actualPauseOut,
           inPlayerId:actualPauseIn,elapsedSeconds:pauseMinute*60}]:[]),
       ];
-      const prepared=prepareSource(journal,changes,
-        halfTime.request.managedXI,choices);
+      const prepared=prepareM1V188PauseContinuation(
+        career,journal,halfTime,changes,choices);
       if(!prepared?.ok){
         setStatus('Продолжение матча отклонено: '+
           (prepared?.error??'SEASON_COMPLETE'));
@@ -685,9 +688,14 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       if(!mounted.current)return;
       if(!sameCanonicalValue(current,start))
         throw Error('Сезон изменён в другом окне; требуется обновление.');
+      // connect() and commit() can precede the React render carrying the
+      // loaded journal. Never use a calendar from that older render.
+      const activeCalendar=inspectM1V188LeagueCalendar(career,undefined,
+        resolveM1V188CalendarPolicy(current,2));
+      if(!activeCalendar.ok)throw Error('Календарь сезона не подтверждён.');
       const target=plan.targetRevision;
       while(current.revision<target&&mounted.current&&!stopRequested.current){
-        const expectedFixture=fixtures[current.revision];
+        const expectedFixture=activeCalendar.fixtures[current.revision];
         const proposal=prepareSource(current);
         if(!proposal?.ok)
           throw Error('Невозможно рассчитать матч: '+

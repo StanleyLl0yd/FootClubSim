@@ -6,6 +6,16 @@ export type M1V188NextOwnMatch=Readonly<{
   targetRevision:number;fixtureId:string|null;automaticMatches:number;
 }>;
 
+/** Committed history pins the calendar; only an empty season uses the
+ * current defaults or the source of a verified, uncommitted pause. */
+export function resolveM1V188CalendarPolicy(
+  journal:M1V188Journal|null,newCareerCalendarPolicy:2|undefined,
+):2|undefined{
+  return journal?.revision?
+    journal.entries[0]?.source?.fixtureCalendarPolicyVersion===2?2:undefined:
+    newCareerCalendarPolicy;
+}
+
 /**
  * Auto-advance commits only other-club fixtures. The next managed fixture
  * must remain for the player; after the last managed game, complete the tail.
@@ -22,9 +32,8 @@ export function planM1V188NextOwnMatch(
       journal.revision<0||journal.revision>=240)return null;
   // The store already verifies committed source history. Do not replay it
   // inside the read-only navigation call on every automatic fixture.
-  const calendarVersion=journal.revision===0?newCareerCalendarPolicy:
-    journal.entries[0]?.source?.fixtureCalendarPolicyVersion===2?
-      2:undefined;
+  const calendarVersion=resolveM1V188CalendarPolicy(
+    journal,newCareerCalendarPolicy);
   const inspected=inspectM1V188LeagueCalendar(
     initial,undefined,calendarVersion);
   if(!inspected.ok)return null;

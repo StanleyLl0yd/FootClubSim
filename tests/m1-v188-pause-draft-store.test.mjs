@@ -12,13 +12,13 @@ const next={...prior,pauseMinute:10};
 
 // Model the transaction lifecycle and browser callback-exception abort.
 // No actual storage or game-engine behavior is mocked beyond the IDB boundary.
-function fault(t,stage,name='QuotaExceededError'){
+function fault(t,stage,name='QuotaExceededError',stored=prior){
   const descriptor=Object.getOwnPropertyDescriptor(globalThis,'indexedDB');
   t.after(()=>{
     if(descriptor)Object.defineProperty(globalThis,'indexedDB',descriptor);
     else delete globalThis.indexedDB;
   });
-  const state={closed:false,aborted:false,stored:structuredClone(prior)};
+  const state={closed:false,aborted:false,stored:structuredClone(stored)};
   const error=new DOMException('synthetic IDB failure',name);
   const tx={
     error:null,
@@ -28,7 +28,15 @@ function fault(t,stage,name='QuotaExceededError'){
     },
     objectStore(){return store;},
   };
-  const mutation=kind=>{
+  const mutation=(kind,value)=>{
+    if(stage==='success'){
+      const req={};
+      queueMicrotask(()=>{
+        state.stored=kind==='put'?structuredClone(value):undefined;
+        req.onsuccess?.();tx.oncomplete?.();
+      });
+      return req;
+    }
     if(stage===kind)throw error;
     if(stage==='async-'+kind){
       queueMicrotask(()=>{tx.error=error;tx.abort();});
@@ -46,7 +54,7 @@ function fault(t,stage,name='QuotaExceededError'){
       });
       return req;
     },
-    put(){return mutation('put');},
+    put(value){return mutation('put',value);},
     delete(){return mutation('delete');},
   };
   const db={
@@ -86,4 +94,30 @@ test('non-quota callback failure remains storage failure',async t=>{
   assert.equal(state.closed,true);
   assert.equal(state.aborted,true);
   assert.deepEqual(state.stored,prior);
+});
+
+for(const damaged of [null,{...prior,playedPrefix:null}]){
+  test('explicit valid pause repairs malformed advisory storage '+JSON.stringify(damaged),async t=>{
+    const state=fault(t,'success','QuotaExceededError',damaged);
+    await saveM1V188PauseDraft(next);
+    assert.deepEqual(state.stored,next);
+    assert.equal(state.closed,true);
+    assert.equal(state.aborted,false);
+  });
+}
+test('future schema and valid newer draft remain protected',async t=>{
+  await t.test('unknown schema',async t=>{
+    const future={...prior,schemaVersion:2};
+    const state=fault(t,'success','QuotaExceededError',future);
+    await assert.rejects(()=>saveM1V188PauseDraft(next),{code:'CORRUPTED_DRAFT'});
+    assert.deepEqual(state.stored,future);
+    assert.equal(state.aborted,true);
+  });
+  await t.test('valid newer minute',async t=>{
+    const newer={...prior,pauseMinute:15};
+    const state=fault(t,'success','QuotaExceededError',newer);
+    await assert.rejects(()=>saveM1V188PauseDraft(next),{code:'STALE_DRAFT'});
+    assert.deepEqual(state.stored,newer);
+    assert.equal(state.aborted,true);
+  });
 });

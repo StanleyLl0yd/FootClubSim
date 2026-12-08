@@ -122,6 +122,21 @@ export function createM1V188PauseDraft(
     playedPrefix:played(proposal,pauseMinute*60),
   });
 }
+/** Continue using the source versions of the independently replayed pause,
+ * including absent historical markers on an uncommitted first fixture.
+ * The caller still verifies prematch and played-prefix equality before display.
+ */
+export function prepareM1V188PauseContinuation(
+  initial:InitialCareerSave,journal:M1V188Journal,paused:Ready,
+  substitutions:readonly unknown[],coachingChoices:readonly unknown[],
+):M1V188Proposal|null{
+  const source=paused.request;
+  return prepareM1V188LeagueMatch(initial,journal,substitutions,
+    undefined,source.medicalPolicyVersion,source.managedXI,
+    source.specialGoalSourceVersion,coachingChoices,
+    source.fixtureCalendarPolicyVersion);
+}
+
 /** Untrusted drafts never change the canonical v188 journal. They may
  * restore a UI-only pause only after exact source and prefix replay.
  */

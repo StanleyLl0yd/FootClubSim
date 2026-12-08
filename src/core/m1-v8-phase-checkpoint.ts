@@ -1,5 +1,6 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { isPlainJsonTree } from './plain-json-tree.js';
+import { hasExactDataKeys } from './exact-data-shape.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS } from './m1-clock.js';
 import { M1_V6_DRAWS_PER_PHASE } from './m1-phases-v6.js';
 import { M1_V8_ENGINE_VERSION, M1_V8_EVENT_SCHEMA_VERSION,
@@ -47,8 +48,6 @@ const KEYS = [
 ] as const;
 const record = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const exact = (v: Record<string, unknown>, fields: readonly string[]): boolean =>
-  Object.keys(v).length === fields.length && fields.every(k => Object.hasOwn(v, k));
 const fail = (error: Exclude<M1V8CheckpointResult,
   { ok: true }>['error']): M1V8CheckpointResult => ({ ok: false, error });
 const historical = (raw: unknown, cutoff: number, medical: boolean): raw is unknown[] =>
@@ -161,8 +160,12 @@ export function resumeM1V8PhaseCheckpoint(
   nextCompletedPhases: unknown, newCommands: unknown = [],
   newDecisions: unknown = [], newMedicalActions: unknown = [],
 ): M1V8CheckpointResult {
-  if (!isPlainJsonTree(previous) || !record(previous) ||
-      !exact(previous, KEYS) ||
+  if (!record(previous) || !hasExactDataKeys(previous, KEYS) ||
+      !Array.isArray(previous.plannedCommands) || previous.plannedCommands.length > 212 ||
+      !Array.isArray(previous.trustedDecisions) || previous.trustedDecisions.length > 18 ||
+      !Array.isArray(previous.medicalActions) || previous.medicalActions.length > 36 ||
+      !Array.isArray(previous.events) || previous.events.length > 212 + 18 + 36 + M1_CLOCK_MAX_EVENTS + 1 ||
+      !isPlainJsonTree(previous) ||
       previous.schemaVersion !== M1_V8_CHECKPOINT_SCHEMA_VERSION ||
       previous.engineVersion !== M1_V8_ENGINE_VERSION ||
       previous.eventSchemaVersion !== M1_V8_EVENT_SCHEMA_VERSION ||

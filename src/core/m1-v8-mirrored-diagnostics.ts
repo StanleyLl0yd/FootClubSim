@@ -127,8 +127,8 @@ export function runM1V8MirroredHomeAwayDiagnostics(
       !startM1Clock({ ...first, rngSeed: firstSeed }).ok ||
       !startM1Clock({ ...reverse, rngSeed: firstSeed }).ok ||
       !paired(first, reverse)) return { ok: false, error: 'INVALID_PLAN' };
-  const home = first as M1PrematchInput;
-  const away = reverse as M1PrematchInput;
+  const home = first as unknown as M1PrematchInput;
+  const away = reverse as unknown as M1PrematchInput;
   const goals = new SampleMean();
   const homeDifference = new SampleMean();
   const firstClubDifference = new SampleMean();

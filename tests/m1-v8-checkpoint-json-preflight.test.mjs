@@ -140,3 +140,19 @@ test('oversized checkpoint schedules fail before recursive row inspection', () =
     3, rows(213)), { ok: false, error: 'INVALID_SCHEDULE' });
   assert.equal(inspected, 0);
 });
+
+test('oversized persisted checkpoint streams are rejected before walking their rows', () => {
+  const initial = create(2);
+  assert.equal(initial.ok, true);
+  let inspected = 0;
+  for (const [field, count] of [['plannedCommands', 213], ['trustedDecisions', 19],
+    ['medicalActions', 37], ['events', 286]]) {
+    const rows = Array.from({ length: count }, () => new Proxy({}, {
+      ownKeys() { inspected++; return []; },
+    }));
+    assert.deepEqual(resumeM1V8PhaseCheckpoint(prematch, policy,
+      { ...initial.checkpoint, [field]: rows }, 3),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+  }
+  assert.equal(inspected, 0);
+});

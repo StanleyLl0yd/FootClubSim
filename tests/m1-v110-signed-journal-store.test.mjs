@@ -22,7 +22,7 @@ import {defaultTacticalPlan} from '../dist/core/tactics.js';
 // A minimal serialized IDB mock with staged writes; success means commit.
 function fakeIndexedDB(){
   const dbs=new Map(),pending=new Map();
-  let quotaPut=false,beforeWrite=null;
+  let quotaPut=false,throwQuotaPut=false,beforeWrite=null;
   function space(name,store){
     if(!dbs.has(name))dbs.set(name,new Map());
     const stores=dbs.get(name);
@@ -55,6 +55,8 @@ function fakeIndexedDB(){
             if(key!==store)throw Error('wrong store');
             const req=(kind,value,id)=>{
               if(mode!=='readwrite'&&kind!=='get')throw Error('readonly');
+              if(kind==='put'&&throwQuotaPut)
+                throw new DOMException('storage quota','QuotaExceededError');
               const r={result:undefined,error:null,onsuccess:null,onerror:null};
               ops.push({kind,value:kind==='get'?undefined:structuredClone(value),id,r});
               return r;
@@ -108,6 +110,7 @@ function fakeIndexedDB(){
   return {
     entries(name,store){return space(name,store);},
     setQuotaPut(x){quotaPut=x;},
+    setThrowQuotaPut(x){throwQuotaPut=x;},
     setBeforeWrite(fn){beforeWrite=fn;},
     indexedDB:{open(name){
       const r={result:database(name),error:null,onupgradeneeded:null,
@@ -206,6 +209,10 @@ test('v110 quota failure rolls back and does not consume challenge',async()=>{
     assert.deepEqual(await load(initial.careerId,keys.publicKey,'research-key'),
       empty);
     db.setQuotaPut(false);
+    db.setThrowQuotaPut(true);
+    await assert.rejects(write(x,0),{code:'QUOTA_EXCEEDED'});
+    assert.deepEqual(await load(initial.careerId,keys.publicKey,'research-key'),empty);
+    db.setThrowQuotaPut(false);
     const stored=await write(x,0);
     assert.equal(stored.revision,1);
   });

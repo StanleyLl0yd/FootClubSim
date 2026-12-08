@@ -89,3 +89,15 @@ test('v166 refuses alternate seed, forged referee and fabricated stoppage',()=>{
   assert.deepEqual(validateM1V120Journal(initial,corrupted),
     {ok:false,error:'INVALID_JOURNAL'});
 });
+
+test('v166 rejects malformed outer choice arrays before accessing members',()=>{
+  const empty=[];
+  empty.extra=true;
+  let reads=0;
+  const accessor=[null];
+  Object.defineProperty(accessor,'0',{enumerable:true,get(){reads++;throw Error('getter');}});
+  for(const choices of [empty,accessor])
+    assert.deepEqual(prepareM1V166CombinedMatch(null,null,choices),
+      {ok:false,error:'INVALID_SELECTION'});
+  assert.equal(reads,0);
+});

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { LIGA_PRIKOLOV_IDENTITIES } from '../branding/identities.js';
 import { ClubBadge } from './ClubBadge.js';
 import { M1Playtest } from './M1Playtest.js';
@@ -14,7 +14,7 @@ import { generateDoubleRoundRobin } from '../core/fixtures.js';
 import { validateDoubleRoundRobin } from '../core/fixture-validation.js';
 import { createInitialCareer, exportInitialCareer, importInitialCareer, type InitialCareerSave } from '../core/save.js';
 import { CareerStorageError, loadInitialCareer, saveNewInitialCareer,
-  listStoredInitialCareerIds } from '../browser/initial-career-store.js';
+  listStoredInitialCareerPage, type StoredInitialCareerPage } from '../browser/initial-career-store.js';
 import {exportM1V188FullCareerBackup,restoreM1V188FullCareerBackup,
   decodeM1V188FullCareerBackup,M1V188FullBackupError}
   from '../browser/m1-v188-full-career-backup.js';
@@ -48,7 +48,11 @@ export function App() {
     () => validateDoubleRoundRobin(rounds, catalog.clubs.map(club => club.id)), [rounds, catalog],
   );
   const [selectedClubId, setSelectedClubId] = useState(ligaCatalog.clubs[0]!.id);
-  const [storedIds,setStoredIds]=useState<readonly string[]>([]);
+  const [storedPage,setStoredPage]=useState<StoredInitialCareerPage & {
+    after:string|null;
+  }>({ids:[],nextAfter:null,after:null});
+  const [storedListError,setStoredListError]=useState('');
+  const storedListRequest=useRef({generation:0});
   const [storedId,setStoredId]=useState('');
   const [career, setCareer] = useState<InitialCareerSave | null>(null);
   const [manager, setManager] = useState<ManagerProfile | null>(null);
@@ -56,13 +60,23 @@ export function App() {
   const packSelect = useRef<HTMLSelectElement>(null);
   const [working, setWorking] = useState(false);
   const club = catalog.clubs.find(entry => entry.id === selectedClubId)!;
-  useEffect(()=>{
-    let alive=true;
-    void listStoredInitialCareerIds().then(ids=>{
-      if(alive)setStoredIds(ids);
-    }).catch(()=>{ /* IndexedDB availability is reported by explicit save/load. */ });
-    return()=>{alive=false;};
+  const refreshStoredCareers=useCallback(async(after:string|null=null)=>{
+    const request=++storedListRequest.current.generation;
+    try{
+      const page=await listStoredInitialCareerPage(after);
+      if(request!==storedListRequest.current.generation)return;
+      setStoredPage({...page,after});
+      setStoredListError('');
+    }catch(error){
+      if(request===storedListRequest.current.generation)
+        setStoredListError('Не удалось получить список сохранений: '+errorMessage(error));
+    }
   },[]);
+  useEffect(()=>{
+    const requestState=storedListRequest.current;
+    void refreshStoredCareers();
+    return()=>{requestState.generation++;};
+  },[refreshStoredCareers]);
   useEffect(() => {
     if (manager) packSelect.current?.focus();
   }, [manager]);
@@ -132,8 +146,7 @@ export function App() {
       setMessage(alreadySaved?
         'Эта карьера уже сохранена в браузере. Данные не перезаписывались.':
         'Начальная карьера записана в IndexedDB. Повторная запись не перезапишет её.');
-      try{setStoredIds(await listStoredInitialCareerIds());}
-      catch{/* Save was successful; a failed listing must not claim failure. */}
+      await refreshStoredCareers();
     } catch (error) {
       setMessage('Сохранение отклонено: ' + errorMessage(error));
     } finally {
@@ -253,8 +266,7 @@ export function App() {
       setManager(null);
       setSelectedClubId(restored.initial.selectedClubId);
       setStoredId(restored.initial.careerId);
-      try{setStoredIds(await listStoredInitialCareerIds());}
-      catch{ /* Full import completed; list is only a convenience. */ }
+      await refreshStoredCareers();
       setMessage('Полная карьера восстановлена. Сыграно матчей: '+
         restored.journal.revision+' из 240. Можно продолжать сезон.');
     }catch(error){
@@ -357,13 +369,22 @@ export function App() {
             onChange={event=>setStoredId(event.target.value)}
             disabled={working}>
             <option value="">Сохранение не выбрано</option>
-            {storedId&&!storedIds.includes(storedId)&&
-              <option value={storedId}>Текущая карьера</option>}
-            {storedIds.map(id=><option key={id} value={id}>
+            {storedId&&!storedPage.ids.includes(storedId)&&
+              <option value={storedId}>{career?.careerId===storedId?
+                'Текущая карьера':'Выбранная карьера · '+storedId.slice(-12)}</option>}
+            {storedPage.ids.map(id=><option key={id} value={id}>
               {id===CAREER_ID?'Демокарьера M0':
                 'Лига приколов · '+id.slice(-12)}
             </option>)}
           </select>
+          {(storedPage.after!==null||storedPage.nextAfter!==null)&&
+            <div className="button-stack">
+              <button type="button" disabled={working||storedPage.after===null}
+                onClick={()=>void refreshStoredCareers()}>Первые 64</button>
+              <button type="button" disabled={working||storedPage.nextAfter===null}
+                onClick={()=>void refreshStoredCareers(storedPage.nextAfter)}>Следующие 64</button>
+            </div>}
+          {storedListError&&<p role="status">{storedListError}</p>}
           <div className="button-stack">
             <button type="button" onClick={() => void saveCareer()} disabled={!career || working}>Сохранить в браузере</button>
             <button type="button" onClick={() => void restoreCareer()} disabled={working}>Восстановить из браузера</button>
@@ -488,8 +509,7 @@ export function App() {
       {career && <M1LeagueSeason key={career.careerId}
         career={career} disabled={working}
         onCareerStored={()=>{
-          void listStoredInitialCareerIds().then(setStoredIds)
-            .catch(()=>{/* Stored career remains valid if listing fails. */});
+          void refreshStoredCareers();
         }} />}
       {career && <details className="panel technical-tests">
         <summary>Технические сценарии движка (для разработчиков)</summary>

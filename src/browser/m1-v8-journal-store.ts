@@ -30,8 +30,9 @@ export class M1V8PersistenceError extends Error {
 }
 const fail = (code: M1V8PersistenceCode, domainError?: M1V8JournalError) =>
   new M1V8PersistenceError(code, domainError);
-const isQuota = (error: DOMException | null): boolean =>
-  error?.name === 'QuotaExceededError';
+const isQuota = (error: unknown): boolean =>
+  typeof error === 'object' && error !== null && 'name' in error &&
+  error.name === 'QuotaExceededError';
 const validId = (id: unknown): id is string => isStableId(id);
 
 async function openDatabase(): Promise<IDBDatabase> {
@@ -39,7 +40,7 @@ async function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let request: IDBOpenDBRequest;
     try { request = indexedDB.open(DATABASE, 1); }
-    catch { reject(fail('UNAVAILABLE')); return; }
+    catch (error) { reject(fail(isQuota(error) ? 'QUOTA_EXCEEDED' : 'UNAVAILABLE')); return; }
     let settled = false;
     const rejectOnce = (code: M1V8PersistenceCode) => {
       if (settled) return;
@@ -75,7 +76,7 @@ async function transact<T>(
     return await new Promise<T>((resolve, reject) => {
       let tx: IDBTransaction;
       try { tx = db.transaction(STORE, mode); }
-      catch { reject(fail('STORAGE_FAILED')); return; }
+      catch (error) { reject(fail(isQuota(error) ? 'QUOTA_EXCEEDED' : 'STORAGE_FAILED')); return; }
       let result: T | undefined;
       let failure: M1V8PersistenceError | null = null;
       const abort = (error: M1V8PersistenceError) => {
@@ -93,8 +94,8 @@ async function transact<T>(
       try {
         operation(tx.objectStore(STORE), abort,
           value => { result = value; }, error => { failure = error; });
-      } catch {
-        abort(fail('STORAGE_FAILED'));
+      } catch (error) {
+        abort(fail(isQuota(error) ? 'QUOTA_EXCEEDED' : 'STORAGE_FAILED'));
       }
     });
   } finally {
@@ -178,7 +179,9 @@ export async function commitM1V8PersistedBatch(
         }
         return;
       }
-      const put = store.put(proposed.journal, careerId);
+      let put:IDBRequest<IDBValidKey>;
+      try { put = store.put(proposed.journal, careerId); }
+      catch (error) { abort(fail(isQuota(error) ? 'QUOTA_EXCEEDED' : 'STORAGE_FAILED')); return; }
       put.onerror = () => setRequestError(fail(isQuota(put.error) ?
         'QUOTA_EXCEEDED' : 'STORAGE_FAILED'));
       setResult(proposed.journal);

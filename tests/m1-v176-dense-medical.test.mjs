@@ -127,3 +127,9 @@ test('v176 refuses source-replayable changed tactics before native CAS',()=>{
     {ok:false,error:'UNVERIFIED_VIRTUAL_SOURCE'});
   assert.equal(JSON.stringify(started.journal),original);
 });
+
+test('v176 direct source claim rejects null prematch and invalid fixture identity',()=>{
+  assert.equal(verifyM1V176MedicalSourceClaim(null,{},[],[],'fixture',1),false);
+  assert.equal(verifyM1V176MedicalSourceClaim({fixture:{id:null},rngSeed:1},
+    {},[],[],null,1),false);
+});

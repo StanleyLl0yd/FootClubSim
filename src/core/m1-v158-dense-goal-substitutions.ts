@@ -1,3 +1,4 @@
+import {isPlainJsonTree} from './plain-json-tree.js';
 import {prepareM1V132DenseManagerSubstitution}
   from './m1-v132-dense-manager-substitution.js';
 import {prepareM1V136DenseDoubleSubstitution}
@@ -19,7 +20,10 @@ export const M1_V158_GOAL_STOP_SCHEMA=158 as const;
 export function prepareM1V158GeneratedGoalSubstitutions(
   initial:InitialCareerSave,journal:M1V120Journal,choices:unknown,
 ){
-  const list=Array.isArray(choices)?choices:[];
+  if(!Array.isArray(choices)||choices.length<1||choices.length>5||
+      !isPlainJsonTree(choices))
+    return {ok:false as const,error:'INVALID_SELECTION' as const};
+  const list=choices;
   const base=list.length===1?
     prepareM1V132DenseManagerSubstitution(initial,journal,list[0]):
     list.length===2?

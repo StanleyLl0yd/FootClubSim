@@ -1,4 +1,4 @@
-import {sameCanonicalValue} from './canonical-value.js';
+import {sameCanonicalDataValue} from './canonical-value.js';
 import {deriveM1FixtureSeed} from './m1-fixture-seed.js';
 import {simulateM1V19InternalReferee,
   type M1V19GeneratedIncident} from './m1-v19-internal-foul-injury.js';
@@ -24,7 +24,9 @@ export function verifyM1V124GeneratedSourceClaim(
 ):boolean{
   if(typeof fixtureId!=='string'||!fixtureId||
       !Number.isSafeInteger(careerSeed)||careerSeed<0||
-      careerSeed>0xffffffff||!isPlainJsonTree(prematch)||
+      careerSeed>0xffffffff||prematch===null||
+      typeof prematch!=='object'||Array.isArray(prematch)||
+      !isPlainJsonTree(prematch)||
       !isPlainJsonTree(policy)||!Array.isArray(commands))
     return false;
   const source=prematch as Record<string,unknown>;
@@ -35,6 +37,6 @@ export function verifyM1V124GeneratedSourceClaim(
     return false;
   const replay=simulateM1V19InternalReferee(prematch,policy);
   return replay.ok&&replay.fixtureId===fixtureId&&
-    sameCanonicalValue(commands,buildM1V124GeneratedCommands(
-      replay.generatedIncidents,fixtureId));
+    sameCanonicalDataValue(buildM1V124GeneratedCommands(
+      replay.generatedIncidents,fixtureId),commands);
 }

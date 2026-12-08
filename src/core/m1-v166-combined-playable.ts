@@ -1,3 +1,4 @@
+import {isPlainJsonTree} from './plain-json-tree.js';
 import {simulateM1V19InternalReferee}
   from './m1-v19-internal-foul-injury.js';
 import {buildM1V124GeneratedCommands}
@@ -29,13 +30,15 @@ export const M1_V166_COMBINED_SCHEMA=166 as const;
 export function prepareM1V166CombinedMatch(
   initial:InitialCareerSave,journal:M1V120Journal,choices:unknown,
 ){
-  const automatic=Array.isArray(choices)&&choices.length===0;
+  if(!Array.isArray(choices)||choices.length>5||!isPlainJsonTree(choices))
+    return {ok:false as const,error:'INVALID_SELECTION' as const};
+  const automatic=choices.length===0;
   const first=automatic?
     prepareM1V128ManualFictionalContinuation(initial,journal):
     prepareM1V158GeneratedGoalSubstitutions(initial,journal,choices);
   const refereeOnlyStop=!automatic&&first?.ok===false&&
     first.error==='NO_GENERATED_GOAL_STOP';
-  const list=Array.isArray(choices)?choices:[];
+  const list=choices;
   const base=refereeOnlyStop?
     list.length===1?
       prepareM1V132DenseManagerSubstitution(initial,journal,list[0]):

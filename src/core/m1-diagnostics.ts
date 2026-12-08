@@ -3,6 +3,7 @@ import { hasExactDataKeys } from './exact-data-shape.js';
 import { sameCanonicalDataValue } from './canonical-value.js';
 import { M1_ACTION_ENGINE_VERSION, simulateM1SyntheticPhases } from './m1-phases.js';
 import { RNG_VERSION } from './rng.js';
+import { defaultTacticalPlan } from './tactics.js';
 
 /** Internal synthetic diagnostics only. No external licensed football baselines. */
 export const M1_DIAGNOSTICS_SCHEMA_VERSION = 1 as const;
@@ -116,6 +117,21 @@ class SampleMean {
 function dataPrematch(value: unknown): value is M1PrematchInput {
   return value !== null && typeof value === 'object' && !Array.isArray(value) &&
     hasExactDataKeys(value as Record<string, unknown>, Object.keys(value));
+}
+
+// Validate the bounded fixed source independently of the variable tactical plans.
+// The simulator remains responsible for rejecting invalid tactics as MATCH_FAILED.
+function validFixedPrematch(prematch: M1PrematchInput, rngSeed: number): boolean {
+  const fixture = prematch.fixture;
+  if (!fixture || typeof fixture !== 'object') return false;
+  const home: unknown = Object.getOwnPropertyDescriptor(fixture, 'homeClubId')?.value;
+  const away: unknown = Object.getOwnPropertyDescriptor(fixture, 'awayClubId')?.value;
+  if (typeof home !== 'string' || typeof away !== 'string') return false;
+  return startM1Clock({
+    ...prematch, rngSeed,
+    homeTactics: defaultTacticalPlan(home),
+    awayTactics: defaultTacticalPlan(away),
+  }).ok;
 }
 
 function readPlan(options: M1DiagnosticOptions): M1DiagnosticOptions | null {
@@ -270,8 +286,8 @@ export function runM1PairedTacticalDiagnostics(
     'fixture', 'catalog', 'homeLineup', 'awayLineup', 'rosterRules', 'rngAlgorithmVersion',
   ] as const;
   if (!dataPrematch(baseline) || !dataPrematch(variant) ||
-      !startM1Clock({ ...baseline, rngSeed: options.firstSeed }).ok ||
-      !startM1Clock({ ...variant, rngSeed: options.firstSeed }).ok ||
+      !validFixedPrematch(baseline, options.firstSeed) ||
+      !validFixedPrematch(variant, options.firstSeed) ||
       fixedKeys.some(key => !sameCanonicalDataValue(baseline[key], variant[key], true))) {
     return { ok: false, error: 'INVALID_PLAN' };
   }

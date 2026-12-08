@@ -1,3 +1,4 @@
+import { hasExactDataKeys, isDenseDataArray } from './exact-data-shape.js';
 import { generateDoubleRoundRobin, type Fixture } from './fixtures.js';
 import { isStableId } from './identifiers.js';
 import { startM1Clock, type M1PrematchInput } from './m1-clock.js';
@@ -38,9 +39,6 @@ export type M1SuspensionGate =
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const fail = (error: M1SuspensionError): M1SuspensionGate => ({ ok: false, error });
-const exact = (raw: Record<string, unknown>): boolean =>
-  Object.keys(raw).length === RULING_KEYS.length &&
-  RULING_KEYS.every(key => Object.hasOwn(raw, key));
 function fixturesFor(input: M1PrematchInput): ReadonlyMap<string, Fixture> {
   return new Map(generateDoubleRoundRobin(input.catalog.clubs.map(c => c.id))
     .flatMap(round => round.fixtures).map(f => [f.id, f]));
@@ -66,19 +64,18 @@ export function admitM1ConfirmedSuspensions(
   const fixtures = fixturesFor(input);
   const fixture = fixtures.get(input.fixture.id);
   if (!fixture || !matchingFixture(input.fixture, fixture)) return fail('WRONG_FIXTURE');
-  if (!Array.isArray(trustedRulings) ||
-      trustedRulings.length > M1_SUSPENSION_MAX_ORDERS) return fail('INVALID_RULINGS');
+  if (!isDenseDataArray(trustedRulings, M1_SUSPENSION_MAX_ORDERS)) return fail('INVALID_RULINGS');
   const clubs = new Map(input.catalog.clubs.map(c => [c.id, new Set(c.registeredPlayerIds)]));
   const rulingIds = new Set<string>();
   const occupied = new Set<string>();
   const blockedHome = new Set<string>(), blockedAway = new Set<string>();
   for (const raw of trustedRulings) {
-    if (!record(raw) || !exact(raw) ||
+    if (!record(raw) || !hasExactDataKeys(raw, RULING_KEYS) ||
         raw.schemaVersion !== M1_SUSPENSION_GATE_SCHEMA_VERSION ||
         raw.kind !== 'match-suspension' ||
         !isStableId(raw.rulingId) || !isStableId(raw.clubId) ||
-        !isStableId(raw.playerId) || !Array.isArray(raw.affectedFixtureIds) ||
-        raw.affectedFixtureIds.length < 1 || raw.affectedFixtureIds.length > 30 ||
+        !isStableId(raw.playerId) || !isDenseDataArray(raw.affectedFixtureIds, 30) ||
+        raw.affectedFixtureIds.length < 1 ||
         !clubs.get(raw.clubId)?.has(raw.playerId as string)) return fail('INVALID_RULINGS');
     if (rulingIds.has(raw.rulingId)) return fail('DUPLICATE_RULING');
     rulingIds.add(raw.rulingId);

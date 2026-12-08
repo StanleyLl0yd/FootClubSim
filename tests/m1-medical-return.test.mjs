@@ -100,3 +100,14 @@ test('invalid fixture, malformed times and forged fields reject without mutation
   assert.deepEqual(prematch, source);
   assert.deepEqual(raw, before);
 });
+
+test('medical return rejects accessor and hidden fields without reading them', () => {
+  let reads = 0;
+  const getter = event();
+  Object.defineProperty(getter, 'requestedAtRunningSeconds', { enumerable: true, get() { reads++; return 375; } });
+  const hidden = event();
+  Object.defineProperty(hidden, 'extra', { value: true });
+  fail(getter, 'INVALID_DECISION');
+  fail(hidden, 'INVALID_DECISION');
+  assert.equal(reads, 0);
+});

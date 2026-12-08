@@ -19,8 +19,8 @@ export function sameCanonicalValue(expected: unknown, actual: unknown): boolean 
     keys.every(key => Object.hasOwn(right, key) && sameCanonicalValue(left[key], right[key]));
 }
 
-/** Compare a trusted replay to an untrusted direct data value without reading accessors.
- * Shared references in replay results are allowed; identity is not evidence of validity.
+/** Compare canonical data values without reading accessors on either side.
+ * Shared references are allowed; identity is not evidence of validity.
  * This boundary check is not a sandbox for hostile Proxy traps.
  */
 export function sameCanonicalDataValue(expected: unknown, actual: unknown): boolean {
@@ -29,17 +29,23 @@ export function sameCanonicalDataValue(expected: unknown, actual: unknown): bool
     if (right === null || typeof right !== 'object') return false;
     const array = Array.isArray(left);
     if (array !== Array.isArray(right)) return false;
-    const prototype: unknown = Object.getPrototypeOf(right);
-    if (array ? prototype !== Array.prototype :
-        prototype !== Object.prototype && prototype !== null) return false;
+    for (const value of [left, right]) {
+      const prototype: unknown = Object.getPrototypeOf(value);
+      if (array ? prototype !== Array.prototype :
+          prototype !== Object.prototype && prototype !== null) return false;
+    }
     const keys = Object.keys(left);
     if (array && (keys.length !== (left as unknown[]).length ||
         (left as unknown[]).length !== (right as unknown[]).length)) return false;
-    if (Reflect.ownKeys(right).length !== keys.length + (array ? 1 : 0)) return false;
+    const keyCount = keys.length + (array ? 1 : 0);
+    if (Reflect.ownKeys(left).length !== keyCount ||
+        Reflect.ownKeys(right).length !== keyCount) return false;
     for (const key of keys) {
-      const field = Object.getOwnPropertyDescriptor(right, key);
-      if (!field?.enumerable || !Object.hasOwn(field, 'value') ||
-          !compare((left as Record<string, unknown>)[key], field.value)) return false;
+      const expectedField = Object.getOwnPropertyDescriptor(left, key);
+      const actualField = Object.getOwnPropertyDescriptor(right, key);
+      if (!expectedField?.enumerable || !Object.hasOwn(expectedField, 'value') ||
+          !actualField?.enumerable || !Object.hasOwn(actualField, 'value') ||
+          !compare(expectedField.value, actualField.value)) return false;
     }
     return true;
   }

@@ -8,7 +8,7 @@ import { inspectM1V25GeneratedFoulLaw5Evidence,
 import { inspectM1V27NamedSubstituteFoulEvidence,
   type M1V27Law5BenchResult }
   from './m1-v27-law5-named-substitute-evidence.js';
-import type { InitialCareerSave } from './save.js';
+import { readM1JournalInitialCareer } from './m1-result-journal.js';
 
 /**
  * v28 reads a fully replay-validated v26 career journal before inspecting
@@ -72,7 +72,8 @@ export function inspectM1V28JournalBoundLaw5Evidence(
       !isStableId(fixtureId) || !isStableId(incidentId) ||
       (asserted === null && claim !== null)) return fail('INVALID_REVIEW_SCOPE');
 
-  const original = snapshotPlainJson(initial, 10_000_000);
+  const original = readM1JournalInitialCareer(initial);
+  if (!original) return fail('INVALID_INITIAL_CAREER');
   const validated = validateM1V26ExposureJournal(original, journalCandidate);
   if (!validated.ok) {
     return fail(validated.error === 'INVALID_INITIAL_CAREER' ?
@@ -82,8 +83,7 @@ export function inspectM1V28JournalBoundLaw5Evidence(
   if (journal.revision !== expectedRevision) return fail('STALE_REVISION');
   const row = journal.results.find(r => r.fixtureId === fixtureId);
   if (!row) return fail('FIXTURE_NOT_FINALIZED');
-  const prematch = {...row.source.prematch,
-    catalog: (original as InitialCareerSave).catalog};
+  const prematch = {...row.source.prematch, catalog: original.catalog};
   const sourceArgs = [
     prematch, row.source.policy, asserted, incidentId,
     row.source.halfTimeCommands, row.source.inPlayCommands,

@@ -1,4 +1,5 @@
-import { sameCanonicalValue, sameCanonicalDataValue } from './canonical-value.js';
+import { sameCanonicalValue } from './canonical-value.js';
+import { readM1JournalInitialCareer as initialCareer } from './m1-result-journal.js';
 import { hasExactDataKeys as exact, isDenseDataArray } from './exact-data-shape.js';
 import { generateDoubleRoundRobin, type Fixture } from './fixtures.js';
 import { isStableId } from './identifiers.js';
@@ -6,7 +7,7 @@ import { isPlainJsonTree } from './plain-json-tree.js';
 import { deriveM1V24PhysicalExposure, M1_V24_EXPOSURE_RULES,
   type M1V24ExposureRun } from './m1-v24-physical-exposure.js';
 import type { Catalog } from './model.js';
-import { readInitialCareer, type InitialCareerSave } from './save.js';
+import type { InitialCareerSave } from './save.js';
 
 /**
  * Experimental v26 schema-5 journal. Full source replay is required on EVERY
@@ -88,13 +89,7 @@ function copy<T>(v: unknown, limit: number): T | null {
     return sameCanonicalValue(v, parsed) ? parsed as T : null;
   } catch { return null; }
 }
-function initialCareer(v: unknown): InitialCareerSave | null {
-  if (!isPlainJsonTree(v)) return null;
-  const canonical = readInitialCareer(v);
-  if (!canonical || canonical.catalog.clubs.length < 2 ||
-      canonical.catalog.clubs.length % 2 !== 0) return null;
-  return sameCanonicalDataValue(canonical, v) ? canonical : null;
-}
+
 const fixturesFor = (catalog: Catalog): ReadonlyMap<string, Fixture> =>
   new Map(generateDoubleRoundRobin(catalog.clubs.map(c => c.id))
     .flatMap(round => round.fixtures).map(f => [f.id, f]));

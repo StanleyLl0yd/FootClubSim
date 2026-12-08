@@ -87,16 +87,16 @@ export function createM1V8PhaseCheckpoint(
   }
   // Refuse malformed serializable action history before reading any getter
   // or running the headless evaluator; JSON.stringify is not validation.
-  if (!isPlainJsonTree(plannedCommands) ||
-      !isPlainJsonTree(trustedDecisions) ||
+  if (!Array.isArray(plannedCommands) || plannedCommands.length > 212 ||
+      !Array.isArray(trustedDecisions) || trustedDecisions.length > 18 ||
+      !Array.isArray(medicalActions) || medicalActions.length > 36 ||
+      !isPlainJsonTree(plannedCommands) || !isPlainJsonTree(trustedDecisions) ||
       !isPlainJsonTree(medicalActions)) return fail('INVALID_SCHEDULE');
   const phase = completedPhases as number;
   const cutoff = phase * M1_CLOCK_STEP_SECONDS;
   if (!historical(plannedCommands, cutoff, false) ||
       !historical(trustedDecisions, cutoff, false) ||
-      !historical(medicalActions, cutoff, true) ||
-      plannedCommands.length > 212 || trustedDecisions.length > 18 ||
-      medicalActions.length > 36) return fail('INVALID_SCHEDULE');
+      !historical(medicalActions, cutoff, true)) return fail('INVALID_SCHEDULE');
   const simulated = simulateM1V8MedicalPhases(
     prematch, policy, plannedCommands, trustedDecisions, medicalActions,
   );
@@ -188,13 +188,19 @@ export function resumeM1V8PhaseCheckpoint(
     return newCommands.length || newDecisions.length || newMedicalActions.length ?
       fail('MATCH_FINISHED') : { ok: true, checkpoint: verified.checkpoint };
   }
-  if (!isPlainJsonTree(newCommands) || !isPlainJsonTree(newDecisions) ||
-      !isPlainJsonTree(newMedicalActions)) return fail('INVALID_SCHEDULE');
+  if (newCommands.length > 212 || newDecisions.length > 18 ||
+      newMedicalActions.length > 36 || !isPlainJsonTree(newCommands) ||
+      !isPlainJsonTree(newDecisions) || !isPlainJsonTree(newMedicalActions)) return fail('INVALID_SCHEDULE');
   const cutoff = oldPhase * M1_CLOCK_STEP_SECONDS;
   const checks = [after(newCommands, cutoff), after(newDecisions, cutoff),
     after(newMedicalActions, cutoff)];
   if (checks.includes('invalid')) return fail('INVALID_SCHEDULE');
   if (checks.includes('backdated')) return fail('BACKDATED_ACTION');
+  if (verified.checkpoint.plannedCommands.length + newCommands.length > 212 ||
+      verified.checkpoint.trustedDecisions.length + newDecisions.length > 18 ||
+      verified.checkpoint.medicalActions.length + newMedicalActions.length > 36) {
+    return fail('INVALID_SCHEDULE');
+  }
   return createM1V8PhaseCheckpoint(
     prematch, policy, nextCompletedPhases,
     [...(previous.plannedCommands as unknown[]), ...newCommands],

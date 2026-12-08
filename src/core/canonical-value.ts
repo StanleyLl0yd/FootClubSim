@@ -23,7 +23,9 @@ export function sameCanonicalValue(expected: unknown, actual: unknown): boolean 
  * Shared references are allowed; identity is not evidence of validity.
  * This boundary check is not a sandbox for hostile Proxy traps.
  */
-export function sameCanonicalDataValue(expected: unknown, actual: unknown): boolean {
+export function sameCanonicalDataValue(
+  expected: unknown, actual: unknown, requireKeyOrder = false,
+): boolean {
   function compare(left: unknown, right: unknown): boolean {
     if (left === null || typeof left !== 'object') return left === right;
     if (right === null || typeof right !== 'object') return false;
@@ -35,6 +37,7 @@ export function sameCanonicalDataValue(expected: unknown, actual: unknown): bool
           prototype !== Object.prototype && prototype !== null) return false;
     }
     const keys = Object.keys(left);
+    if (requireKeyOrder && Object.keys(right).some((key, index) => key !== keys[index])) return false;
     if (array && (keys.length !== (left as unknown[]).length ||
         (left as unknown[]).length !== (right as unknown[]).length)) return false;
     const keyCount = keys.length + (array ? 1 : 0);

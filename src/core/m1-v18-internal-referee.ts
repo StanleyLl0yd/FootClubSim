@@ -1,7 +1,7 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS,
   startM1Clock, type M1PrematchInput } from './m1-clock.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isPlainJsonTree, snapshotPlainJson } from './plain-json-tree.js';
 import { SeededRng, RNG_VERSION } from './rng.js';
 import { simulateM1V17RefereeMedicalGoalAndHalfTime,
   type M1V17RefereeRun } from './m1-v17-referee-medical-goal-halftime.js';
@@ -19,7 +19,7 @@ export const M1_V18_REFEREE_DOMAIN_SALT = 0x7f4a7c15 as const;
 const FOUL_TRIGGER = 0.2;
 const DIRECT_RED_TRIGGER = 0.06;
 const REFEREE_DRAWS_PER_PHASE = 4 as const;
-const MAX_PREMATCH_BYTES = 10_000_000;
+const MAX_PREMATCH_CODE_UNITS = 10_000_000;
 type Side = 'home' | 'away';
 type Sanction = 'caution' | 'direct-red';
 interface RefereeCommand {
@@ -76,17 +76,11 @@ const fail = (error: M1V18InternalRefereeError):
 export function simulateM1V18InternalReferee(
   prematch: unknown, policy: unknown,
 ): M1V18InternalRefereeRun {
-  if (!isPlainJsonTree(prematch) || !isPlainJsonTree(policy)) {
+  const snapshot = snapshotPlainJson(prematch, MAX_PREMATCH_CODE_UNITS);
+  if (snapshot === null || !isPlainJsonTree(policy)) {
     return fail('INVALID_SOURCE');
   }
-  let input: M1PrematchInput;
-  try {
-    const encoded = JSON.stringify(prematch);
-    if (encoded.length > MAX_PREMATCH_BYTES) return fail('INVALID_SOURCE');
-    input = JSON.parse(encoded) as M1PrematchInput;
-  } catch {
-    return fail('INVALID_SOURCE');
-  }
+  const input = snapshot as M1PrematchInput;
   const gate = startM1Clock(input);
   if (!gate.ok) return fail('INVALID_SOURCE');
   const seed = ((gate.state.rngSeed ^ M1_V18_REFEREE_DOMAIN_SALT) >>> 0)

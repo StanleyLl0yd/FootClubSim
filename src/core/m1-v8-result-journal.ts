@@ -1,4 +1,5 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalValue, sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as exact, isDenseDataArray } from './exact-data-shape.js';
 import { isPlainJsonTree } from './plain-json-tree.js';
 import { generateDoubleRoundRobin, type Fixture } from './fixtures.js';
 import { isStableId } from './identifiers.js';
@@ -80,8 +81,6 @@ export type M1V8RevisionBoundBatchResult =
 const fail = (error: M1V8JournalError): M1V8JournalResult => ({ ok: false, error });
 const rec = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
-const exact = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
 const int = (v: unknown, min: number, max: number): v is number =>
   Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= max;
 
@@ -104,10 +103,10 @@ function fixtureMap(catalog: Catalog): ReadonlyMap<string, Fixture> {
     .flatMap(round => round.fixtures).map(fixture => [fixture.id, fixture]));
 }
 function sourceFromInput(raw: Record<string, unknown>): M1V8JournalSource | null {
-  if (!rec(raw.prematch) || !Array.isArray(raw.plannedCommands) ||
-      raw.plannedCommands.length > 212 ||
-      !Array.isArray(raw.trustedDecisions) || raw.trustedDecisions.length > 18 ||
-      !Array.isArray(raw.medicalActions) || raw.medicalActions.length > 36) {
+  if (!rec(raw.prematch) || !exact(raw.prematch, Object.keys(raw.prematch)) ||
+      !isDenseDataArray(raw.plannedCommands, 212) ||
+      !isDenseDataArray(raw.trustedDecisions, 18) ||
+      !isDenseDataArray(raw.medicalActions, 36)) {
     return null;
   }
   // The complete source pack must never be copied into each fixture result.
@@ -137,7 +136,7 @@ function buildItem(
     source.trustedDecisions, source.medicalActions,
   );
   if (!match.ok || (assertedResult !== undefined &&
-      !sameCanonicalValue(match, assertedResult))) return null;
+      !sameCanonicalDataValue(match, assertedResult))) return null;
   // This exact source has just been fully simulated and any asserted result
   // compared; the internal dossier projection must not simulate it again.
   const attributed = projectM1V8MatchDossierFromVerifiedReplay(
@@ -240,8 +239,8 @@ function applyCheckedM1V8MatchResult(
     return fail('DUPLICATE_COMMAND');
   }
   const prematch = candidate.prematch;
-  const claimedFixture = prematch.fixture;
-  if (!rec(claimedFixture) || !isStableId(claimedFixture.id)) {
+  const claimedFixture: unknown = Object.getOwnPropertyDescriptor(prematch, 'fixture')?.value;
+  if (!rec(claimedFixture) || !isPlainJsonTree(claimedFixture) || !isStableId(claimedFixture.id)) {
     return fail('INVALID_APPLY_COMMAND');
   }
   if (current.results.some(item => item.fixtureId === claimedFixture.id)) {
@@ -250,10 +249,11 @@ function applyCheckedM1V8MatchResult(
   if (candidate.expectedRevision !== current.revision) return fail('STALE_REVISION');
   if (current.revision >= MAX_FIXTURES) return fail('REVISION_LIMIT');
   const fixture = fixtures.get(claimedFixture.id);
-  if (!fixture || !sameCanonicalValue(fixture, claimedFixture)) {
+  if (!fixture || !sameCanonicalDataValue(fixture, claimedFixture)) {
     return fail('UNKNOWN_FIXTURE');
   }
-  if (!sameCanonicalValue(original.catalog, prematch.catalog)) {
+  if (!sameCanonicalDataValue(original.catalog,
+      Object.getOwnPropertyDescriptor(prematch, 'catalog')?.value)) {
     return fail('UNTRUSTED_PACK');
   }
   const source = sourceFromInput(candidate);
@@ -303,8 +303,7 @@ function applyVerifiedM1V8MatchResultBatch(
 export function applyM1V8MatchResultBatch(
   initial: unknown, journal: unknown, requests: unknown,
 ): M1V8JournalResult {
-  if (!Array.isArray(requests) || requests.length < 1 ||
-      requests.length > MAX_BATCH) return fail('INVALID_BATCH');
+  if (!isDenseDataArray(requests, MAX_BATCH) || requests.length < 1) return fail('INVALID_BATCH');
   const original = trusted(initial);
   if (!original) return fail('INVALID_INITIAL_CAREER');
   const fixtures = fixtureMap(original.catalog);
@@ -331,7 +330,6 @@ export function applyM1V8MatchResultBatchAtRevision(
   if (current.revision !== expectedRevision) {
     return { ok: false, error: 'CAS_REVISION_MISMATCH' };
   }
-  if (!Array.isArray(requests) || requests.length < 1 ||
-      requests.length > MAX_BATCH) return fail('INVALID_BATCH');
+  if (!isDenseDataArray(requests, MAX_BATCH) || requests.length < 1) return fail('INVALID_BATCH');
   return applyVerifiedM1V8MatchResultBatch(original, current, requests, fixtures);
 }

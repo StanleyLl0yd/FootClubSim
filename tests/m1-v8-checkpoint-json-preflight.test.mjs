@@ -125,3 +125,34 @@ test('direct source JSON checks still reject aliases and nonenumerable fields', 
   assert.equal(isPlainJsonTree(invisible), false);
   assert.equal(isPlainJsonTree([1, true, null, { nested: 'ok' }]), true);
 });
+
+test('oversized checkpoint schedules fail before recursive row inspection', () => {
+  let inspected = 0;
+  const rows = count => Array.from({ length: count }, () => new Proxy({}, {
+    ownKeys() { inspected++; return []; },
+  }));
+  for (const args of [[rows(213), [], []], [[], rows(19), []], [[], [], rows(37)]]) {
+    assert.deepEqual(create(3, ...args), { ok: false, error: 'INVALID_SCHEDULE' });
+  }
+  const initial = create(2);
+  assert.equal(initial.ok, true);
+  assert.deepEqual(resumeM1V8PhaseCheckpoint(prematch, policy, initial.checkpoint,
+    3, rows(213)), { ok: false, error: 'INVALID_SCHEDULE' });
+  assert.equal(inspected, 0);
+});
+
+test('oversized persisted checkpoint streams are rejected before walking their rows', () => {
+  const initial = create(2);
+  assert.equal(initial.ok, true);
+  let inspected = 0;
+  for (const [field, count] of [['plannedCommands', 213], ['trustedDecisions', 19],
+    ['medicalActions', 37], ['events', 286]]) {
+    const rows = Array.from({ length: count }, () => new Proxy({}, {
+      ownKeys() { inspected++; return []; },
+    }));
+    assert.deepEqual(resumeM1V8PhaseCheckpoint(prematch, policy,
+      { ...initial.checkpoint, [field]: rows }, 3),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+  }
+  assert.equal(inspected, 0);
+});

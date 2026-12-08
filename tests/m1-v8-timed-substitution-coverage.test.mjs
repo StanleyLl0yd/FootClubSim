@@ -134,3 +134,13 @@ test('unchanged v8 execution with no substitutions needs no external timing clai
   assert.equal(result.evidenceGroupCount,0);
   assert.deepEqual(result.result,simulateM1V8MedicalPhases(original,policy,[],[],[]));
 });
+
+test('oversized schedules are rejected before inspecting dossier or command rows', () => {
+  let inspected = 0;
+  const rows = count => Array.from({ length: count }, () => new Proxy({}, {
+    ownKeys() { inspected++; return []; },
+  }));
+  rejection(rows(213), [], 'INVALID_DOSSIER');
+  rejection([], rows(19), 'INVALID_DOSSIER');
+  assert.equal(inspected, 0);
+});

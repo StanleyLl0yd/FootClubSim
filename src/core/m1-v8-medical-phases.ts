@@ -1,5 +1,6 @@
 import { snapshotReplayPrematch } from './match-contracts.js';
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalValue, sameCanonicalDataValue } from './canonical-value.js';
+import { isDenseDataArray } from './exact-data-shape.js';
 import { isStableId } from './identifiers.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput }
   from './m1-clock.js';
@@ -127,8 +128,7 @@ function calculateMedicalPhases(
   prematch = snapshotReplayPrematch(prematch);
   const baseline = simulateM1V7Phases(prematch, policy, plannedCommands, trustedDecisions);
   if (!baseline.ok || !Array.isArray(plannedCommands)) return fail('INVALID_MATCH_SOURCE');
-  if (!Array.isArray(medicalActions) ||
-      medicalActions.length > M1_CLOCK_MAX_EVENTS * 2) return fail('INVALID_MEDICAL_SCHEDULE');
+  if (!isDenseDataArray(medicalActions, M1_CLOCK_MAX_EVENTS * 2)) return fail('INVALID_MEDICAL_SCHEDULE');
   const started = startM1PlayerControl(prematch, policy);
   if (!started.ok) return fail('INVALID_MATCH_SOURCE');
   const input = prematch as M1PrematchInput;
@@ -166,7 +166,7 @@ function calculateMedicalPhases(
   }
   // The sub-checkpoint return is an input to v8's later checkpoint
   // presence, not a second physical transition: v103 records that event.
-  if(!Array.isArray(intraphaseReturns)||intraphaseReturns.length>36)
+  if(!isDenseDataArray(intraphaseReturns,36))
     return fail('INVALID_MEDICAL_SCHEDULE');
   const minuteReturns:Extract<M1V7TemporaryMedicalAction,
     {kind:'treatment-return'}>[]=[];
@@ -368,5 +368,5 @@ export function verifyM1V8MedicalResult(
   const replay = simulateM1V8MedicalPhases(
     prematch, policy, plannedCommands, trustedDecisions, medicalActions,
   );
-  return replay.ok && sameCanonicalValue(replay, candidate);
+  return replay.ok && sameCanonicalDataValue(replay, candidate);
 }

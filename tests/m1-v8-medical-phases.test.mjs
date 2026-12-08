@@ -217,3 +217,21 @@ test('v8 simultaneous medical actions still reject conflicts and ordering defect
     ok: false, error: 'NOT_ON_FIELD',
   });
 });
+
+test('v8 medical schedules and result verification never read accessors', () => {
+  let reads = 0;
+  const getter = () => { reads++; throw new Error('must not read'); };
+  const actions = [departure()];
+  Object.defineProperty(actions, '0', { enumerable: true, get: getter });
+  const hidden = [];
+  Object.defineProperty(hidden, 'extra', { value: true });
+  for (const invalid of [actions, hidden]) {
+    assert.equal(run(invalid).error, 'INVALID_MEDICAL_SCHEDULE');
+  }
+  const replay = run();
+  assert.equal(replay.ok, true);
+  const candidate = { ...replay };
+  Object.defineProperty(candidate, 'report', { enumerable: true, get: getter });
+  assert.equal(verifyM1V8MedicalResult(prematch, policy, [], [], [], candidate), false);
+  assert.equal(reads, 0);
+});

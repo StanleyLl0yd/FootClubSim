@@ -1,4 +1,4 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
 import { isPlainJsonTree } from './plain-json-tree.js';
 import { M1_CLOCK_END_SECONDS, M1_CLOCK_STEP_SECONDS } from './m1-clock.js';
 import { M1_V6_DRAWS_PER_PHASE } from './m1-phases-v6.js';
@@ -69,6 +69,10 @@ export function snapshotM1V8InterruptedMatch(
       (interruptedAtSeconds as number) % M1_CLOCK_STEP_SECONDS !== 0) {
     return fail('INVALID_INTERRUPTION');
   }
+  if (!Array.isArray(commands) || !Array.isArray(trustedDecisions) ||
+      !Array.isArray(medicalActions)) return fail('FUTURE_ACTION');
+  if (commands.length > 212 || trustedDecisions.length > 18 ||
+      medicalActions.length > 36) return fail('INVALID_MATCH_SOURCE');
   // Validate serializable source streams before inspecting elapsedSeconds:
   // invoking getters on an untrusted referee/medical action is forbidden.
   if (!isPlainJsonTree(commands) ||
@@ -132,6 +136,6 @@ export function verifyM1V8InterruptedMatch(
     prematch, policy, commands, trustedDecisions, medicalActions,
     interruptedAtSeconds,
   );
-  return replay.ok && isPlainJsonTree(candidate) &&
-    sameCanonicalValue(replay.prefix, candidate);
+  return replay.ok && sameCanonicalDataValue(replay.prefix, candidate) &&
+    isPlainJsonTree(candidate);
 }

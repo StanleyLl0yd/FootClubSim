@@ -109,3 +109,19 @@ test('medical JSON sources are rejected before hidden metadata is dropped', () =
   assert.deepEqual(attempt([], [], [{ ...caution, bad: Infinity }]),
     { ok: false, error: 'FUTURE_ACTION' });
 });
+
+test('oversized interruption sources and forged candidate streams are bounded before walking rows', () => {
+  let inspected = 0;
+  const rows = count => Array.from({ length: count }, () => new Proxy({}, {
+    ownKeys() { inspected++; return []; },
+  }));
+  for (const args of [[rows(213), [], []], [[], rows(19), []], [[], [], rows(37)]]) {
+    assert.deepEqual(attempt(...args), { ok: false, error: 'INVALID_MATCH_SOURCE' });
+  }
+  assert.deepEqual(attempt(rows(213), [], [], 0),
+    { ok: false, error: 'INVALID_INTERRUPTION' });
+  const result = attempt();
+  assert.equal(result.ok, true);
+  assert.equal(check({ ...result.prefix, events: rows(286) }), false);
+  assert.equal(inspected, 0);
+});

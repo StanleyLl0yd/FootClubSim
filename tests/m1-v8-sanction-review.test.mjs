@@ -194,3 +194,11 @@ test('sanction inspection never mutates source, journal or rulings', () => {
   assert.deepEqual(journal, snapshot);
   assert.deepEqual(orders, prior);
 });
+
+test('v8 sanction review rejects accessor-backed catalog without reads', () => {
+  let reads = 0;
+  const source = { ...currentSource };
+  Object.defineProperty(source, 'catalog', { enumerable: true, get() { reads++; throw new Error('must not read'); } });
+  assert.deepEqual(check(empty.journal, [], source), { ok: false, error: 'INVALID_PREMATCH' });
+  assert.equal(reads, 0);
+});

@@ -207,3 +207,30 @@ test('diagnostic workload bounds cannot be replaced by an accessor after validat
   assert.deepEqual(runM1SyntheticDiagnostics(input, policy, options), { ok: false, error: 'INVALID_PLAN' });
   assert.deepEqual(runM1PairedTacticalDiagnostics(input, input, policy, options), { ok: false, error: 'INVALID_PLAN' });
 });
+
+test('synthetic and paired diagnostics reject root and fixed-source accessors without executing them', () => {
+  const plan = { firstSeed: 1, matchCount: 1 };
+  let invoked = 0;
+  const root = { ...input };
+  Object.defineProperty(root, 'fixture', {
+    enumerable: true, get() { invoked++; return fixture; },
+  });
+  assert.deepEqual(runM1SyntheticDiagnostics(root, policy, plan),
+    { ok: false, error: 'MATCH_FAILED' });
+  assert.deepEqual(runM1PairedTacticalDiagnostics(root, input, policy, plan),
+    { ok: false, error: 'INVALID_PLAN' });
+  const malicious = { ...catalog };
+  Object.defineProperty(malicious, 'extra', {
+    enumerable: true, get() { invoked++; return 'metadata'; },
+  });
+  const plain = { ...catalog, extra: 'metadata' };
+  assert.deepEqual(runM1PairedTacticalDiagnostics({ ...input, catalog: malicious },
+    { ...input, catalog: plain }, policy, plan), { ok: false, error: 'INVALID_PLAN' });
+  assert.equal(invoked, 0);
+  assert.deepEqual(runM1SyntheticDiagnostics({ ...input, rngSeed: 0 }, policy, plan),
+    runM1SyntheticDiagnostics(input, policy, plan));
+  const reordered = Object.fromEntries(Object.entries(input.rosterRules).reverse());
+  assert.deepEqual(runM1PairedTacticalDiagnostics(input,
+    { ...input, rosterRules: reordered }, policy, plan),
+    { ok: false, error: 'INVALID_PLAN' });
+});

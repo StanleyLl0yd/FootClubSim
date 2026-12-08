@@ -141,3 +141,25 @@ test('CLI reports measured synthetic samples and rejects unknown parameters', ()
     ['scripts/m1-v8-mirrored-diagnostics.mjs', '--invalid=1'],
     { stdio: 'pipe' }));
 });
+
+test('mirrored source admission never executes root or nested comparison accessors', () => {
+  let invoked = 0;
+  const root = { ...home };
+  Object.defineProperty(root, 'fixture', {
+    enumerable: true, get() { invoked++; return homeFixture; },
+  });
+  const nested = { ...catalog };
+  Object.defineProperty(nested, 'metadata', {
+    enumerable: true, get() { invoked++; return 'extra'; },
+  });
+  const plain = { ...catalog, metadata: 'extra' };
+  for (const [first, reverse] of [
+    [root, away], [home, { ...away, catalog: nested }],
+    [{ ...home, catalog: nested }, { ...away, catalog: plain }],
+    [{ ...home, catalog: plain }, { ...away, catalog: nested }],
+  ]) assert.deepEqual(runM1V8MirroredHomeAwayDiagnostics(first, reverse,
+    policy, 1, 1), { ok: false, error: 'INVALID_PLAN' });
+  assert.equal(invoked, 0);
+  assert.deepEqual(runM1V8MirroredHomeAwayDiagnostics({ ...home, rngSeed: 0 },
+    { ...away, rngSeed: 0xffffffff }, policy, 1, 1), examine(1, 1));
+});

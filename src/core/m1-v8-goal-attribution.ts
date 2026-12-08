@@ -1,4 +1,4 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalValue, sameCanonicalDataValue } from './canonical-value.js';
 import type { M1PrematchInput } from './m1-clock.js';
 import { M1_V8_ENGINE_VERSION, M1_V8_EVENT_SCHEMA_VERSION,
   simulateM1V8MedicalPhases, type M1V8Result } from './m1-v8-medical-phases.js';
@@ -66,7 +66,7 @@ export function deriveM1VerifiedV8GoalAttribution(
   const replay = simulateM1V8MedicalPhases(
     prematch, policy, commands, decisions, medical,
   );
-  if (!replay.ok || !sameCanonicalValue(replay, candidate)) {
+  if (!replay.ok || !sameCanonicalDataValue(replay, candidate)) {
     return { ok: false, error: 'INVALID_MATCH_SOURCE' };
   }
   return projectM1V8GoalAttributionFromVerifiedReplay(

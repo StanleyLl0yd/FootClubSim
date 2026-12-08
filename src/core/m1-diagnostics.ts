@@ -1,4 +1,6 @@
-import type { M1PrematchInput } from './m1-clock.js';
+import { startM1Clock, type M1PrematchInput } from './m1-clock.js';
+import { hasExactDataKeys } from './exact-data-shape.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
 import { M1_ACTION_ENGINE_VERSION, simulateM1SyntheticPhases } from './m1-phases.js';
 import { RNG_VERSION } from './rng.js';
 
@@ -111,6 +113,11 @@ class SampleMean {
   }
 }
 
+function dataPrematch(value: unknown): value is M1PrematchInput {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+    hasExactDataKeys(value as Record<string, unknown>, Object.keys(value));
+}
+
 function readPlan(options: M1DiagnosticOptions): M1DiagnosticOptions | null {
   if (!options || typeof options !== 'object') return null;
   const firstSeed: unknown = Object.getOwnPropertyDescriptor(options, 'firstSeed')?.value;
@@ -134,6 +141,7 @@ export function runM1SyntheticDiagnostics(
   const plan = readPlan(options);
   if (!plan) return { ok: false, error: 'INVALID_PLAN' };
   options = plan;
+  if (!dataPrematch(prematch)) return { ok: false, error: 'MATCH_FAILED' };
   const goalsMean = new SampleMean(), shotsMean = new SampleMean();
   const targetMean = new SampleMean(), xgMean = new SampleMean();
   const buckets = Array.from({ length: 10 }, () => ({
@@ -261,8 +269,10 @@ export function runM1PairedTacticalDiagnostics(
     'schemaVersion', 'engineVersion', 'rulesPackId', 'rulesPackVersion',
     'fixture', 'catalog', 'homeLineup', 'awayLineup', 'rosterRules', 'rngAlgorithmVersion',
   ] as const;
-  if (!baseline || !variant || fixedKeys.some(key =>
-    JSON.stringify(baseline[key]) !== JSON.stringify(variant[key]))) {
+  if (!dataPrematch(baseline) || !dataPrematch(variant) ||
+      !startM1Clock({ ...baseline, rngSeed: options.firstSeed }).ok ||
+      !startM1Clock({ ...variant, rngSeed: options.firstSeed }).ok ||
+      fixedKeys.some(key => !sameCanonicalDataValue(baseline[key], variant[key], true))) {
     return { ok: false, error: 'INVALID_PLAN' };
   }
   const homeShots = new SampleMean(), homeGoals = new SampleMean();

@@ -94,3 +94,13 @@ test('bounded seed plan rejects invalid and overflowing diagnostic ranges', () =
   assert.deepEqual(run({ firstSeed: 2, matchCount: 1 }, Array(19).fill({})),
     { ok: false, error: 'INVALID_PLAN' });
 });
+
+test('diagnostic workload bounds reject getter-backed seed plans without evaluation', () => {
+  let reads = 0;
+  for (const key of ['firstSeed', 'matchCount']) {
+    const plan = Object.defineProperty({ firstSeed: 1, matchCount: 1 }, key,
+      { enumerable: true, get() { reads++; throw new Error('unexpected getter'); } });
+    assert.deepEqual(run(plan), { ok: false, error: 'INVALID_PLAN' });
+  }
+  assert.equal(reads, 0);
+});

@@ -131,3 +131,14 @@ test('forged candidate, altered trusted chronology and unsupported rulings fail 
     [], [{ ...pen('bad', 300, 'retake') }], match),
   { ok: false, error: 'INVALID_MATCH_SOURCE' });
 });
+
+test('v7 attribution rejects replay accessors without reading them', () => {
+  const match = simulateM1V7Phases(prematch, policy, [], []);
+  assert.equal(match.ok, true);
+  let reads = 0;
+  const candidate = Object.defineProperty({ ...match }, 'report',
+    { enumerable: true, get() { reads++; throw new Error('unexpected getter'); } });
+  assert.deepEqual(deriveM1VerifiedV7AppearanceReport(prematch, policy, [], [], candidate),
+    { ok: false, error: 'INVALID_MATCH_SOURCE' });
+  assert.equal(reads, 0);
+});

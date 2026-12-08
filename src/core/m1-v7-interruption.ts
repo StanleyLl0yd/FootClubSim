@@ -1,4 +1,4 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
 import { isPlainJsonItemArray } from './plain-json-tree.js';
 import { M1_CLOCK_END_SECONDS, M1_CLOCK_STEP_SECONDS } from './m1-clock.js';
 import { M1_V6_DRAWS_PER_PHASE, M1_V6_MAX_COMMANDS } from './m1-phases-v6.js';
@@ -108,5 +108,5 @@ export function verifyM1V7InterruptedMatch(
   const replay = snapshotM1V7InterruptedMatch(
     prematch, policy, commands, trustedDecisions, interruptedAtSeconds,
   );
-  return replay.ok && sameCanonicalValue(replay.prefix, candidate);
+  return replay.ok && sameCanonicalDataValue(replay.prefix, candidate);
 }

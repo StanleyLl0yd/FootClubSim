@@ -1,4 +1,4 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
 import { deriveM1VerifiedV6AppearanceReport,
   type M1V6Appearance, type M1V6AppearanceReport } from './m1-v6-appearance-report.js';
 import { M1_V7_ENGINE_VERSION, M1_V7_EVENT_SCHEMA_VERSION,
@@ -53,7 +53,7 @@ export function deriveM1VerifiedV7AppearanceReport(
   trustedDecisions: unknown, candidate: unknown,
 ): M1V7AppearanceResult {
   const replay = simulateM1V7Phases(prematch, policy, plannedCommands, trustedDecisions);
-  if (!replay.ok || !sameCanonicalValue(replay, candidate)) {
+  if (!replay.ok || !sameCanonicalDataValue(replay, candidate)) {
     return { ok: false, error: 'INVALID_MATCH_SOURCE' };
   }
   const base = deriveM1VerifiedV6AppearanceReport(

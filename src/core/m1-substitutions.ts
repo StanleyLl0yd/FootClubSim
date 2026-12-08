@@ -1,5 +1,7 @@
 import { isStableId } from './identifiers.js';
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as exact } from './exact-data-shape.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import {
   startM1ControlledMatch, type M1Sides, type M1TeamAuthority,
 } from './m1-control.js';
@@ -75,13 +77,11 @@ const RAW_COMMAND = [
 const STATE_KEYS = ['schemaVersion', 'rulesId', 'clock', 'authority', 'teams', 'commands'] as const;
 const rec = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const exact = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
 const fail = (error: M1SubstitutionError): M1SubstitutionResult => ({ ok: false, error });
 function readActor(v: unknown): CareerActor | null {
   if (!rec(v)) return null;
-  if (v.kind === 'player' && exact(v, ['kind'])) return { kind: 'player' };
-  if (v.kind === 'staff' && exact(v, ['kind', 'staffId']) && isStableId(v.staffId)) {
+  if (exact(v, ['kind']) && v.kind === 'player') return { kind: 'player' };
+  if (exact(v, ['kind', 'staffId']) && v.kind === 'staff' && isStableId(v.staffId)) {
     return { kind: 'staff', staffId: v.staffId };
   }
   return null;
@@ -200,10 +200,11 @@ function verified(
   if (!rec(unknownState) || !exact(unknownState, STATE_KEYS) ||
       unknownState.schemaVersion !== M1_SUBSTITUTION_SCHEMA_VERSION ||
       unknownState.rulesId !== M1_RPL_NORMAL_SUBSTITUTION_RULES_ID ||
-      !rec(unknownState.clock) || !Array.isArray(unknownState.commands) ||
-      unknownState.commands.length > M1_MAX_SUBSTITUTION_RECORDS ||
-      !Number.isInteger(unknownState.clock.elapsedSeconds)) return null;
-  const end = unknownState.clock.elapsedSeconds as number;
+      !rec(unknownState.clock) ||
+      !isPlainJsonItemArray(unknownState.commands, M1_MAX_SUBSTITUTION_RECORDS)) return null;
+  const elapsed: unknown = Object.getOwnPropertyDescriptor(unknownState.clock, 'elapsedSeconds')?.value;
+  if (!Number.isInteger(elapsed)) return null;
+  const end = elapsed as number;
   if (end < 0 || end > M1_CLOCK_END_SECONDS || end % M1_CLOCK_STEP_SECONDS !== 0) return null;
   const initial = startM1SubstitutionMatch(prematch, policy);
   if (!initial.ok) return null;
@@ -227,7 +228,7 @@ function verified(
     }
   }
   if (index !== unknownState.commands.length ||
-      !sameCanonicalValue(current, unknownState)) return null;
+      !sameCanonicalDataValue(current, unknownState)) return null;
   return current;
 }
 

@@ -254,3 +254,14 @@ test('competition-specific on-field foreigner cap is rechecked after each accept
   }), 'FOREIGNER_CAP');
   assert.equal(state.teams.home.normalUsed, 1);
 });
+
+test('substitution admission rejects getters and hidden replay fields', () => {
+  const state = go(kickoff(), 300);
+  const claim = command(state);
+  Object.defineProperty(claim.actor, 'kind', { enumerable: true, get() { throw Error('getter invoked'); } });
+  reject(submitM1NormalSubstitution(input, policy, state, claim), 'INVALID_COMMAND');
+  const saved = requireSuccess(submitM1NormalSubstitution(input, policy, state, command(state)));
+  const commands = [...saved.commands];
+  Object.defineProperty(commands, 'extra', { value: true });
+  reject(advanceM1SubstitutionMatch(input, policy, { ...saved, commands }), 'INVALID_STATE');
+});

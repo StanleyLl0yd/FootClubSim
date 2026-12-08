@@ -104,3 +104,17 @@ test('diagnostic workload bounds reject getter-backed seed plans without evaluat
   }
   assert.equal(reads, 0);
 });
+
+test('prematch getters never execute when diagnostic seeds replace source seed', () => {
+  let invoked = 0;
+  const raw = { ...source };
+  Object.defineProperty(raw, 'fixture', {
+    enumerable: true, get() { invoked++; return fixture; },
+  });
+  const plan = { firstSeed: 1, matchCount: 1 };
+  assert.deepEqual(runM1V7SyntheticDiagnostics(raw, policy, plan),
+    { ok: false, error: 'MATCH_FAILED' });
+  assert.equal(invoked, 0);
+  assert.deepEqual(runM1V7SyntheticDiagnostics({ ...source, rngSeed: 0 }, policy, plan),
+    run(plan));
+});

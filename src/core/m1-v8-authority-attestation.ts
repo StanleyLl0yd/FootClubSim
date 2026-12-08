@@ -76,7 +76,7 @@ function validContext(value: unknown): value is M1V8AuthorityContext {
     (value.expectedRevision as number) < 240;
 }
 function validStream(value: unknown, max: number): value is readonly unknown[] {
-  return isPlainJsonTree(value) && Array.isArray(value) && value.length <= max;
+  return Array.isArray(value) && value.length <= max && isPlainJsonTree(value);
 }
 function validKey(key: unknown): key is CryptoKey {
   try {
@@ -111,6 +111,7 @@ export async function verifyM1V8AuthorityAttestation(
       !exact(envelope, ENVELOPE_KEYS) ||
       envelope.schemaVersion !== M1_V8_AUTHORITY_ATTESTATION_SCHEMA ||
       typeof envelope.payload !== 'string' ||
+      envelope.payload.length === 0 || envelope.payload.length > MAX_SIGNED_BYTES ||
       typeof envelope.signature !== 'string' ||
       !/^[A-Za-z0-9_-]{86}$/.test(envelope.signature)) {
     return error('INVALID_ENVELOPE');

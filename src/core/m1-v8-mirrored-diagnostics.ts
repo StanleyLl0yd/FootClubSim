@@ -1,7 +1,8 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys } from './exact-data-shape.js';
 import { generateDoubleRoundRobin } from './fixtures.js';
 import type { M1Mean } from './m1-diagnostics.js';
-import type { M1PrematchInput } from './m1-clock.js';
+import { startM1Clock, type M1PrematchInput } from './m1-clock.js';
 import { M1_V8_ENGINE_VERSION, M1_V8_EVENT_SCHEMA_VERSION,
   simulateM1V8MedicalPhases } from './m1-v8-medical-phases.js';
 import { RNG_VERSION } from './rng.js';
@@ -86,17 +87,17 @@ function paired(first: unknown, reverse: unknown): boolean {
       first.fixture.homeClubId !== reverse.fixture.awayClubId ||
       first.fixture.awayClubId !== reverse.fixture.homeClubId ||
       first.fixture.id === reverse.fixture.id ||
-      !sameCanonicalValue(first.catalog, reverse.catalog) ||
-      !sameCanonicalValue(first.rosterRules, reverse.rosterRules) ||
+      !sameCanonicalDataValue(first.catalog, reverse.catalog) ||
+      !sameCanonicalDataValue(first.rosterRules, reverse.rosterRules) ||
       first.schemaVersion !== reverse.schemaVersion ||
       first.engineVersion !== reverse.engineVersion ||
       first.rulesPackId !== reverse.rulesPackId ||
       first.rulesPackVersion !== reverse.rulesPackVersion ||
       first.rngAlgorithmVersion !== reverse.rngAlgorithmVersion ||
-      !sameCanonicalValue(first.homeLineup, reverse.awayLineup) ||
-      !sameCanonicalValue(first.awayLineup, reverse.homeLineup) ||
-      !sameCanonicalValue(first.homeTactics, reverse.awayTactics) ||
-      !sameCanonicalValue(first.awayTactics, reverse.homeTactics) ||
+      !sameCanonicalDataValue(first.homeLineup, reverse.awayLineup) ||
+      !sameCanonicalDataValue(first.awayLineup, reverse.homeLineup) ||
+      !sameCanonicalDataValue(first.homeTactics, reverse.awayTactics) ||
+      !sameCanonicalDataValue(first.awayTactics, reverse.homeTactics) ||
       !rec(first.catalog) || !Array.isArray(first.catalog.clubs) ||
       !first.catalog.clubs.every(c => rec(c) && typeof c.id === 'string')) {
     return false;
@@ -105,8 +106,8 @@ function paired(first: unknown, reverse: unknown): boolean {
     const calendar = generateDoubleRoundRobin(
       first.catalog.clubs.map(c => c.id as string),
     ).flatMap(round => round.fixtures);
-    return calendar.some(f => sameCanonicalValue(f, first.fixture)) &&
-      calendar.some(f => sameCanonicalValue(f, reverse.fixture));
+    return calendar.some(f => sameCanonicalDataValue(f, first.fixture)) &&
+      calendar.some(f => sameCanonicalDataValue(f, reverse.fixture));
   } catch {
     return false;
   }
@@ -120,9 +121,14 @@ export function runM1V8MirroredHomeAwayDiagnostics(
   if (!Number.isSafeInteger(firstSeed) || firstSeed < 1 ||
       !Number.isSafeInteger(pairCount) || pairCount < 1 ||
       pairCount > 10000 || firstSeed + pairCount - 1 > 0xffffffff ||
+      !rec(first) || !rec(reverse) ||
+      !hasExactDataKeys(first, Object.keys(first)) ||
+      !hasExactDataKeys(reverse, Object.keys(reverse)) ||
+      !startM1Clock({ ...first, rngSeed: firstSeed }).ok ||
+      !startM1Clock({ ...reverse, rngSeed: firstSeed }).ok ||
       !paired(first, reverse)) return { ok: false, error: 'INVALID_PLAN' };
-  const home = first as M1PrematchInput;
-  const away = reverse as M1PrematchInput;
+  const home = first as unknown as M1PrematchInput;
+  const away = reverse as unknown as M1PrematchInput;
   const goals = new SampleMean();
   const homeDifference = new SampleMean();
   const firstClubDifference = new SampleMean();

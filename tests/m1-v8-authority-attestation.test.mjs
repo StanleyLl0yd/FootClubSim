@@ -166,3 +166,15 @@ test('asynchronous signature verification returns the originally checked scope',
     decisionsCount: 1, medicalActionsCount: 1,
   });
 });
+
+test('oversized streams are rejected before walking their rows; payload limit remains UTF-8 bytes', async () => {
+  const envelope = await signed();
+  let inspected = 0;
+  const oversized = Array.from({ length: 19 }, () => new Proxy({}, {
+    ownKeys() { inspected++; return []; },
+  }));
+  rejected(await verify(envelope, challenge(), oversized), 'INVALID_SOURCE');
+  assert.equal(inspected, 0);
+  rejected(await verify({ ...envelope, payload: 'x'.repeat(131073) }), 'INVALID_ENVELOPE');
+  rejected(await verify({ ...envelope, payload: 'é'.repeat(65537) }), 'INVALID_ENVELOPE');
+});

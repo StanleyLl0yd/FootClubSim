@@ -70,12 +70,9 @@ export function simulateM1V8WithTimedSubstitutionCoverage(
 ): M1V8TimedSubstitutionExecution {
   const started = startM1Clock(prematch);
   if (!started.ok) return bad('INVALID_PREMATCH');
-  if (!isPlainJsonTree(plannedCommands) ||
-      !Array.isArray(plannedCommands) ||
-      plannedCommands.length > 212 ||
-      !isPlainJsonTree(timingDossiers) ||
-      !Array.isArray(timingDossiers) ||
-      timingDossiers.length > 18) return bad('INVALID_DOSSIER');
+  if (!Array.isArray(plannedCommands) || plannedCommands.length > 212 ||
+      !Array.isArray(timingDossiers) || timingDossiers.length > 18 ||
+      !isPlainJsonTree(plannedCommands) || !isPlainJsonTree(timingDossiers)) return bad('INVALID_DOSSIER');
   const substitutions = new Map<string, Command[]>();
   let number = 0;
   for (const input of plannedCommands) {

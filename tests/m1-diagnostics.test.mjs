@@ -192,6 +192,18 @@ test('paired scenarios must share the same protected fixture/catalog/lineup', ()
   );
   const malformed = { ...input, homeTactics: { ...input.homeTactics, tempo: 101 } };
   assert.deepEqual(
+    runM1PairedTacticalDiagnostics(input, { ...extra, homeTactics: malformed.homeTactics }, policy, opts),
+    { ok: false, error: 'INVALID_PLAN' },
+  );
+  assert.deepEqual(
+    runM1PairedTacticalDiagnostics(malformed, malformed, policy, opts),
+    { ok: false, error: 'MATCH_FAILED' },
+  );
+  assert.deepEqual(
+    runM1PairedTacticalDiagnostics(input, { ...input, homeTactics: null }, policy, opts),
+    { ok: false, error: 'MATCH_FAILED' },
+  );
+  assert.deepEqual(
     runM1PairedTacticalDiagnostics(input, malformed, policy, opts),
     { ok: false, error: 'MATCH_FAILED' },
   );
@@ -206,4 +218,37 @@ test('diagnostic workload bounds cannot be replaced by an accessor after validat
   Object.defineProperty(options, 'matchCount', { enumerable: true, get() { throw Error('getter invoked'); } });
   assert.deepEqual(runM1SyntheticDiagnostics(input, policy, options), { ok: false, error: 'INVALID_PLAN' });
   assert.deepEqual(runM1PairedTacticalDiagnostics(input, input, policy, options), { ok: false, error: 'INVALID_PLAN' });
+});
+
+test('synthetic and paired diagnostics reject root and fixed-source accessors without executing them', () => {
+  const plan = { firstSeed: 1, matchCount: 1 };
+  let invoked = 0;
+  const root = { ...input };
+  Object.defineProperty(root, 'fixture', {
+    enumerable: true, get() { invoked++; return fixture; },
+  });
+  assert.deepEqual(runM1SyntheticDiagnostics(root, policy, plan),
+    { ok: false, error: 'MATCH_FAILED' });
+  assert.deepEqual(runM1PairedTacticalDiagnostics(root, input, policy, plan),
+    { ok: false, error: 'INVALID_PLAN' });
+  const malicious = { ...catalog };
+  Object.defineProperty(malicious, 'extra', {
+    enumerable: true, get() { invoked++; return 'metadata'; },
+  });
+  const plain = { ...catalog, extra: 'metadata' };
+  assert.deepEqual(runM1PairedTacticalDiagnostics({ ...input, catalog: malicious },
+    { ...input, catalog: plain }, policy, plan), { ok: false, error: 'INVALID_PLAN' });
+  const tactics = { ...input.homeTactics };
+  Object.defineProperty(tactics, 'tempo', {
+    enumerable: true, get() { invoked++; return 50; },
+  });
+  assert.deepEqual(runM1PairedTacticalDiagnostics(input, { ...input, homeTactics: tactics },
+    policy, plan), { ok: false, error: 'MATCH_FAILED' });
+  assert.equal(invoked, 0);
+  assert.deepEqual(runM1SyntheticDiagnostics({ ...input, rngSeed: 0 }, policy, plan),
+    runM1SyntheticDiagnostics(input, policy, plan));
+  const reordered = Object.fromEntries(Object.entries(input.rosterRules).reverse());
+  assert.deepEqual(runM1PairedTacticalDiagnostics(input,
+    { ...input, rosterRules: reordered }, policy, plan),
+    { ok: false, error: 'INVALID_PLAN' });
 });

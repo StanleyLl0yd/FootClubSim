@@ -135,3 +135,21 @@ test('medical event insertion alone is not reported as a changed shot ledger', (
   assert.equal(result.report.shotLedgerChanged.count, 0);
   assert.equal(result.report.changedScoreline.count, 0);
 });
+
+test('diagnostic options and prematch root accessors never execute', () => {
+  let invoked = 0;
+  const options = { firstSeed: 1, matchCount: 1 };
+  Object.defineProperty(options, 'firstSeed', {
+    enumerable: true, get() { invoked++; return 1; },
+  });
+  assert.deepEqual(run(options), { ok: false, error: 'INVALID_PLAN' });
+  const source = { ...prematch };
+  Object.defineProperty(source, 'fixture', {
+    enumerable: true, get() { invoked++; return fixture; },
+  });
+  assert.deepEqual(runM1V8PairedMedicalDiagnostics(source, policy,
+    { firstSeed: 1, matchCount: 1 }, medical()), { ok: false, error: 'MATCH_FAILED' });
+  assert.equal(invoked, 0);
+  assert.equal(runM1V8PairedMedicalDiagnostics({ ...prematch, rngSeed: 0 },
+    policy, { firstSeed: 1, matchCount: 1 }, medical()).ok, true);
+});

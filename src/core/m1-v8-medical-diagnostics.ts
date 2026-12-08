@@ -2,6 +2,7 @@ import { sameCanonicalValue } from './canonical-value.js';
 import { m1Wilson95, type M1DiagnosticOptions, type M1Mean, type M1Rate }
   from './m1-diagnostics.js';
 import type { M1PrematchInput } from './m1-clock.js';
+import { hasExactDataKeys } from './exact-data-shape.js';
 import { M1_V8_ENGINE_VERSION, M1_V8_EVENT_SCHEMA_VERSION,
   simulateM1V8MedicalPhases } from './m1-v8-medical-phases.js';
 import { RNG_VERSION } from './rng.js';
@@ -78,13 +79,21 @@ export function runM1V8PairedMedicalDiagnostics(
   prematch: M1PrematchInput, policy: unknown,
   options: M1DiagnosticOptions, medicalActions: unknown,
 ): M1V8PairedMedicalResult {
-  if (!options || !Number.isSafeInteger(options.firstSeed) ||
-      !Number.isSafeInteger(options.matchCount) ||
-      options.firstSeed < 1 || options.matchCount < 1 ||
-      options.matchCount > 10000 ||
-      options.firstSeed + options.matchCount - 1 > 0xffffffff ||
+  const firstSeed: unknown = options && typeof options === 'object' ?
+    Object.getOwnPropertyDescriptor(options, 'firstSeed')?.value : undefined;
+  const matchCount: unknown = options && typeof options === 'object' ?
+    Object.getOwnPropertyDescriptor(options, 'matchCount')?.value : undefined;
+  if (typeof firstSeed !== 'number' || typeof matchCount !== 'number' ||
+      !Number.isSafeInteger(firstSeed) || !Number.isSafeInteger(matchCount) ||
+      firstSeed < 1 || matchCount < 1 || matchCount > 10000 ||
+      firstSeed + matchCount - 1 > 0xffffffff ||
       !Array.isArray(medicalActions) || medicalActions.length === 0 ||
       medicalActions.length > 36) return { ok: false, error: 'INVALID_PLAN' };
+  options = { firstSeed, matchCount };
+  if (!prematch || typeof prematch !== 'object' || Array.isArray(prematch) ||
+      !hasExactDataKeys(prematch as unknown as Record<string, unknown>, Object.keys(prematch))) {
+    return { ok: false, error: 'MATCH_FAILED' };
+  }
   const means = {
     homeGoals: new Mean(), awayGoals: new Mean(),
     totalShots: new Mean(), openPlayXg: new Mean(),

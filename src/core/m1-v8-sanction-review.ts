@@ -1,4 +1,4 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
 import { admitM1ConfirmedSuspensions, type M1ConfirmedSuspension }
   from './m1-confirmed-suspensions.js';
 import type { M1PrematchInput } from './m1-clock.js';
@@ -58,8 +58,8 @@ export function reconcileM1V8ConfirmedSanctions(
   const checked = validateM1V8MatchJournal(initial, journal);
   if (!checked.ok) return fail('INVALID_JOURNAL');
   if (!rec(initial) || !rec(prematch) ||
-      !sameCanonicalValue((initial as unknown as InitialCareerSave).catalog,
-        prematch.catalog)) return fail('INVALID_PREMATCH');
+      !sameCanonicalDataValue((initial as unknown as InitialCareerSave).catalog,
+        Object.getOwnPropertyDescriptor(prematch, 'catalog')?.value)) return fail('INVALID_PREMATCH');
   const admitted = admitM1ConfirmedSuspensions(prematch, confirmedRulings);
   if (!admitted.ok && admitted.error !== 'SUSPENDED_PLAYER') {
     return fail(admitted.error === 'INVALID_PREMATCH' ||

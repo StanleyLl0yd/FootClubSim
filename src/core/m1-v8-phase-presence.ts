@@ -1,4 +1,4 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalValue, sameCanonicalDataValue } from './canonical-value.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput }
   from './m1-clock.js';
 import { M1_V8_ENGINE_VERSION, M1_V8_EVENT_SCHEMA_VERSION,
@@ -62,7 +62,7 @@ export function deriveM1VerifiedV8PhasePresence(
   const replay = simulateM1V8MedicalPhases(
     prematch, policy, commands, decisions, medical,
   );
-  if (!replay.ok || !sameCanonicalValue(replay, candidate)) {
+  if (!replay.ok || !sameCanonicalDataValue(replay, candidate)) {
     return { ok: false, error: 'INVALID_MATCH_SOURCE' };
   }
   return projectM1V8PhasePresenceFromVerifiedReplay(

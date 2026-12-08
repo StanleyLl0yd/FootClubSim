@@ -458,3 +458,30 @@ test('reconciliation does not trust IDs alone or corrupted/older histories', () 
   assert.deepEqual(reconcileM1V8UncertainCommit(
     career, completed, -1, [first]), { ok: false, error: 'INVALID_REQUEST' });
 });
+
+test('direct v8 apply rejects accessor-backed inputs and non-data batch slots', () => {
+  const valid = request(fixtures[0], 0);
+  const journal = empty();
+  let reads = 0;
+  const getter = () => { reads++; throw new Error('must not read'); };
+  const outer = { ...valid };
+  Object.defineProperty(outer, 'result', { enumerable: true, get: getter });
+  failed(applyM1V8MatchResult(career, journal, outer), 'INVALID_APPLY_COMMAND');
+  for (const [key, error] of [['fixture', 'INVALID_APPLY_COMMAND'], ['catalog', 'UNTRUSTED_PACK'], ['extra', 'INVALID_APPLY_COMMAND']]) {
+    const source = { ...valid.prematch };
+    Object.defineProperty(source, key, { enumerable: true, get: getter });
+    failed(applyM1V8MatchResult(career, journal, { ...valid, prematch: source }), error);
+  }
+  const result = { ...valid.result };
+  Object.defineProperty(result, 'report', { enumerable: true, get: getter });
+  failed(applyM1V8MatchResult(career, journal, { ...valid, result }), 'INVALID_MATCH_RESULT');
+  const batch = [valid];
+  Object.defineProperty(batch, '0', { enumerable: true, get: getter });
+  const hidden = [valid];
+  Object.defineProperty(hidden, 'extra', { value: true });
+  for (const invalid of [batch, hidden]) {
+    failed(applyM1V8MatchResultBatch(career, journal, invalid), 'INVALID_BATCH');
+    failed(applyM1V8MatchResultBatchAtRevision(career, journal, 0, invalid), 'INVALID_BATCH');
+  }
+  assert.equal(reads, 0);
+});

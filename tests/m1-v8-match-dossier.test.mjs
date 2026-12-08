@@ -216,3 +216,21 @@ test('shared verified replay equals two independently verified public projection
     }
   }
 });
+
+test('public v8 replay projections reject accessor-backed candidates without reads', () => {
+  const replay = simulateM1V8MedicalPhases(prematch, policy, [], [], []);
+  assert.equal(replay.ok, true);
+  let reads = 0;
+  const getter = () => { reads++; throw new Error('must not read'); };
+  const candidate = { ...replay };
+  Object.defineProperty(candidate, 'report', { enumerable: true, get: getter });
+  for (const derive of [deriveM1VerifiedV8MatchDossier, deriveM1VerifiedV8GoalAttribution, deriveM1VerifiedV8PhasePresence]) {
+    assert.deepEqual(derive(prematch, policy, [], [], [], candidate), { ok: false, error: 'INVALID_MATCH_SOURCE' });
+  }
+  const good = deriveM1VerifiedV8MatchDossier(prematch, policy, [], [], [], replay);
+  assert.equal(good.ok, true);
+  const dossier = { ...good.dossier };
+  Object.defineProperty(dossier, 'match', { enumerable: true, get: getter });
+  assert.equal(verifyM1V8MatchDossier(prematch, policy, [], [], [], replay, dossier), false);
+  assert.equal(reads, 0);
+});

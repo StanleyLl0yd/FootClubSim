@@ -1,5 +1,7 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { isStableId } from './identifiers.js';
+import { hasExactDataKeys, isDenseDataArray } from './exact-data-shape.js';
+import { readM1JournalInitialCareer } from './m1-result-journal.js';
 import {
   applyM1V32ExposureBatch, validateM1V32ExposureJournal,
 } from './m1-v32-causal-medical-journal.js';
@@ -47,27 +49,28 @@ const rec=(v:unknown):v is Record<string,unknown> =>
 export function reviewM1V45PotentialCAS(
   initialCareer:unknown,journalCandidate:unknown,claimCandidate:unknown,
 ):M1V45ReviewResult {
-  if(!isPlainJsonTree(claimCandidate)||!rec(claimCandidate)||
-      Object.keys(claimCandidate).length!==KEYS.length||
-      !KEYS.every(k=>Object.hasOwn(claimCandidate,k))||
+  if(!rec(claimCandidate)||!hasExactDataKeys(claimCandidate,KEYS)||
       claimCandidate.schemaVersion!==M1_V45_REVIEW_SCHEMA||
       !isStableId(claimCandidate.careerId)||
       !Number.isSafeInteger(claimCandidate.expectedRevision)||
       (claimCandidate.expectedRevision as number)<0||
       (claimCandidate.expectedRevision as number)>240||
-      !Array.isArray(claimCandidate.requests)||
+      !isDenseDataArray(claimCandidate.requests,16)||
       claimCandidate.requests.length<1||
-      claimCandidate.requests.length>16||
       (claimCandidate.expectedRevision as number)+
-        claimCandidate.requests.length>240)return invalid('INVALID_CLAIM');
-
-  const journal=validateM1V32ExposureJournal(
-    initialCareer,journalCandidate);
-  if(!journal.ok)return invalid('CORRUPTED_HISTORY');
-  if(journal.journal.careerId!==claimCandidate.careerId)
-    return invalid('INVALID_CLAIM');
+        claimCandidate.requests.length>240||
+      !isPlainJsonTree(claimCandidate))return invalid('INVALID_CLAIM');
   const expectedRevision=claimCandidate.expectedRevision as number;
-  const commandCount=claimCandidate.requests.length;
+  const careerId=claimCandidate.careerId;
+  let requests:readonly unknown[];
+  try { requests=structuredClone(claimCandidate.requests); }
+  catch { return invalid('INVALID_CLAIM'); }
+  const commandCount=requests.length;
+  const original=readM1JournalInitialCareer(initialCareer);
+  const journal=validateM1V32ExposureJournal(original,journalCandidate);
+  if(!journal.ok)return invalid('CORRUPTED_HISTORY');
+  if(journal.journal.careerId!==careerId)
+    return invalid('INVALID_CLAIM');
   const current=journal.journal;
   if(current.revision<expectedRevision)
     return statusResult('DIVERGENT_HISTORY',current.careerId,
@@ -77,7 +80,7 @@ export function reviewM1V45PotentialCAS(
     results:current.results.slice(0,expectedRevision),
   };
   const expected=applyM1V32ExposureBatch(
-    initialCareer,baseline,claimCandidate.requests,expectedRevision);
+    original,baseline,requests,expectedRevision);
   if(!expected.ok)return invalid('INVALID_SOURCE');
 
   if(current.revision===expectedRevision)

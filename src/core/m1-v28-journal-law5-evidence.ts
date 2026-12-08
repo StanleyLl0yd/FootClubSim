@@ -1,5 +1,5 @@
 import { isStableId } from './identifiers.js';
-import { snapshotPlainJson } from './plain-json-tree.js';
+import { isPlainJsonTree, snapshotPlainJson } from './plain-json-tree.js';
 import { validateM1V26ExposureJournal }
   from './m1-v26-exposure-journal.js';
 import { inspectM1V25GeneratedFoulLaw5Evidence,
@@ -65,12 +65,12 @@ export function inspectM1V28JournalBoundLaw5Evidence(
   expectedRevision: unknown, fixtureId: unknown,
   claim: unknown, incidentId: unknown,
 ): M1V28JournalLaw5Review {
-  const asserted = snapshotPlainJson(claim, 8192);
   if (!Number.isSafeInteger(expectedRevision) ||
       (expectedRevision as number) < 0 ||
       (expectedRevision as number) > 240 ||
       !isStableId(fixtureId) || !isStableId(incidentId) ||
-      (asserted === null && claim !== null)) return fail('INVALID_REVIEW_SCOPE');
+      !isPlainJsonTree(claim)) return fail('INVALID_REVIEW_SCOPE');
+  const asserted = snapshotPlainJson(claim, 8192);
 
   const original = readM1JournalInitialCareer(initial);
   if (!original) return fail('INVALID_INITIAL_CAREER');

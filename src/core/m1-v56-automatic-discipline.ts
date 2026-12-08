@@ -1,10 +1,10 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {generateDoubleRoundRobin} from './fixtures.js';
-import {isPlainJsonTree} from './plain-json-tree.js';
+import {snapshotPlainJson} from './plain-json-tree.js';
 import {startM1Clock, type M1PrematchInput} from './m1-clock.js';
 import {validateM1V32ExposureJournal}
   from './m1-v32-causal-medical-journal.js';
-import type {InitialCareerSave} from './save.js';
+import {readM1JournalInitialCareer} from './m1-result-journal.js';
 
 /**
  * Automatic in-game ONE-FIXTURE bans only, from a fully replayed fictional
@@ -69,17 +69,19 @@ const cmp=(a:string,b:string)=>a<b?-1:a>b?1:0;
 export function admitM1V56ModelledAutomaticDiscipline(
   initial:unknown,journal:unknown,prematch:unknown,clubId:unknown,
 ):M1V56DisciplineGateRun{
-  const checked=validateM1V32ExposureJournal(initial,journal);
+  const original=readM1JournalInitialCareer(initial);
+  if(!original)return fail('INVALID_INITIAL_OR_JOURNAL');
+  const checked=validateM1V32ExposureJournal(original,journal);
   if(!checked.ok)return fail('INVALID_INITIAL_OR_JOURNAL');
-  if(!isPlainJsonTree(prematch) || prematch===null ||
-      typeof prematch!=='object'||Array.isArray(prematch)) {
+  const snapshot=snapshotPlainJson(prematch,10_000_000);
+  if(snapshot===null || typeof snapshot!=='object'||Array.isArray(snapshot)) {
     return fail('INVALID_PREMATCH');
   }
-  const pre=startM1Clock(prematch);
+  const pre=startM1Clock(snapshot);
   if(!pre.ok ||
-      !sameCanonicalValue((initial as InitialCareerSave).catalog,
-        (prematch as M1PrematchInput).catalog))return fail('INVALID_PREMATCH');
-  const input=prematch as M1PrematchInput;
+      !sameCanonicalValue(original.catalog,
+        (snapshot as M1PrematchInput).catalog))return fail('INVALID_PREMATCH');
+  const input=snapshot as M1PrematchInput;
   const fixture=input.fixture;
   if(clubId!==fixture.homeClubId&&clubId!==fixture.awayClubId) {
     return fail('UNRELATED_CLUB');

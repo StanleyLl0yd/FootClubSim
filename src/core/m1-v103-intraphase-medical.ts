@@ -1,6 +1,6 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {isStableId} from './identifiers.js';
-import {isPlainJsonTree} from './plain-json-tree.js';
+import {isArrayWithinLimit,isPlainJsonTree} from './plain-json-tree.js';
 import {startM1PlayerControl,advanceM1PlayerControl,
   submitM1PlayerInstruction,submitM1TeamTacticsWithPlayerControl}
   from './m1-player-control.js';
@@ -99,9 +99,13 @@ export function simulateM1V103IntraphaseMedical(
   shotParameters:unknown=undefined,
   allowCheckpointIntraphaseReturn=false,
 ):M1V103Run{
+  if(!isArrayWithinLimit(plannedCommands,212)||
+      !isArrayWithinLimit(checkpointMedical,36)||
+      !isArrayWithinLimit(intraphaseMedical,36))
+    return {ok:false,error:'INVALID_INPUT'};
   if(![prematch,policy,plannedCommands,checkpointMedical,
       intraphaseMedical].every(isPlainJsonTree)||
-      !Array.isArray(intraphaseMedical)||intraphaseMedical.length>36||
+      !Array.isArray(intraphaseMedical)||
       shotParameters!==undefined&&
         !validM1V104ResearchParameters(shotParameters)||
       typeof allowCheckpointIntraphaseReturn!=='boolean')

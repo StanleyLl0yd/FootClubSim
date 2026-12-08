@@ -1,5 +1,5 @@
 import {sameCanonicalValue} from './canonical-value.js';
-import {isPlainJsonTree} from './plain-json-tree.js';
+import {isArrayWithinLimit,isPlainJsonTree} from './plain-json-tree.js';
 import {startM1PlayerControl,advanceM1PlayerControl,
   submitM1PlayerInstruction,submitM1TeamTacticsWithPlayerControl}
   from './m1-player-control.js';
@@ -53,6 +53,10 @@ export function simulateM1V101PhysicalIntraphase(
   prematch:unknown,policy:unknown,plannedCommands:unknown=[],
   medicalActions:unknown=[],intraphaseReturns:unknown=[],
 ):M1V101Run{
+  if(!isArrayWithinLimit(plannedCommands,212)||
+      !isArrayWithinLimit(medicalActions,36)||
+      !isArrayWithinLimit(intraphaseReturns,36))
+    return {ok:false,error:'INVALID_INPUT'};
   if(![prematch,policy,plannedCommands,medicalActions,
       intraphaseReturns].every(isPlainJsonTree)||
       !Array.isArray(plannedCommands)||!Array.isArray(medicalActions)||

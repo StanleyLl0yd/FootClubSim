@@ -185,3 +185,20 @@ test('v103 rejects tampered medical identities, times and source results',()=>{
   }
   assert.equal(verify(input,policy,[],[],[],valid),false);
 });
+
+test('oversized command collections are rejected before recursive inspection',()=>{
+  for(const [index,limit] of [[0,212],[1,36],[2,36]]){
+    let inspected=false;
+    const oversized=Array(limit+1).fill(null);
+    oversized[0]=new Proxy({}, {ownKeys(){inspected=true;return [];}});
+    const args=[[],[],[]];
+    args[index]=oversized;
+    assert.equal(simulate(input,policy,...args).ok,false);
+    assert.equal(inspected,false);
+  }
+  let accessed=false;
+  const commands=[];
+  Object.defineProperty(commands,0,{enumerable:true,get(){accessed=true;return {};}});
+  assert.equal(simulate(input,policy,commands).ok,false);
+  assert.equal(accessed,false);
+});

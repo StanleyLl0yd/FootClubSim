@@ -168,3 +168,15 @@ test('source prematch and command history are unchanged by report projection',()
   assert.equal(JSON.stringify(input),previous);
   assert.equal(JSON.stringify(commands),before);
 });
+
+test('v6 appearance replay rejects getters and hidden event fields', () => {
+  const { run } = ok();
+  const candidate = { ...run };
+  Object.defineProperty(candidate, 'rngSeed', { enumerable: true,
+    get() { throw Error('unexpected getter'); } });
+  assert.deepEqual(deriveM1VerifiedV6AppearanceReport(input, policy, [], candidate),
+    { ok: false, error: 'INVALID_MATCH_SOURCE' });
+  const events = Object.defineProperty([...run.events], 'hidden', { value: true });
+  assert.deepEqual(deriveM1VerifiedV6AppearanceReport(input, policy, [], { ...run, events }),
+    { ok: false, error: 'INVALID_MATCH_SOURCE' });
+});

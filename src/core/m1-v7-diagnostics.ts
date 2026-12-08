@@ -70,9 +70,13 @@ function rate(count: number, denominator: number): M1Rate {
 /** Does not sample injuries/cards/penalties; adjudications are fixed external input. */
 export function runM1V7SyntheticDiagnostics(
   prematch: M1PrematchInput, policy: unknown,
-  options: M1DiagnosticOptions, fixedDecisions: unknown = [],
+  rawOptions: M1DiagnosticOptions, fixedDecisions: unknown = [],
 ): M1V7DiagnosticResult {
-  if (!options || !Number.isSafeInteger(options.firstSeed) ||
+  const options = {
+    firstSeed: rawOptions && Object.getOwnPropertyDescriptor(rawOptions, 'firstSeed')?.value as number,
+    matchCount: rawOptions && Object.getOwnPropertyDescriptor(rawOptions, 'matchCount')?.value as number,
+  };
+  if (!Number.isSafeInteger(options.firstSeed) ||
       !Number.isSafeInteger(options.matchCount) ||
       options.firstSeed < 1 || options.matchCount < 1 ||
       options.matchCount > 10000 ||

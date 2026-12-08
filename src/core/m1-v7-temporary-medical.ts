@@ -1,4 +1,4 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
 import { isPlainJsonItemArray, isPlainJsonTree } from './plain-json-tree.js';
 import { isStableId } from './identifiers.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput }
@@ -240,5 +240,5 @@ export function verifyM1V7TemporaryMedicalPresence(
   const result = replayM1V7TemporaryMedicalPresence(
     prematch, policy, commands, decisions, medicalActions,
   );
-  return result.ok && sameCanonicalValue(result.replay, candidate);
+  return result.ok && sameCanonicalDataValue(result.replay, candidate);
 }

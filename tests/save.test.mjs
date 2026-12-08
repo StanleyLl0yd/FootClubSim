@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSyntheticRplScaleCatalog } from '../dist/core/synthetic.js';
-import { createInitialCareer, exportInitialCareer, importInitialCareer } from '../dist/core/save.js';
+import { createInitialCareer, exportInitialCareer, importInitialCareer, readInitialCareer } from '../dist/core/save.js';
 
 const catalog = createSyntheticRplScaleCatalog(31);
 const club = catalog.clubs[0].id;
@@ -87,4 +87,18 @@ test('checksum must be a primitive SHA-256 string before coercion or hashing', a
       { ok: false, error: 'INVALID_FORMAT' });
   }
   assert.equal((await importInitialCareer(JSON.stringify(valid))).ok, true);
+});
+
+test('direct initial career admission rejects accessors and hidden fields before encoding', async () => {
+  const original = make();
+  const trap = () => { throw Error('unexpected getter'); };
+  const version = Object.defineProperty({ ...original }, 'saveSchemaVersion',
+    { enumerable: true, get: trap });
+  assert.equal(readInitialCareer(version), null);
+  const nested = Object.defineProperty({ ...original.catalog }, 'players',
+    { enumerable: true, get: trap });
+  assert.equal(readInitialCareer({ ...original, catalog: nested }), null);
+  await assert.rejects(exportInitialCareer({ ...original, catalog: nested }), RangeError);
+  const hidden = Object.defineProperty({ ...original }, 'hidden', { value: true });
+  assert.equal(readInitialCareer(hidden), null);
 });

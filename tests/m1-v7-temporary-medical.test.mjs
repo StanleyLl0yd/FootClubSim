@@ -170,3 +170,14 @@ test('direct treatment parser and replay reject getter-backed actions without ex
   }
   assert.equal(reads, 0);
 });
+
+test('medical replay verification rejects getter-backed candidate', () => {
+  const actions = [exit(), enter()];
+  const result = check(actions);
+  assert.equal(result.ok, true);
+  let reads = 0;
+  const candidate = Object.defineProperty({ ...result.replay }, 'actions',
+    { enumerable: true, get() { reads++; throw new Error('unexpected getter'); } });
+  assert.equal(verifyM1V7TemporaryMedicalPresence(prematch, policy, [], [], actions, candidate), false);
+  assert.equal(reads, 0);
+});

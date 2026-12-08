@@ -7,6 +7,7 @@ import {startM1PlayerControl,advanceM1PlayerControl,
 import {computeM1V5PhaseShot,computeM1V104ResearchPhaseShot,
   validM1V104ResearchParameters,M1_V5_DRAWS_PER_PHASE,
   type M1V5Shot} from './m1-phases-v5.js';
+import {M1_V6_MAX_COMMANDS} from './m1-phases-v6.js';
 import {M1_CLOCK_MAX_EVENTS,M1_CLOCK_STEP_SECONDS,
   type M1PrematchInput} from './m1-clock.js';
 import {admitM1OffFieldMedicalReturn}
@@ -99,10 +100,15 @@ export function simulateM1V103IntraphaseMedical(
   shotParameters:unknown=undefined,
   allowCheckpointIntraphaseReturn=false,
 ):M1V103Run{
-  if(!isArrayWithinLimit(plannedCommands,212)||
-      !isArrayWithinLimit(checkpointMedical,36)||
-      !isArrayWithinLimit(intraphaseMedical,36))
-    return {ok:false,error:'INVALID_INPUT'};
+  try{
+    if(!isArrayWithinLimit(intraphaseMedical,36))
+      return {ok:false,error:'INVALID_INPUT'};
+    if((Array.isArray(plannedCommands)&&
+          !isArrayWithinLimit(plannedCommands,M1_V6_MAX_COMMANDS))||
+        (Array.isArray(checkpointMedical)&&
+          !isArrayWithinLimit(checkpointMedical,M1_CLOCK_MAX_EVENTS*2)))
+      return {ok:false,error:'SOURCE_REJECTED'};
+  }catch{return {ok:false,error:'INVALID_INPUT'};}
   if(![prematch,policy,plannedCommands,checkpointMedical,
       intraphaseMedical].every(isPlainJsonTree)||
       !Array.isArray(intraphaseMedical)||

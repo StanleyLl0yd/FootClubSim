@@ -174,7 +174,9 @@ export async function appendM1V109SignedSource(
   if(!verified.ok)return fail('SIGNATURE_OR_SOURCE_REJECTED');
   const proposed={...journal,revision:journal.revision+1,
     entries:[...journal.entries,entry]};
-  if(JSON.stringify(proposed).length>MAX_JOURNAL_CODE_UNITS)
-    return fail('JOURNAL_SIZE_LIMIT');
+  try{
+    if(JSON.stringify(proposed).length>MAX_JOURNAL_CODE_UNITS)
+      return fail('JOURNAL_SIZE_LIMIT');
+  }catch{return fail('JOURNAL_SIZE_LIMIT');}
   return {ok:true,journal:proposed};
 }

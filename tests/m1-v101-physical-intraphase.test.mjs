@@ -160,7 +160,8 @@ test('oversized command collections are rejected before recursive inspection',()
     oversized[0]=new Proxy({}, {ownKeys(){inspected=true;return [];}});
     const args=[[],[],[]];
     args[index]=oversized;
-    assert.equal(simulate(input,policy,...args).ok,false);
+    assert.deepEqual(simulate(input,policy,...args),{ok:false,
+      error:'SOURCE_REJECTED'});
     assert.equal(inspected,false);
   }
   let accessed=false;

@@ -81,7 +81,8 @@ export function admitM1ConfirmedSuspensions(
     rulingIds.add(raw.rulingId);
     const local = new Set<string>();
     for (const id of raw.affectedFixtureIds) {
-      const scheduled = isStableId(id) ? fixtures.get(id) : null;
+      if (!isStableId(id)) return fail('INVALID_RULINGS');
+      const scheduled = fixtures.get(id);
       if (!scheduled || local.has(id) ||
           (scheduled.homeClubId !== raw.clubId &&
             scheduled.awayClubId !== raw.clubId)) return fail('INVALID_RULINGS');

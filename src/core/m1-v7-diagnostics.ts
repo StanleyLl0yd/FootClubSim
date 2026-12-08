@@ -1,6 +1,7 @@
 import type { M1DiagnosticOptions, M1Mean, M1Rate } from './m1-diagnostics.js';
 import { m1Wilson95 } from './m1-diagnostics.js';
 import type { M1PrematchInput } from './m1-clock.js';
+import { hasExactDataKeys } from './exact-data-shape.js';
 import { M1_V7_ENGINE_VERSION, M1_V7_EVENT_SCHEMA_VERSION,
   simulateM1V7Phases } from './m1-v7-adjudications.js';
 import { RNG_VERSION } from './rng.js';
@@ -83,6 +84,10 @@ export function runM1V7SyntheticDiagnostics(
       options.firstSeed + options.matchCount - 1 > 0xffffffff ||
       !Array.isArray(fixedDecisions) || fixedDecisions.length > 18) {
     return { ok: false, error: 'INVALID_PLAN' };
+  }
+  if (!prematch || typeof prematch !== 'object' || Array.isArray(prematch) ||
+      !hasExactDataKeys(prematch as unknown as Record<string, unknown>, Object.keys(prematch))) {
+    return { ok: false, error: 'MATCH_FAILED' };
   }
   const goals: number[] = [], shots: number[] = [], onTarget: number[] = [],
     xg: number[] = [];

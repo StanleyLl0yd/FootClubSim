@@ -1,7 +1,7 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { M1_CLOCK_END_SECONDS, M1_CLOCK_STEP_SECONDS } from './m1-clock.js';
 import { simulateM1V8MedicalPhases } from './m1-v8-medical-phases.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isArrayWithinLimit, isPlainJsonTree } from './plain-json-tree.js';
 
 /**
  * An isolated v15 referee subset: both internally generated goal restarts
@@ -93,6 +93,7 @@ export function simulateM1V15GoalAndHalfTime(
 ):M1V15CombinedRun{
   if(!interval(goalPauseWallSeconds,120)||
       !interval(halfTimeWallSeconds,900))return fail('INVALID_INTERVAL');
+  if(!isArrayWithinLimit(commands,10))return fail('INVALID_SOURCE');
   const input=clone(prematch,10_000_000);
   const control=clone(policy,128_000);
   const raw=clone(commands,1_000_000);

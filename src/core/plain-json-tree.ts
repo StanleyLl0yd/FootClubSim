@@ -63,3 +63,13 @@ export function isPlainJsonItemArray(value: unknown, maxItems: number):
     return false;
   }
 }
+
+/** Check a top-level collection budget before recursive inspection or copying. */
+export function isArrayWithinLimit(value: unknown, maxItems: number):
+  value is readonly unknown[] {
+  try {
+    return Array.isArray(value) && value.length <= maxItems;
+  } catch {
+    return false;
+  }
+}

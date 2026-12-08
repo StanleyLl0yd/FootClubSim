@@ -1,7 +1,7 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { M1_CLOCK_END_SECONDS } from './m1-clock.js';
 import { simulateM1V10WithInternalGoalBoards } from './m1-v10-internal-referee-boards.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isArrayWithinLimit, isPlainJsonTree } from './plain-json-tree.js';
 
 /**
  * M1-P3 versioned research adapter: one auditable event stream owns
@@ -93,13 +93,7 @@ export function simulateM1V12GoalBoardRoster(
   pauseWallSeconds: unknown = 0,
 ): M1V12RosterRun {
   if (!validPause(pauseWallSeconds)) return fail('INVALID_PAUSE');
-  try {
-    if (!Array.isArray(plannedCommands) || plannedCommands.length > 212) {
-      return fail('INVALID_SOURCE');
-    }
-  } catch {
-    return fail('INVALID_SOURCE');
-  }
+  if (!isArrayWithinLimit(plannedCommands, 212)) return fail('INVALID_SOURCE');
   const input = cloneSource(prematch, 10_000_000);
   const control = cloneSource(policy, 128_000);
   const cmds = cloneSource(plannedCommands, 2_000_000);

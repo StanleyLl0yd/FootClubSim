@@ -1,7 +1,7 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { M1_CLOCK_END_SECONDS } from './m1-clock.js';
 import { simulateM1V8MedicalPhases } from './m1-v8-medical-phases.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isArrayWithinLimit, isPlainJsonTree } from './plain-json-tree.js';
 
 /** IFAB 2026/27 Laws 3 and 7: internal half-time whistle, no in-play window. */
 export const M1_V14_HALF_TIME_SCHEMA = 1 as const;
@@ -68,6 +68,7 @@ export function simulateM1V14HalfTimeSubstitutions(
       intervalWallSeconds<0 || intervalWallSeconds>900){
     return fail('INVALID_INTERVAL');
   }
+  if(!isArrayWithinLimit(plannedCommands,10))return fail('INVALID_SOURCE');
   const input=snapshot(prematch,10_000_000);
   const control=snapshot(policy,128_000);
   const requests=snapshot(plannedCommands,1_000_000);
@@ -124,29 +125,33 @@ export function simulateM1V14HalfTimeSubstitutions(
     }
   }
   if(index!==requests.length)return fail('ROSTER_EVENT_MISMATCH');
+  function applyHalfTime():boolean{
+    append('half-time-whistle',2700,2700);
+    for(const replaced of substitutionEvents){
+      const action=replaced.source.entry.action;
+      if(action.kind!=='substitute-normal')return false;
+      const side=action.teamId===fixture.homeClubId?'home':
+        action.teamId===fixture.awayClubId?'away':null;
+      if(!side)return false;
+      const xi=side==='home'?home:away;
+      if(!xi.has(action.outPlayerId)||xi.has(action.inPlayerId)){
+        return false;
+      }
+      xi.delete(action.outPlayerId);xi.add(action.inPlayerId);
+      if(xi.size!==11)return false;
+      if(side==='home')homeUsed++;else awayUsed++;
+      append('half-time-substitution',2700,
+        2700, replaced.id,action.teamId,action.outPlayerId,action.inPlayerId);
+    }
+    append('second-half-kickoff',2700,2700+(intervalWallSeconds as number));
+    halftime=true;
+    return true;
+  }
   for(const event of match.events){
     if(event.type==='availability'||event.type==='full-time')continue;
     if(event.type!=='shot')return fail('UNSUPPORTED_COMMAND');
-    if(!halftime&&event.elapsedSeconds>=2700){
-      append('half-time-whistle',2700,2700);
-      for(const replaced of substitutionEvents){
-        const action=replaced.source.entry.action;
-        if(action.kind!=='substitute-normal')return fail('ROSTER_EVENT_MISMATCH');
-        const side=action.teamId===fixture.homeClubId?'home':
-          action.teamId===fixture.awayClubId?'away':null;
-        if(!side)return fail('ROSTER_EVENT_MISMATCH');
-        const xi=side==='home'?home:away;
-        if(!xi.has(action.outPlayerId)||xi.has(action.inPlayerId)){
-          return fail('ROSTER_EVENT_MISMATCH');
-        }
-        xi.delete(action.outPlayerId);xi.add(action.inPlayerId);
-        if(xi.size!==11)return fail('ROSTER_EVENT_MISMATCH');
-        if(side==='home')homeUsed++;else awayUsed++;
-        append('half-time-substitution',2700,
-          2700, replaced.id,action.teamId,action.outPlayerId,action.inPlayerId);
-      }
-      append('second-half-kickoff',2700,2700+intervalWallSeconds);
-      halftime=true;
+    if(!halftime&&event.elapsedSeconds>=2700&&!applyHalfTime()){
+      return fail('ROSTER_EVENT_MISMATCH');
     }
     const side=event.teamId===fixture.homeClubId?'home':
       event.teamId===fixture.awayClubId?'away':null;
@@ -157,26 +162,7 @@ export function simulateM1V14HalfTimeSubstitutions(
       event.elapsedSeconds+(halftime?intervalWallSeconds:0),
       event.id,event.teamId,event.playerId);
   }
-  if(!halftime){
-    append('half-time-whistle',2700,2700);
-    for(const replaced of substitutionEvents){
-      const action=replaced.source.entry.action;
-      if(action.kind!=='substitute-normal')return fail('ROSTER_EVENT_MISMATCH');
-      const side=action.teamId===fixture.homeClubId?'home':
-        action.teamId===fixture.awayClubId?'away':null;
-      if(!side)return fail('ROSTER_EVENT_MISMATCH');
-      const xi=side==='home'?home:away;
-      if(!xi.has(action.outPlayerId)||xi.has(action.inPlayerId)){
-        return fail('ROSTER_EVENT_MISMATCH');
-      }
-      xi.delete(action.outPlayerId);xi.add(action.inPlayerId);
-      if(xi.size!==11)return fail('ROSTER_EVENT_MISMATCH');
-      if(side==='home')homeUsed++;else awayUsed++;
-      append('half-time-substitution',2700,2700,
-        replaced.id,action.teamId,action.outPlayerId,action.inPlayerId);
-    }
-    append('second-half-kickoff',2700,2700+intervalWallSeconds);
-  }
+  if(!halftime&&!applyHalfTime())return fail('ROSTER_EVENT_MISMATCH');
   append('full-time',M1_CLOCK_END_SECONDS,
     M1_CLOCK_END_SECONDS+intervalWallSeconds);
   const finalOnField={home:sorted(home),away:sorted(away)};

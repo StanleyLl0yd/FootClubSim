@@ -48,23 +48,25 @@ export function simulateM1V53MedicalReplacement(
   prematch:unknown,policy:unknown,plannedCommands:unknown,
   trustedDecisions:unknown,medicalActions:unknown,
 ):M1V53MedicalReplacementResult {
-  if (prematch === null || typeof prematch !== 'object' ||
-      Array.isArray(prematch) ||
-      policy === null || typeof policy !== 'object' ||
-      Array.isArray(policy) ||
-      !Array.isArray(plannedCommands) ||
-      !Array.isArray(trustedDecisions) ||
-      !Array.isArray(medicalActions)) {
-    return {ok:false,error:'INVALID_INPUT'};
-  }
-  // Match downstream limits before recursively inspecting source rows.
-  if (plannedCommands.length>M1_V6_MAX_COMMANDS ||
-      trustedDecisions.length>M1_V7_MAX_DECISIONS) {
-    return {ok:false,error:'SOURCE_MATCH_REJECTED',sourceError:'INVALID_MATCH_SOURCE'};
-  }
-  if (medicalActions.length>M1_CLOCK_MAX_EVENTS*2) {
-    return {ok:false,error:'SOURCE_MATCH_REJECTED',sourceError:'INVALID_MEDICAL_SCHEDULE'};
-  }
+  try {
+    if (prematch === null || typeof prematch !== 'object' ||
+        Array.isArray(prematch) ||
+        policy === null || typeof policy !== 'object' ||
+        Array.isArray(policy) ||
+        !Array.isArray(plannedCommands) ||
+        !Array.isArray(trustedDecisions) ||
+        !Array.isArray(medicalActions)) {
+      return {ok:false,error:'INVALID_INPUT'};
+    }
+    // Match downstream limits before recursively inspecting source rows.
+    if (plannedCommands.length>M1_V6_MAX_COMMANDS ||
+        trustedDecisions.length>M1_V7_MAX_DECISIONS) {
+      return {ok:false,error:'SOURCE_MATCH_REJECTED',sourceError:'INVALID_MATCH_SOURCE'};
+    }
+    if (medicalActions.length>M1_CLOCK_MAX_EVENTS*2) {
+      return {ok:false,error:'SOURCE_MATCH_REJECTED',sourceError:'INVALID_MEDICAL_SCHEDULE'};
+    }
+  } catch { return {ok:false,error:'INVALID_INPUT'}; }
   if (![prematch,policy,plannedCommands,trustedDecisions,medicalActions]
     .every(isPlainJsonTree)) return {ok:false,error:'INVALID_INPUT'};
   const source=simulateM1V53OffFieldSubstitutionSource(

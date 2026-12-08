@@ -198,3 +198,15 @@ test('input catalog/fixture/tactics and referee commands remain unmodified',()=>
   assert.equal(JSON.stringify(commands),saved);
   assert.equal(JSON.stringify(prematch),old);
 });
+
+test('v6 ledger rejects malformed event descriptors without invoking getters', () => {
+  const match = run();
+  const events = [...match.events];
+  const trap = () => { throw Error('unexpected getter'); };
+  Object.defineProperty(events[0], 'schemaVersion', { enumerable: true, get: trap });
+  assert.deepEqual(deriveM1V6Ledger(prematch, policy, events),
+    { ok: false, error: 'INVALID_LEDGER' });
+  const hidden = Object.defineProperty([...run().events], 'hidden', { value: true });
+  assert.deepEqual(deriveM1V6Ledger(prematch, policy, hidden),
+    { ok: false, error: 'INVALID_LEDGER' });
+});

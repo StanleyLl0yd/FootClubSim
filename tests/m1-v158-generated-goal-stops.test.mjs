@@ -186,3 +186,16 @@ test('v158 one and two changes cannot invent a source goal restart',()=>{
       {ok:false,error:'NO_GENERATED_GOAL_STOP'});
   }
 });
+
+test('v158 rejects malformed singleton choice array without reading getters',()=>{
+  let reads=0;
+  const choices=[null];
+  Object.defineProperty(choices,'0',{enumerable:true,get(){reads++;throw Error('getter');}});
+  assert.deepEqual(prepareM1V158GeneratedGoalSubstitutions(null,null,choices),
+    {ok:false,error:'INVALID_SELECTION'});
+  assert.equal(reads,0);
+  const extra=[{outPlayerId:'a',inPlayerId:'b',elapsedSeconds:2700}];
+  extra.unexpected=true;
+  assert.deepEqual(prepareM1V158GeneratedGoalSubstitutions(null,null,extra),
+    {ok:false,error:'INVALID_SELECTION'});
+});

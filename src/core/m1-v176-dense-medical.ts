@@ -45,7 +45,9 @@ export function verifyM1V176MedicalSourceClaim(
   prematch:unknown,policy:unknown,planned:unknown,medical:unknown,
   fixtureId:string,careerSeed:number,
 ):boolean{
-  if(!isPlainJsonTree(prematch)||!isPlainJsonTree(policy)||
+  if(typeof fixtureId!=='string'||!fixtureId||
+      prematch===null||typeof prematch!=='object'||Array.isArray(prematch)||
+      !isPlainJsonTree(prematch)||!isPlainJsonTree(policy)||
       !isPlainJsonTree(planned)||!isPlainJsonTree(medical)||
       !Array.isArray(planned)||!Array.isArray(medical)||
       !Number.isSafeInteger(careerSeed)||careerSeed<0||

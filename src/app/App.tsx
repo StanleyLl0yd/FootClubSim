@@ -52,7 +52,7 @@ export function App() {
     after:string|null;
   }>({ids:[],nextAfter:null,after:null});
   const [storedListError,setStoredListError]=useState('');
-  const storedListRequest=useRef(0);
+  const storedListRequest=useRef({generation:0});
   const [storedId,setStoredId]=useState('');
   const [career, setCareer] = useState<InitialCareerSave | null>(null);
   const [manager, setManager] = useState<ManagerProfile | null>(null);
@@ -61,20 +61,21 @@ export function App() {
   const [working, setWorking] = useState(false);
   const club = catalog.clubs.find(entry => entry.id === selectedClubId)!;
   const refreshStoredCareers=useCallback(async(after:string|null=null)=>{
-    const request=++storedListRequest.current;
+    const request=++storedListRequest.current.generation;
     try{
       const page=await listStoredInitialCareerPage(after);
-      if(request!==storedListRequest.current)return;
+      if(request!==storedListRequest.current.generation)return;
       setStoredPage({...page,after});
       setStoredListError('');
     }catch(error){
-      if(request===storedListRequest.current)
+      if(request===storedListRequest.current.generation)
         setStoredListError('Не удалось получить список сохранений: '+errorMessage(error));
     }
   },[]);
   useEffect(()=>{
+    const requestState=storedListRequest.current;
     void refreshStoredCareers();
-    return()=>{storedListRequest.current++;};
+    return()=>{requestState.generation++;};
   },[refreshStoredCareers]);
   useEffect(() => {
     if (manager) packSelect.current?.focus();

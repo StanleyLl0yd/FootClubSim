@@ -176,3 +176,22 @@ test('v4 finalized snapshot cannot append post-full-time instructions', () => {
   fail(resumeM1V4Checkpoint(input, policy, final, 18,
     [individual('too-late', 'attack', 5400)]), 'INVALID_SCHEDULE');
 });
+
+test('v4 checkpoint boundaries reject accessors and hidden fields without invoking them', () => {
+  const trap = () => { throw Error('unexpected getter'); };
+  const valid = ok(createM1V4Checkpoint(input, policy, 1));
+  const command = Object.defineProperty({}, 'elapsedSeconds', { enumerable: true, get: trap });
+  assert.deepEqual(createM1V4Checkpoint(input, policy, 1, [command]),
+    { ok: false, error: 'INVALID_SCHEDULE' });
+  const candidate = { ...valid };
+  Object.defineProperty(candidate, 'completedPhases', { enumerable: true, get: trap });
+  assert.deepEqual(resumeM1V4Checkpoint(input, policy, candidate, 2),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+  const events = Object.defineProperty([...valid.events], 'hidden', { value: true });
+  assert.deepEqual(resumeM1V4Checkpoint(input, policy, { ...valid, events }, 2),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+  const controlled = Object.defineProperty({ ...valid.controlled }, 'commands',
+    { enumerable: true, get: trap });
+  assert.deepEqual(resumeM1V4Checkpoint(input, policy, { ...valid, controlled }, 2),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+});

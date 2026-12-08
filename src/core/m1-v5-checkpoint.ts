@@ -1,4 +1,6 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys } from './exact-data-shape.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS } from './m1-clock.js';
 import type { M1PlayerControlState } from './m1-player-control.js';
 import type { M1SubstitutionState } from './m1-substitutions.js';
@@ -37,8 +39,6 @@ const SNAPSHOT_KEYS = [
 ] as const;
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const exactKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
 
 function withoutSequence(value: unknown): Record<string, unknown> | null {
   if (!isRecord(value) || !Number.isInteger(value.sequence)) return null;
@@ -54,21 +54,19 @@ function withoutSequence(value: unknown): Record<string, unknown> | null {
  * canonical validation of that replay can therefore never authorize them.
  */
 function previousCommands(candidate: unknown): readonly Record<string, unknown>[] | null {
-  if (!isRecord(candidate) || !isRecord(candidate.controlled) ||
-      !isRecord(candidate.substitutions) ||
-      !isRecord(candidate.controlled.controlled) ||
-      !Array.isArray(candidate.controlled.commands) ||
-      !Array.isArray(candidate.controlled.controlled.commands) ||
-      !Array.isArray(candidate.substitutions.commands) ||
-      candidate.controlled.commands.length > 64 ||
-      candidate.controlled.controlled.commands.length > 64 ||
-      candidate.substitutions.commands.length > 10) return null;
+  if (!isRecord(candidate)) return null;
+  const controlled: unknown = Object.getOwnPropertyDescriptor(candidate, 'controlled')?.value;
+  const substitutions: unknown = Object.getOwnPropertyDescriptor(candidate, 'substitutions')?.value;
+  if (!isRecord(controlled) || !isRecord(substitutions)) return null;
+  const teamControl: unknown = Object.getOwnPropertyDescriptor(controlled, 'controlled')?.value;
+  if (!isRecord(teamControl)) return null;
+  const team: unknown = Object.getOwnPropertyDescriptor(teamControl, 'commands')?.value;
+  const individual: unknown = Object.getOwnPropertyDescriptor(controlled, 'commands')?.value;
+  const subs: unknown = Object.getOwnPropertyDescriptor(substitutions, 'commands')?.value;
+  if (!isPlainJsonItemArray(team, 64) || !isPlainJsonItemArray(individual, 64) ||
+      !isPlainJsonItemArray(subs, 10)) return null;
   const schedule: { command: Record<string, unknown>; order: number }[] = [];
-  const streams = [
-    candidate.controlled.controlled.commands,
-    candidate.controlled.commands,
-    candidate.substitutions.commands,
-  ] as const;
+  const streams = [team, individual, subs] as const;
   for (let source = 0; source < streams.length; source++) {
     for (const item of streams[source]!) {
       const command = withoutSequence(item);
@@ -92,7 +90,7 @@ export function createM1V5Checkpoint(
   }
   const phase = completedPhases as number;
   const endTime = phase * M1_CLOCK_STEP_SECONDS;
-  if (!Array.isArray(commands) || commands.length > 138 ||
+  if (!isPlainJsonItemArray(commands, 138) ||
       commands.some(x => !isRecord(x) || !Number.isInteger(x.elapsedSeconds) ||
         (x.elapsedSeconds as number) >= endTime)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
@@ -143,7 +141,7 @@ export function resumeM1V5Checkpoint(
   prematch: unknown, policy: unknown, previous: unknown,
   nextCompletedPhases: unknown, newCommands: unknown = [],
 ): M1V5CheckpointResult {
-  if (!isRecord(previous) || !exactKeys(previous, SNAPSHOT_KEYS) ||
+  if (!isRecord(previous) || !hasExactDataKeys(previous, SNAPSHOT_KEYS) ||
       previous.engineVersion !== M1_V5_ENGINE_VERSION ||
       previous.schemaVersion !== M1_V5_EVENT_SCHEMA_VERSION ||
       !Number.isInteger(previous.completedPhases) ||
@@ -157,13 +155,13 @@ export function resumeM1V5Checkpoint(
       (nextCompletedPhases as number) > M1_CLOCK_MAX_EVENTS) {
     return { ok: false, error: 'INVALID_PHASE' };
   }
-  if (!Array.isArray(newCommands) || newCommands.length > 138) {
+  if (!isPlainJsonItemArray(newCommands, 138)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
   }
   const previousSchedule = previousCommands(previous);
   if (previousSchedule === null) return { ok: false, error: 'INVALID_CHECKPOINT' };
   const recomputed = createM1V5Checkpoint(prematch, policy, originalPhase, previousSchedule);
-  if (!recomputed.ok || !sameCanonicalValue(previous, recomputed.checkpoint)) {
+  if (!recomputed.ok || !sameCanonicalDataValue(recomputed.checkpoint, previous)) {
     return { ok: false, error: 'INVALID_CHECKPOINT' };
   }
   const allowedFrom = originalPhase * M1_CLOCK_STEP_SECONDS;

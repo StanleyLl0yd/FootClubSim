@@ -1,4 +1,6 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys } from './exact-data-shape.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import type { M1PlayerControlState } from './m1-player-control.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS } from './m1-clock.js';
 import {
@@ -35,8 +37,6 @@ const KEYS = [
 ] as const;
 const rec = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const ownKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 
 function bareRecorded(raw: unknown): Record<string, unknown> | null {
   if (!rec(raw) || !Number.isInteger(raw.sequence)) return null;
@@ -45,12 +45,14 @@ function bareRecorded(raw: unknown): Record<string, unknown> | null {
   return copy;
 }
 function priorSchedule(value: unknown): readonly Record<string, unknown>[] | null {
-  if (!rec(value) || !rec(value.controlled) ||
-      !Array.isArray(value.commands) ||
-      !Array.isArray(value.controlled.commands) ||
-      value.commands.length > 64 || value.controlled.commands.length > 64) return null;
+  if (!rec(value)) return null;
+  const controlled: unknown = Object.getOwnPropertyDescriptor(value, 'controlled')?.value;
+  if (!rec(controlled)) return null;
+  const individual: unknown = Object.getOwnPropertyDescriptor(value, 'commands')?.value;
+  const team: unknown = Object.getOwnPropertyDescriptor(controlled, 'commands')?.value;
+  if (!isPlainJsonItemArray(individual, 64) || !isPlainJsonItemArray(team, 64)) return null;
   const schedule: Record<string, unknown>[] = [];
-  for (const row of [...value.commands, ...value.controlled.commands]) {
+  for (const row of [...individual, ...team]) {
     const command = bareRecorded(row);
     if (!command) return null;
     schedule.push(command);
@@ -71,7 +73,7 @@ export function createM1V4Checkpoint(
   }
   const phase = completedPhases as number;
   const time = phase * M1_CLOCK_STEP_SECONDS;
-  if (!Array.isArray(commands) || commands.length > 128 ||
+  if (!isPlainJsonItemArray(commands, 128) ||
       commands.some(c => !rec(c) || !Number.isInteger(c.elapsedSeconds) ||
         (c.elapsedSeconds as number) >= time)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
@@ -116,13 +118,13 @@ export function resumeM1V4Checkpoint(
   prematch: unknown, policy: unknown, previous: unknown,
   nextCompletedPhases: unknown, newCommands: unknown = [],
 ): M1V4CheckpointResult {
-  if (!rec(previous) || !ownKeys(previous, KEYS) ||
+  if (!rec(previous) || !hasExactDataKeys(previous, KEYS) ||
       previous.engineVersion !== M1_V4_ENGINE_VERSION ||
       previous.schemaVersion !== M1_V4_EVENT_SCHEMA_VERSION ||
       !Number.isInteger(previous.completedPhases) ||
       (previous.completedPhases as number) < 0 ||
       (previous.completedPhases as number) > M1_CLOCK_MAX_EVENTS ||
-      !Array.isArray(newCommands) || newCommands.length > 128) {
+      !isPlainJsonItemArray(newCommands, 128)) {
     return { ok: false, error: 'INVALID_CHECKPOINT' };
   }
   const oldPhase = previous.completedPhases as number;
@@ -134,7 +136,7 @@ export function resumeM1V4Checkpoint(
   const prior = priorSchedule(previous.controlled);
   if (prior === null) return { ok: false, error: 'INVALID_CHECKPOINT' };
   const verified = createM1V4Checkpoint(prematch, policy, oldPhase, prior);
-  if (!verified.ok || !sameCanonicalValue(verified.checkpoint, previous)) {
+  if (!verified.ok || !sameCanonicalDataValue(verified.checkpoint, previous)) {
     return { ok: false, error: 'INVALID_CHECKPOINT' };
   }
   const time = oldPhase * M1_CLOCK_STEP_SECONDS;

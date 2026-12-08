@@ -93,6 +93,13 @@ export function simulateM1V12GoalBoardRoster(
   pauseWallSeconds: unknown = 0,
 ): M1V12RosterRun {
   if (!validPause(pauseWallSeconds)) return fail('INVALID_PAUSE');
+  try {
+    if (!Array.isArray(plannedCommands) || plannedCommands.length > 212) {
+      return fail('INVALID_SOURCE');
+    }
+  } catch {
+    return fail('INVALID_SOURCE');
+  }
   const input = cloneSource(prematch, 10_000_000);
   const control = cloneSource(policy, 128_000);
   const cmds = cloneSource(plannedCommands, 2_000_000);

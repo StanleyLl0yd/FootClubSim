@@ -67,9 +67,12 @@ export function simulateM1V9GoalRestartSubstitutions(
   refereeDecisions: unknown, medicalActions: unknown,
   timedDepartureDossiers: unknown,
 ): M1V9GoalRestartAdmission {
-  if (!isPlainJsonTree(plannedCommands) ||
-      !Array.isArray(plannedCommands) ||
-      plannedCommands.length > MAX_COMMANDS) return fail('INVALID_COMMANDS');
+  try {
+    if (!Array.isArray(plannedCommands) || plannedCommands.length > MAX_COMMANDS ||
+        !isPlainJsonTree(plannedCommands)) return fail('INVALID_COMMANDS');
+  } catch {
+    return fail('INVALID_COMMANDS');
+  }
   const requested = new Set<number>();
   let normalSubstitutionCount = 0;
   for (const raw of plannedCommands) {

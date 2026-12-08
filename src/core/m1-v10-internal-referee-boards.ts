@@ -86,6 +86,13 @@ export function simulateM1V10WithInternalGoalBoards(
   prematch: unknown, policy: unknown, plannedCommands: unknown = [],
   refereeDecisions: unknown = [], medicalActions: unknown = [],
 ): M1V10InternalRefereeResult {
+  try {
+    if (!Array.isArray(plannedCommands) || plannedCommands.length > 212) {
+      return fail('INVALID_SOURCE');
+    }
+  } catch {
+    return fail('INVALID_SOURCE');
+  }
   const snap = snapshotAll([
     prematch, policy, plannedCommands, refereeDecisions, medicalActions,
   ]);

@@ -81,3 +81,19 @@ test('v120 rejects malformed journal entries before reading command IDs',()=>{
     assert.equal(JSON.stringify(malformed),before);
   }
 });
+
+test('v120 rejects oversized history before traversing rows or reading accessors',()=>{
+  const started=startM1V120Journal(career);
+  assert.equal(started.ok,true);
+  let inspected=false;
+  const entries=Array(31).fill(null);
+  entries[0]=new Proxy({}, {ownKeys(){inspected=true;return [];}});
+  const malformed={...started.journal,revision:31,entries};
+  const invalid={ok:false,error:'INVALID_JOURNAL'};
+  assert.deepEqual(validateM1V120Journal(career,malformed),invalid);
+  assert.deepEqual(applyM1V120Source(career,malformed,null),invalid);
+  assert.equal(inspected,false);
+  Object.defineProperty(malformed,'entries',{enumerable:true,get(){inspected=true;return [];}});
+  assert.deepEqual(validateM1V120Journal(career,malformed),invalid);
+  assert.equal(inspected,false);
+});

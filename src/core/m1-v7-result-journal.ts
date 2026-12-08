@@ -1,4 +1,6 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as exact, isDenseDataArray } from './exact-data-shape.js';
+import { isPlainJsonTree } from './plain-json-tree.js';
 import { generateDoubleRoundRobin, type Fixture } from './fixtures.js';
 import { isStableId } from './identifiers.js';
 import { deriveM1VerifiedV7AppearanceReport,
@@ -65,8 +67,6 @@ export type M1V7JournalResult =
 const fail = (error: M1V7JournalError): M1V7JournalResult => ({ ok: false, error });
 const rec = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const exact = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 const int = (v: unknown, min: number, max: number): v is number =>
   Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= max;
 const sum = (rows: readonly Record<string, unknown>[], key: string): number =>
@@ -127,8 +127,8 @@ function validAttribution(raw: unknown, fixture: Fixture, catalog: Catalog): boo
       !teamScore(raw.match.home) || !teamScore(raw.match.away) ||
       !rec(raw.teams) || !exact(raw.teams, ['home', 'away']) ||
       !validTeam(raw.teams.home) || !validTeam(raw.teams.away) ||
-      !Array.isArray(raw.goals) || raw.goals.length > 36 ||
-      !Array.isArray(raw.appearances) || raw.appearances.length > 32) return false;
+      !isDenseDataArray(raw.goals, 36) ||
+      !isDenseDataArray(raw.appearances, 32)) return false;
   const registered = new Map(catalog.clubs.map(c => [c.id,
     new Set(c.registeredPlayerIds)]));
   const players = new Map<string, Record<string, unknown>>();
@@ -147,7 +147,8 @@ function validAttribution(raw: unknown, fixture: Fixture, catalog: Catalog): boo
   const used = new Set<string>();
   let previousSecond = -1;
   for (const goal of raw.goals) {
-    if (!rec(goal) || !isStableId(goal.eventId) || !isStableId(goal.teamId) ||
+    if (!rec(goal) || (!exact(goal, GOAL_KEYS) && !exact(goal, OWN_GOAL_KEYS)) ||
+        !isStableId(goal.eventId) || !isStableId(goal.teamId) ||
         !int(goal.elapsedSeconds, 0, 5399) ||
         goal.elapsedSeconds < previousSecond || used.has(goal.eventId)) return false;
     previousSecond = goal.elapsedSeconds;
@@ -226,13 +227,13 @@ function readJournal(raw: unknown, initial: InitialCareerSave): M1V7MatchJournal
       raw.controlledClubId !== initial.selectedClubId ||
       raw.basePackId !== initial.basePackId ||
       raw.basePackVersion !== initial.basePackVersion ||
-      !int(raw.revision, 0, 240) || !Array.isArray(raw.results) ||
+      !int(raw.revision, 0, 240) || !isDenseDataArray(raw.results, 240) ||
       raw.results.length !== raw.revision) return null;
   const fixtures = fixtureMap(initial.catalog);
   const commands = new Set<string>(), played = new Set<string>();
   const results: M1V7AppliedFixture[] = [];
   for (const rawItem of raw.results) {
-    if (!rec(rawItem) || !isStableId(rawItem.fixtureId)) return null;
+    if (!rec(rawItem) || !exact(rawItem, ITEM_KEYS) || !isStableId(rawItem.fixtureId)) return null;
     const fixture = fixtures.get(rawItem.fixtureId);
     if (!fixture || played.has(fixture.id) || commands.has(rawItem.commandId as string) ||
         !validItem(rawItem, fixture, initial.catalog)) return null;
@@ -289,9 +290,8 @@ export function applyM1V7MatchResult(
       candidate.schemaVersion !== M1_V7_APPLY_SCHEMA_VERSION ||
       !isStableId(candidate.commandId) || !isStableId(candidate.careerId) ||
       !int(candidate.expectedRevision, 0, 240) || !rec(candidate.prematch) ||
-      !Array.isArray(candidate.plannedCommands) || candidate.plannedCommands.length > 212 ||
-      !Array.isArray(candidate.trustedDecisions) ||
-      candidate.trustedDecisions.length > 18 || !rec(candidate.result)) {
+      !isDenseDataArray(candidate.plannedCommands, 212) ||
+      !isDenseDataArray(candidate.trustedDecisions, 18) || !rec(candidate.result)) {
     return fail('INVALID_APPLY_COMMAND');
   }
   if (candidate.careerId !== current.careerId) return fail('WRONG_CAREER');
@@ -299,18 +299,19 @@ export function applyM1V7MatchResult(
     return fail('DUPLICATE_COMMAND');
   }
   const prematch = candidate.prematch as Record<string, unknown>;
-  if (!rec(prematch.fixture) || !isStableId(prematch.fixture.id)) {
+  const claimed: unknown = Object.getOwnPropertyDescriptor(prematch, 'fixture')?.value;
+  if (!rec(claimed) || !isPlainJsonTree(claimed) || !isStableId(claimed.id)) {
     return fail('INVALID_APPLY_COMMAND');
   }
-  const claimed = prematch.fixture;
   if (current.results.some(item => item.fixtureId === claimed.id)) {
     return fail('DUPLICATE_FIXTURE');
   }
   if (candidate.expectedRevision !== current.revision) return fail('STALE_REVISION');
   if (current.revision >= 240) return fail('REVISION_LIMIT');
   const fixture = fixtureMap(original.catalog).get(claimed.id as string);
-  if (!fixture || !sameCanonicalValue(fixture, claimed)) return fail('UNKNOWN_FIXTURE');
-  if (!sameCanonicalValue(original.catalog, candidate.prematch.catalog)) {
+  if (!fixture || !sameCanonicalDataValue(fixture, claimed)) return fail('UNKNOWN_FIXTURE');
+  if (!sameCanonicalDataValue(original.catalog,
+    Object.getOwnPropertyDescriptor(prematch, 'catalog')?.value)) {
     return fail('UNTRUSTED_PACK');
   }
   const verified = deriveM1VerifiedV7AppearanceReport(candidate.prematch, candidate.policy,
@@ -334,7 +335,7 @@ export function applyM1V7MatchResult(
 export function applyM1V7MatchResultBatch(
   initial: unknown, journal: unknown, requests: unknown,
 ): M1V7JournalResult {
-  if (!Array.isArray(requests) || requests.length < 1 || requests.length > 16) {
+  if (!isDenseDataArray(requests, 16) || requests.length < 1) {
     return fail('INVALID_BATCH');
   }
   let current: unknown = journal;

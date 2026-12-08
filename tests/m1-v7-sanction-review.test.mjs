@@ -128,3 +128,11 @@ test('no input is mutated by conflict inspection', () => {
   assert.deepEqual(journal, a);
   assert.deepEqual(orders, b);
 });
+
+test('sanction review does not read an untrusted prematch catalog accessor', () => {
+  let reads = 0;
+  const candidate = Object.defineProperty({ ...prematch }, 'catalog',
+    { enumerable: true, get() { reads++; throw new Error('unexpected getter'); } });
+  assert.deepEqual(check(empty, [], candidate), { ok: false, error: 'INVALID_PREMATCH' });
+  assert.equal(reads, 0);
+});

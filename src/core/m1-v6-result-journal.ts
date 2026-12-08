@@ -1,4 +1,6 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as own, isDenseDataArray } from './exact-data-shape.js';
+import { isPlainJsonTree } from './plain-json-tree.js';
 import { generateDoubleRoundRobin, type Fixture } from './fixtures.js';
 import { isStableId } from './identifiers.js';
 import { deriveM1VerifiedV6AppearanceReport, type M1V6GoalAttribution,
@@ -59,8 +61,6 @@ export type M1V6JournalResult =
 const fail = (error: M1V6JournalError): M1V6JournalResult => ({ ok: false, error });
 const rec = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const own = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 const int = (v: unknown, min: number, max: number): v is number =>
   Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= max;
 function fixtureMap(catalog: Catalog): ReadonlyMap<string, Fixture> {
@@ -93,7 +93,7 @@ function validItem(v: unknown, fixture: Fixture, catalog: Catalog): boolean {
       !validScore(v.report.away) ||
       !rec(v.discipline) || !own(v.discipline, ['home', 'away']) ||
       !validTeam(v.discipline.home) || !validTeam(v.discipline.away) ||
-      !Array.isArray(v.goals) || v.goals.length > 18) return false;
+      !isDenseDataArray(v.goals, 18)) return false;
   const score = v.report as unknown as MatchLedgerReport;
   if (v.goals.length !== score.home.goals + score.away.goals) return false;
   const roster = new Map(catalog.clubs.map(c => [c.id, new Set(c.registeredPlayerIds)]));
@@ -124,13 +124,13 @@ function readJournal(raw: unknown, original: InitialCareerSave): M1V6MatchJourna
       raw.controlledClubId !== original.selectedClubId ||
       raw.basePackId !== original.basePackId ||
       raw.basePackVersion !== original.basePackVersion ||
-      !int(raw.revision, 0, 240) || !Array.isArray(raw.results) ||
+      !int(raw.revision, 0, 240) || !isDenseDataArray(raw.results, 240) ||
       raw.results.length !== raw.revision) return null;
   const fixtures = fixtureMap(original.catalog);
   const ids = new Set<string>(), commands = new Set<string>();
   const results: M1V6AppliedFixture[] = [];
   for (const value of raw.results) {
-    if (!rec(value) || !isStableId(value.fixtureId)) return null;
+    if (!rec(value) || !own(value, ITEM_KEYS) || !isStableId(value.fixtureId)) return null;
     const fixture = fixtures.get(value.fixtureId);
     if (!fixture || !validItem(value, fixture, original.catalog) ||
         ids.has(value.fixtureId) || commands.has(value.commandId as string)) return null;
@@ -180,22 +180,22 @@ export function applyM1V6MatchResult(
       candidate.schemaVersion !== M1_V6_APPLY_SCHEMA_VERSION ||
       !isStableId(candidate.commandId) || !isStableId(candidate.careerId) ||
       !int(candidate.expectedRevision, 0, 240) || !rec(candidate.prematch) ||
-      !Array.isArray(candidate.plannedCommands) ||
-      candidate.plannedCommands.length > 212 || !rec(candidate.result)) {
+      !isDenseDataArray(candidate.plannedCommands, 212) || !rec(candidate.result)) {
     return fail('INVALID_APPLY_COMMAND');
   }
   if (candidate.careerId !== current.careerId) return fail('WRONG_CAREER');
   if (current.results.some(r => r.commandId === candidate.commandId)) {
     return fail('DUPLICATE_COMMAND');
   }
-  const claimed = candidate.prematch.fixture;
-  if (!rec(claimed) || !isStableId(claimed.id)) return fail('INVALID_APPLY_COMMAND');
+  const claimed: unknown = Object.getOwnPropertyDescriptor(candidate.prematch, 'fixture')?.value;
+  if (!rec(claimed) || !isPlainJsonTree(claimed) || !isStableId(claimed.id)) return fail('INVALID_APPLY_COMMAND');
   if (current.results.some(r => r.fixtureId === claimed.id)) return fail('DUPLICATE_FIXTURE');
   if (candidate.expectedRevision !== current.revision) return fail('STALE_REVISION');
   if (current.revision >= 240) return fail('REVISION_LIMIT');
   const fixture = fixtureMap(original.catalog).get(claimed.id);
-  if (!fixture || !sameCanonicalValue(fixture, claimed)) return fail('UNKNOWN_FIXTURE');
-  if (!sameCanonicalValue(original.catalog, candidate.prematch.catalog)) {
+  if (!fixture || !sameCanonicalDataValue(fixture, claimed)) return fail('UNKNOWN_FIXTURE');
+  if (!sameCanonicalDataValue(original.catalog,
+    Object.getOwnPropertyDescriptor(candidate.prematch, 'catalog')?.value)) {
     return fail('UNTRUSTED_PACK');
   }
   const verified = deriveM1VerifiedV6AppearanceReport(
@@ -223,7 +223,7 @@ export function applyM1V6MatchResult(
 export function applyM1V6MatchResultBatch(
   initial: unknown, journal: unknown, requests: unknown,
 ): M1V6JournalResult {
-  if (!Array.isArray(requests) || requests.length < 1 || requests.length > 16) {
+  if (!isDenseDataArray(requests, 16) || requests.length < 1) {
     return fail('INVALID_BATCH');
   }
   let current: unknown = journal;

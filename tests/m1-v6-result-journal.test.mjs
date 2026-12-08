@@ -166,3 +166,19 @@ test('batch equals sequential, refuses late error without exposing partial revis
     'INVALID_BATCH');
   assert.deepEqual(previous, empty());
 });
+
+test('v6 journal rejects getters and hidden array properties before admission', () => {
+  const prior = empty();
+  const trap = () => { throw Error('unexpected getter'); };
+  const results = Object.defineProperty([], 'hidden', { value: true });
+  bad(validateM1V6MatchJournal(career, { ...prior, results }), 'INVALID_JOURNAL');
+  const cmd = request(fixtures[0], 0);
+  const prematch = Object.defineProperty({ ...cmd.prematch }, 'fixture',
+    { enumerable: true, get: trap });
+  bad(applyM1V6MatchResult(career, prior, { ...cmd, prematch }), 'INVALID_APPLY_COMMAND');
+  const claimed = Object.defineProperty({ ...cmd.result }, 'events',
+    { enumerable: true, get: trap });
+  bad(applyM1V6MatchResult(career, prior, { ...cmd, result: claimed }), 'INVALID_MATCH_RESULT');
+  const requests = Object.defineProperty([cmd], 0, { enumerable: true, get: trap });
+  bad(applyM1V6MatchResultBatch(career, prior, requests), 'INVALID_BATCH');
+});

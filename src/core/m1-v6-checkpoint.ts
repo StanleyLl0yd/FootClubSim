@@ -1,4 +1,6 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys } from './exact-data-shape.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS } from './m1-clock.js';
 import { M1_V6_DRAWS_PER_PHASE, M1_V6_ENGINE_VERSION,
   M1_V6_EVENT_SCHEMA_VERSION, simulateM1V6Phases,
@@ -38,8 +40,6 @@ const KEYS = [
 ] as const;
 const rec = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const exact = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 
 /** Rebuild the canonical fixture then reveal only the requested phase prefix. */
 export function createM1V6Checkpoint(
@@ -49,7 +49,7 @@ export function createM1V6Checkpoint(
       (completedPhases as number) > M1_CLOCK_MAX_EVENTS) {
     return { ok: false, error: 'INVALID_PHASE' };
   }
-  if (!Array.isArray(commands) || commands.length > 212) {
+  if (!isPlainJsonItemArray(commands, 212)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
   }
   const phase = completedPhases as number;
@@ -102,14 +102,14 @@ export function resumeM1V6Checkpoint(
   prematch: unknown, policy: unknown, previous: unknown,
   nextCompletedPhases: unknown, newCommands: unknown = [],
 ): M1V6CheckpointResult {
-  if (!rec(previous) || !exact(previous, KEYS) ||
+  if (!rec(previous) || !hasExactDataKeys(previous, KEYS) ||
       previous.schemaVersion !== M1_V6_CHECKPOINT_SCHEMA_VERSION ||
       previous.engineVersion !== M1_V6_ENGINE_VERSION ||
       previous.actionSchemaVersion !== M1_V6_EVENT_SCHEMA_VERSION ||
       !Number.isInteger(previous.completedPhases) ||
       (previous.completedPhases as number) < 0 ||
       (previous.completedPhases as number) > M1_CLOCK_MAX_EVENTS ||
-      !Array.isArray(previous.commands)) {
+      !isPlainJsonItemArray(previous.commands, 212)) {
     return { ok: false, error: 'INVALID_CHECKPOINT' };
   }
   const phase = previous.completedPhases as number;
@@ -118,12 +118,12 @@ export function resumeM1V6Checkpoint(
       (nextCompletedPhases as number) > M1_CLOCK_MAX_EVENTS) {
     return { ok: false, error: 'INVALID_PHASE' };
   }
-  if (!Array.isArray(newCommands) || newCommands.length > 212) {
+  if (!isPlainJsonItemArray(newCommands, 212)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
   }
   const canonical = createM1V6Checkpoint(
     prematch, policy, phase, previous.commands);
-  if (!canonical.ok || !sameCanonicalValue(canonical.checkpoint, previous)) {
+  if (!canonical.ok || !sameCanonicalDataValue(canonical.checkpoint, previous)) {
     return { ok: false, error: 'INVALID_CHECKPOINT' };
   }
   const min = phase * M1_CLOCK_STEP_SECONDS;

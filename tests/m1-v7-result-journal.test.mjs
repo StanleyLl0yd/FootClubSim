@@ -181,3 +181,28 @@ test('all-or-nothing batch equals serial results including special goals', () =>
     Array(17).fill(cmds[0])), 'INVALID_BATCH');
   assert.deepEqual(before, empty());
 });
+
+test('v7 journal and apply boundaries reject accessors and hidden array data', () => {
+  const cmd = request(fixtures[0], 0);
+  const before = empty();
+  const journal = good(applyM1V7MatchResult(career, before, cmd));
+  let reads = 0;
+  const getter = () => { reads++; throw new Error('unexpected getter'); };
+  const accessor = (value, key) => Object.defineProperty({ ...value }, key,
+    { enumerable: true, get: getter });
+  const hidden = values => Object.defineProperty([...values], 'hidden', { value: true });
+  fail(validateM1V7MatchJournal(career, accessor(journal, 'revision')), 'INVALID_JOURNAL');
+  fail(validateM1V7MatchJournal(career, { ...journal, results: hidden(journal.results) }), 'INVALID_JOURNAL');
+  const row = journal.results[0];
+  fail(validateM1V7MatchJournal(career, { ...journal, results: [accessor(row, 'fixtureId')] }), 'INVALID_JOURNAL');
+  const goals = row.attribution.goals;
+  assert.ok(goals.length);
+  fail(validateM1V7MatchJournal(career, { ...journal, results: [{ ...row,
+    attribution: { ...row.attribution, goals: [accessor(goals[0], 'eventId'), ...goals.slice(1)] } }] }), 'INVALID_JOURNAL');
+  fail(applyM1V7MatchResult(career, before, accessor(cmd, 'result')), 'INVALID_APPLY_COMMAND');
+  fail(applyM1V7MatchResult(career, before, { ...cmd, prematch: accessor(cmd.prematch, 'fixture') }), 'INVALID_APPLY_COMMAND');
+  fail(applyM1V7MatchResult(career, before, { ...cmd, prematch: accessor(cmd.prematch, 'catalog') }), 'UNTRUSTED_PACK');
+  fail(applyM1V7MatchResult(career, before, { ...cmd, trustedDecisions: hidden(cmd.trustedDecisions) }), 'INVALID_APPLY_COMMAND');
+  fail(applyM1V7MatchResultBatch(career, before, hidden([cmd])), 'INVALID_BATCH');
+  assert.equal(reads, 0);
+});

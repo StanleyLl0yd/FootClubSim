@@ -217,3 +217,22 @@ test('backdated substitutions, impossible future times and post-full-time change
   fail(resumeM1V5Checkpoint(input, policy, done, 18,
     [sub('after-game', 5400)]), 'INVALID_SCHEDULE');
 });
+
+test('v5 checkpoint boundaries reject accessors and hidden fields without invoking them', () => {
+  const trap = () => { throw Error('unexpected getter'); };
+  const valid = good(createM1V5Checkpoint(input, policy, 1));
+  const command = Object.defineProperty({}, 'elapsedSeconds', { enumerable: true, get: trap });
+  assert.deepEqual(createM1V5Checkpoint(input, policy, 1, [command]),
+    { ok: false, error: 'INVALID_SCHEDULE' });
+  const candidate = { ...valid };
+  Object.defineProperty(candidate, 'completedPhases', { enumerable: true, get: trap });
+  assert.deepEqual(resumeM1V5Checkpoint(input, policy, candidate, 2),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+  const events = Object.defineProperty([...valid.events], 'hidden', { value: true });
+  assert.deepEqual(resumeM1V5Checkpoint(input, policy, { ...valid, events }, 2),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+  const controlled = Object.defineProperty({ ...valid.controlled }, 'commands',
+    { enumerable: true, get: trap });
+  assert.deepEqual(resumeM1V5Checkpoint(input, policy, { ...valid, controlled }, 2),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+});

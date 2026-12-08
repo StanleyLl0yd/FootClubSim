@@ -1,5 +1,7 @@
 import { isStableId } from './identifiers.js';
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as exact } from './exact-data-shape.js';
+import { isPlainJsonItemArray } from './plain-json-tree.js';
 import { advanceM1Availability, startM1Availability, submitM1AvailabilityAction }
   from './m1-availability.js';
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput }
@@ -18,8 +20,6 @@ const FULL_KEYS = ['schemaVersion', 'id', 'sequence', 'elapsedSeconds', 'type'] 
 const bad = { ok: false, error: 'INVALID_LEDGER' } as const;
 const record = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const exact = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
 const blank = () => ({ goals: 0, shots: 0, shotsOnTarget: 0, xgMilli: 0 });
 
 /**
@@ -31,8 +31,8 @@ export function deriveM1V6Ledger(
   prematch: unknown, policy: unknown, events: unknown,
 ): M1V6Ledger {
   const first = startM1Availability(prematch, policy);
-  if (!first.ok || !record(prematch) || !Array.isArray(events) ||
-      events.length < 1 || events.length > 93) return bad;
+  if (!first.ok || !record(prematch) || !isPlainJsonItemArray(events, 93) ||
+      events.length < 1) return bad;
   const input = prematch as unknown as M1PrematchInput;
   const positions = new Map(input.catalog.players.map(p => [p.id, p.primaryPosition]));
   let state = first.state, lastSecond = -1, lastShotPhase = -1;
@@ -68,7 +68,7 @@ export function deriveM1V6Ledger(
       const next = submitM1AvailabilityAction(input, policy, state, item.entry.action);
       if (!next.ok) return bad;
       const recorded = next.state.timeline[next.state.timeline.length - 1];
-      if (!recorded || !sameCanonicalValue(item.entry, recorded) ||
+      if (!recorded || !sameCanonicalDataValue(recorded, item.entry) ||
           item.id !== 'm1-v6-availability-' + recorded.sequence ||
           item.entry.action.elapsedSeconds !== second) return bad;
       state = next.state;

@@ -97,9 +97,15 @@ function playerShots(result: M1V7Result, playerId: string): {
 }
 
 export function runM1V7PairedFinishingExperiment(
-  prematch: M1PrematchInput, policy: unknown, plan: M1V7AttributePlan,
+  prematch: M1PrematchInput, policy: unknown, rawPlan: M1V7AttributePlan,
 ): M1V7AttributeSensitivityResult {
-  if (!plan || !Number.isSafeInteger(plan.firstSeed) ||
+  const plan = {
+    firstSeed: rawPlan && Object.getOwnPropertyDescriptor(rawPlan, 'firstSeed')?.value as number,
+    matchCount: rawPlan && Object.getOwnPropertyDescriptor(rawPlan, 'matchCount')?.value as number,
+    finishingDelta: rawPlan && Object.getOwnPropertyDescriptor(rawPlan, 'finishingDelta')?.value as number,
+    playerId: rawPlan && Object.getOwnPropertyDescriptor(rawPlan, 'playerId')?.value as string,
+  };
+  if (!Number.isSafeInteger(plan.firstSeed) ||
       !Number.isSafeInteger(plan.matchCount) ||
       !Number.isSafeInteger(plan.finishingDelta) ||
       plan.firstSeed < 1 || plan.firstSeed > 0xffffffff ||

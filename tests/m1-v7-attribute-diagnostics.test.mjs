@@ -88,3 +88,13 @@ test('reject invalid seed, unreasonable delta, missing/goalkeeper and inactive a
   assert.deepEqual(diagnose(plan(1, 1), { ...prematch, rngSeed: 0 }),
     { ok: false, error: 'INVALID_SOURCE' });
 });
+
+test('paired workload plan rejects accessors before any experiment', () => {
+  let reads = 0;
+  for (const key of ['firstSeed', 'matchCount', 'finishingDelta', 'playerId']) {
+    const candidate = Object.defineProperty(plan(1), key,
+      { enumerable: true, get() { reads++; throw new Error('unexpected getter'); } });
+    assert.deepEqual(diagnose(candidate), { ok: false, error: 'INVALID_PLAN' });
+  }
+  assert.equal(reads, 0);
+});

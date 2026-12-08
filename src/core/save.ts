@@ -1,3 +1,5 @@
+import { hasExactDataKeys } from './exact-data-shape.js';
+import { isPlainJsonTree } from './plain-json-tree.js';
 import { importSyntheticCatalog } from './import.js';
 import { isStableId } from './identifiers.js';
 import type { Catalog } from './model.js';
@@ -31,6 +33,11 @@ const FORMAT = 'footclubsim-initial-career';
 const MAX_EXPORT_LENGTH = 5_000_000;
 const MAX_PAYLOAD_LENGTH = 4_500_000;
 const HEX_SHA256 = /^[a-f0-9]{64}$/;
+const INITIAL_KEYS = [
+  'saveSchemaVersion', 'careerId', 'revision', 'engineVersion', 'rngAlgorithmVersion',
+  'rngState', 'basePackId', 'basePackVersion', 'selectedClubId', 'catalog',
+] as const;
+const PROFILE_KEYS = [...INITIAL_KEYS, 'managerProfile'] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -39,8 +46,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Validate and copy a potential snapshot without trusting its static TypeScript type. */
 export function readInitialCareer(value: unknown): InitialCareerSave | null {
-  if (!isRecord(value) || (value.saveSchemaVersion !== 1 && value.saveSchemaVersion !== 2) ||
-      Object.keys(value).length !== (value.saveSchemaVersion === 1 ? 10 : 11) ||
+  if (!isRecord(value)) return null;
+  const version: unknown = Object.getOwnPropertyDescriptor(value, 'saveSchemaVersion')?.value;
+  if ((version !== 1 && version !== 2) ||
+      !hasExactDataKeys(value, version === 1 ? INITIAL_KEYS : PROFILE_KEYS) ||
       value.revision !== 0 ||
       value.engineVersion !== '0' || value.rngAlgorithmVersion !== RNG_VERSION ||
       !isStableId(value.careerId) || !isStableId(value.basePackId) ||
@@ -51,6 +60,7 @@ export function readInitialCareer(value: unknown): InitialCareerSave | null {
   const profile = value.saveSchemaVersion === 2 ? readManagerProfile(value.managerProfile) : null;
   if (value.saveSchemaVersion === 2 && !profile) return null;
 
+  if (!isPlainJsonTree(value.catalog)) return null;
   let encodedCatalog: string;
   try { encodedCatalog = JSON.stringify(value.catalog); }
   catch { return null; }

@@ -133,3 +133,15 @@ test('interruption preflight never reads getter-backed historical command or dec
   }
   assert.equal(reads, 0);
 });
+
+test('interruption verification rejects replay accessors and hidden array properties', () => {
+  const prefix = good(take([], decisions, 900));
+  let reads = 0;
+  const candidate = Object.defineProperty({ ...prefix }, 'events',
+    { enumerable: true, get() { reads++; throw new Error('unexpected getter'); } });
+  assert.equal(verifyM1V7InterruptedMatch(prematch, policy, [], decisions, 900, candidate), false);
+  const events = Object.defineProperty([...prefix.events], 'hidden', { value: true });
+  assert.equal(verifyM1V7InterruptedMatch(prematch, policy, [], decisions, 900,
+    { ...prefix, events }), false);
+  assert.equal(reads, 0);
+});

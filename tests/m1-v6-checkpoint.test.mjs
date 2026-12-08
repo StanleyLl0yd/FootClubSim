@@ -159,3 +159,21 @@ test('original prematch and user commands are not modified during v6 save/restor
   assert.equal(s.commands[0].playerId,homeOut[0],
     'saved original must be detached from later caller mutation');
 });
+
+test('v6 checkpoint boundaries reject accessors and hidden fields without invoking them', () => {
+  const trap = () => { throw Error('unexpected getter'); };
+  const valid = good(createM1V6Checkpoint(prematch, policy, 1));
+  const command = Object.defineProperty({}, 'elapsedSeconds', { enumerable: true, get: trap });
+  assert.deepEqual(createM1V6Checkpoint(prematch, policy, 1, [command]),
+    { ok: false, error: 'INVALID_SCHEDULE' });
+  const candidate = { ...valid };
+  Object.defineProperty(candidate, 'completedPhases', { enumerable: true, get: trap });
+  assert.deepEqual(resumeM1V6Checkpoint(prematch, policy, candidate, 2),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+  const events = Object.defineProperty([...valid.events], 'hidden', { value: true });
+  assert.deepEqual(resumeM1V6Checkpoint(prematch, policy, { ...valid, events }, 2),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+  const commands = Object.defineProperty([], 'hidden', { value: true });
+  assert.deepEqual(resumeM1V6Checkpoint(prematch, policy, { ...valid, commands }, 2),
+    { ok: false, error: 'INVALID_CHECKPOINT' });
+});

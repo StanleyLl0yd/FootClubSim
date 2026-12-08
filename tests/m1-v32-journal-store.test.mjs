@@ -7,6 +7,9 @@ import {
 import { saveNewInitialCareer, loadInitialCareer }
   from '../dist/browser/initial-career-store.js';
 import { createHash } from 'node:crypto';
+import { createM1V120PersistedJournal, loadM1V120PersistedJournal,
+  commitM1V120PersistedSource } from '../dist/browser/m1-v120-journal-store.js';
+import { prepareM1V122DenseOrdinaryMatch } from '../dist/core/m1-v122-dense-ordinary-season.js';
 import { exportM1V35Schema6Backup, restoreM1V35Schema6Backup }
   from '../dist/browser/m1-v35-schema6-backup.js';
 import { createInitialCareer, exportInitialCareer } from '../dist/core/save.js';
@@ -31,6 +34,7 @@ function fakeIndexedDB() {
   const spaces = new Map();
   const pending = new Map();
   let quotaPut = false;
+  let throwQuotaPut = false;
   let beforeWriteStart = null;
   function space(dbName, storeName) {
     if (!spaces.has(dbName)) spaces.set(dbName, new Map());
@@ -61,6 +65,8 @@ function fakeIndexedDB() {
             if (key !== storeName) throw new Error('wrong store');
             function request(kind, value, id) {
               if (mode !== 'readwrite' && kind !== 'get') throw new Error('readonly');
+              if (kind === 'put' && throwQuotaPut)
+                throw new DOMException('storage quota', 'QuotaExceededError');
               const req = { result: undefined, error: null, onsuccess: null, onerror: null };
               operations.push({ kind, value: kind === 'get' ? undefined :
                 structuredClone(value), id, req });
@@ -125,6 +131,7 @@ function fakeIndexedDB() {
   return {
     entries(dbName, storeName) { return space(dbName, storeName); },
     setQuotaPut(value) { quotaPut = value; },
+    setThrowQuotaPut(value) { throwQuotaPut = value; },
     beforeNextSchema6WriteStart(callback) { beforeWriteStart = callback; },
     indexedDB: { open(name) {
       const request = {
@@ -675,5 +682,62 @@ test('v76 rejects source-replayed medical hold before persistent append',async()
       code:'ADMISSION_DENIED',gateError:'CURRENT_MODELLED_MEDICAL_HOLD',
     });
     assert.deepEqual(await loadM1V32PersistedJournal(career.careerId),history);
+  });
+});
+
+test('v32 and v76 CAS reject non-JSON array properties introduced after preflight', async () => {
+  for (const commit of [
+    (id, request) => commitM1V32PersistedBatch(id, 0, [request]),
+    (id, request) => commitM1V76PersistedMedicallyGatedFixture(id, 0, request),
+  ]) {
+    await withStorage(async mock => {
+      await createM1V32PersistedJournal(career.careerId);
+      mock.beforeNextSchema6WriteStart(store => {
+        const changed = structuredClone(store.get(career.careerId));
+        changed.results.extra = 'not a canonical journal';
+        store.set(career.careerId, changed);
+      });
+      const request = matchRequest(fixtures[0], 0, 'noncanonical-cas');
+      await assert.rejects(commit(career.careerId, request), { code: 'CORRUPTED' });
+      const damaged = mock.entries('footclubsim-m1-v32', 'result-journals').get(career.careerId);
+      assert.equal(damaged.revision, 0);
+      assert.equal(damaged.results.extra, 'not a canonical journal');
+      await assert.rejects(loadM1V32PersistedJournal(career.careerId), { code: 'CORRUPTED' });
+    });
+  }
+});
+
+test('synchronous v32 and v76 put quota failures abort without changing the prior snapshot', async () => {
+  for (const commit of [
+    (id, request) => commitM1V32PersistedBatch(id, 0, [request]),
+    (id, request) => commitM1V76PersistedMedicallyGatedFixture(id, 0, request),
+  ]) {
+    await withStorage(async mock => {
+      const baseline = await createM1V32PersistedJournal(career.careerId);
+      const request = matchRequest(fixtures[0], 0, 'sync-quota-cas');
+      mock.setThrowQuotaPut(true);
+      await assert.rejects(commit(career.careerId, request), { code: 'QUOTA_EXCEEDED' });
+      assert.deepEqual(await loadM1V32PersistedJournal(career.careerId), baseline);
+      mock.setThrowQuotaPut(false);
+      assert.equal((await commit(career.careerId, request)).revision, 1);
+    });
+  }
+});
+
+test('v120 callback quota failure preserves the dense journal and permits retry', async () => {
+  await withStorage(async mock => {
+    const denseCatalog = createSyntheticRplScaleCatalog(2026);
+    const dense = createInitialCareer(denseCatalog, denseCatalog.clubs[0].id, 42,
+      'v120-sync-quota');
+    await saveNewInitialCareer(dense);
+    const before = await createM1V120PersistedJournal(dense.careerId);
+    const next = prepareM1V122DenseOrdinaryMatch(dense, before);
+    assert.equal(next?.ok, true);
+    mock.setThrowQuotaPut(true);
+    await assert.rejects(commitM1V120PersistedSource(dense.careerId, 0, next.request),
+      { code: 'QUOTA_EXCEEDED' });
+    assert.deepEqual(await loadM1V120PersistedJournal(dense.careerId), before);
+    mock.setThrowQuotaPut(false);
+    assert.equal((await commitM1V120PersistedSource(dense.careerId, 0, next.request)).revision, 1);
   });
 });

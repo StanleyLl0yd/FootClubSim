@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSyntheticRplScaleCatalog } from '../dist/core/synthetic.js';
 import { createInitialCareer } from '../dist/core/save.js';
-import { saveNewInitialCareer, loadInitialCareer } from '../dist/browser/initial-career-store.js';
+import { saveNewInitialCareer, loadInitialCareer, listStoredInitialCareerPage } from '../dist/browser/initial-career-store.js';
 import { createM1V188PersistedLeague, loadM1V188PersistedLeague,
   commitM1V188PersistedLeagueMatch } from '../dist/browser/m1-v188-league-store.js';
 import { prepareM1V188LeagueMatch } from '../dist/core/m1-v188-league-source-journal.js';
@@ -56,6 +56,18 @@ function makeDatabaseStub() {
               request.result = entries.get(key);
               request.onsuccess?.();
               if (mode === 'readonly') tx.oncomplete?.();
+            });
+            return request;
+          },
+          getAllKeys(range, limit) {
+            assert.equal(mode, 'readonly');
+            assert.equal(limit, 65);
+            const request = { result: undefined, onsuccess: null };
+            queueMicrotask(() => {
+              request.result = [...entries.keys()].sort().filter(key =>
+                range === undefined || key > range.lower).slice(0, limit);
+              request.onsuccess?.();
+              tx.oncomplete?.();
             });
             return request;
           },
@@ -346,5 +358,39 @@ test('P5-5: M0 synchronous quota faults are typed and never erase an existing ca
   } finally {
     if (original === undefined) delete globalThis.indexedDB;
     else globalThis.indexedDB = original;
+  }
+});
+
+test('bounded career discovery reaches every saved ID without reading or replacing payloads', async () => {
+  const original = globalThis.indexedDB;
+  const originalRange = globalThis.IDBKeyRange;
+  const stub = makeDatabaseStub();
+  globalThis.indexedDB = stub.indexedDB;
+  globalThis.IDBKeyRange = { lowerBound(lower, open) {
+    assert.equal(open, true);
+    return { lower };
+  } };
+  try {
+    assert.deepEqual(await listStoredInitialCareerPage(), { ids: [], nextAfter: null });
+    const ids = Array.from({ length: 130 }, (_, i) =>
+      'career-' + String(i).padStart(3, '0'));
+    for (const id of ids.slice(0, 64)) stub.entries.set(id, 'untouched');
+    assert.deepEqual(await listStoredInitialCareerPage(),
+      { ids: ids.slice(0, 64), nextAfter: null });
+    for (const id of ids.slice(64).reverse()) stub.entries.set(id, 'untouched');
+    const first = await listStoredInitialCareerPage();
+    assert.deepEqual(first, { ids: ids.slice(0, 64), nextAfter: ids[63] });
+    const second = await listStoredInitialCareerPage(first.nextAfter);
+    assert.deepEqual(second, { ids: ids.slice(64, 128), nextAfter: ids[127] });
+    const last = await listStoredInitialCareerPage(second.nextAfter);
+    assert.deepEqual(last, { ids: ids.slice(128), nextAfter: null });
+    assert.equal(stub.entries.size, 130);
+    assert.ok([...stub.entries.values()].every(value => value === 'untouched'));
+    await assert.rejects(listStoredInitialCareerPage(' '), { code: 'INVALID_ID' });
+  } finally {
+    if (original === undefined) delete globalThis.indexedDB;
+    else globalThis.indexedDB = original;
+    if (originalRange === undefined) delete globalThis.IDBKeyRange;
+    else globalThis.IDBKeyRange = originalRange;
   }
 });

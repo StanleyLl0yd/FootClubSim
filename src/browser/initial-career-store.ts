@@ -119,34 +119,42 @@ export async function loadInitialCareer(careerId: string): Promise<InitialCareer
   return result.value;
 }
 
-/** Bounded, read-only discovery for multiple independent browser careers.
- * Never infers a valid save from a key: loadInitialCareer verifies each choice.
+const CAREER_PAGE_SIZE=64;
+export interface StoredInitialCareerPage {
+  readonly ids:readonly string[];
+  readonly nextAfter:string|null;
+}
+
+/** Bounded, read-only keyset discovery. Each selected save is independently
+ * verified by loadInitialCareer; listing never reads or mutates save payloads.
  */
-export async function listStoredInitialCareerIds():Promise<readonly string[]>{
+export async function listStoredInitialCareerPage(
+  after:string|null=null,
+):Promise<StoredInitialCareerPage>{
+  if(after!==null&&!isStableId(after))throw new CareerStorageError('INVALID_ID');
   const db=await openDatabase();
   try{
-    return await new Promise<readonly string[]>((resolve,reject)=>{
+    return await new Promise<StoredInitialCareerPage>((resolve,reject)=>{
       let transaction:IDBTransaction;
       try{transaction=db.transaction(STORE,'readonly');}
       catch(error){reject(storageFailure(error));return;}
-      let keyRequest:IDBRequest<IDBValidKey[]>;
-      let countRequest:IDBRequest<number>;
+      let request:IDBRequest<IDBValidKey[]>;
       try{
-        const store=transaction.objectStore(STORE);
-        keyRequest=store.getAllKeys(undefined,65);
-        countRequest=store.count();
+        const range=after===null?undefined:IDBKeyRange.lowerBound(after,true);
+        request=transaction.objectStore(STORE).getAllKeys(range,CAREER_PAGE_SIZE+1);
       }catch(error){reject(storageFailure(error));return;}
-      let keys:IDBValidKey[]|null=null,count=0;
-      keyRequest.onsuccess=()=>{keys=keyRequest.result;};
-      countRequest.onsuccess=()=>{count=countRequest.result;};
+      let keys:IDBValidKey[]|null=null;
+      request.onsuccess=()=>{keys=request.result;};
       transaction.oncomplete=()=>{
-        if(!keys||count>64||keys.length!==count){
+        if(!keys||keys.length>CAREER_PAGE_SIZE+1){
           reject(new CareerStorageError('STORAGE_FAILED'));return;
         }
         if(!keys.every(isStableId)){
           reject(new CareerStorageError('CORRUPTED'));return;
         }
-        resolve(keys as string[]);
+        const ids=keys.slice(0,CAREER_PAGE_SIZE) as string[];
+        resolve({ids,nextAfter:keys.length>CAREER_PAGE_SIZE?
+          ids[ids.length-1]!:null});
       };
       transaction.onabort=()=>reject(storageFailure(transaction.error));
       transaction.onerror=()=>{};

@@ -21,13 +21,14 @@ export class M1V110StorageError extends Error{
 }
 const fail=(code:M1V110StorageCode,domainError?:M1V109Error)=>
   new M1V110StorageError(code,domainError);
-const quota=(e:DOMException|null)=>e?.name==='QuotaExceededError';
+const quota=(error:unknown)=>typeof error==='object'&&error!==null&&
+  'name' in error&&error.name==='QuotaExceededError';
 async function openDatabase():Promise<IDBDatabase>{
   if(typeof indexedDB==='undefined')throw fail('UNAVAILABLE');
   return new Promise((resolve,reject)=>{
     let req:IDBOpenDBRequest;
     try{req=indexedDB.open(DATABASE,1);}
-    catch{reject(fail('UNAVAILABLE'));return;}
+    catch(error){reject(fail(quota(error)?'QUOTA_EXCEEDED':'UNAVAILABLE'));return;}
     let settled=false;
     const rejectOnce=(code:M1V110StorageCode)=>{
       if(settled)return;
@@ -58,7 +59,7 @@ async function transact<T>(mode:IDBTransactionMode,
     return await new Promise<T>((resolve,reject)=>{
       let tx:IDBTransaction;
       try{tx=db.transaction(STORE,mode);}
-      catch{reject(fail('STORAGE_FAILED'));return;}
+      catch(error){reject(fail(quota(error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));return;}
       let result:T|undefined;
       let failure:M1V110StorageError|null=null;
       const abort=(error:M1V110StorageError)=>{
@@ -77,7 +78,7 @@ async function transact<T>(mode:IDBTransactionMode,
       try{
         operation(tx.objectStore(STORE),abort,
           value=>{result=value;},error=>{failure=error;});
-      }catch{abort(fail('STORAGE_FAILED'));}
+      }catch(error){abort(fail(quota(error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));}
     });
   }finally{db.close();}
 }
@@ -167,7 +168,9 @@ export async function commitM1V110PersistedSignedSource(
           !sameCanonicalValue(current,previous)){
         abort(fail('STALE_SNAPSHOT'));return;
       }
-      const put=store.put(proposed.journal,careerId);
+      let put:IDBRequest<IDBValidKey>;
+      try{put=store.put(proposed.journal,careerId);}
+      catch(error){abort(fail(quota(error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));return;}
       put.onerror=()=>setRequestError(fail(quota(put.error)?
         'QUOTA_EXCEEDED':'STORAGE_FAILED'));
       setResult(proposed.journal);

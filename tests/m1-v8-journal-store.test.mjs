@@ -22,6 +22,7 @@ function fakeIndexedDB() {
   const spaces = new Map();
   const pending = new Map();
   let quotaPut = false;
+  let throwQuotaPut = false;
   function space(dbName, storeName) {
     if (!spaces.has(dbName)) spaces.set(dbName, new Map());
     const stores = spaces.get(dbName);
@@ -51,6 +52,8 @@ function fakeIndexedDB() {
             if (key !== storeName) throw new Error('wrong store');
             function request(kind, value, id) {
               if (mode !== 'readwrite' && kind !== 'get') throw new Error('readonly');
+              if (kind === 'put' && throwQuotaPut)
+                throw new DOMException('storage quota', 'QuotaExceededError');
               const req = { result: undefined, error: null, onsuccess: null, onerror: null };
               operations.push({ kind, value: kind === 'get' ? undefined :
                 structuredClone(value), id, req });
@@ -109,6 +112,7 @@ function fakeIndexedDB() {
   return {
     entries(dbName, storeName) { return space(dbName, storeName); },
     setQuotaPut(value) { quotaPut = value; },
+    setThrowQuotaPut(value) { throwQuotaPut = value; },
     indexedDB: { open(name) {
       const request = {
         result: db(name), error: null, onupgradeneeded: null,
@@ -224,6 +228,11 @@ test('quota-aborted put rolls back and permits a valid retry', async () => {
       { code: 'QUOTA_EXCEEDED' });
     assert.deepEqual(await loadM1V8PersistedJournal(career.careerId), before);
     mock.setQuotaPut(false);
+    mock.setThrowQuotaPut(true);
+    await assert.rejects(commitM1V8PersistedBatch(career.careerId, 0, [request]),
+      { code: 'QUOTA_EXCEEDED' });
+    assert.deepEqual(await loadM1V8PersistedJournal(career.careerId), before);
+    mock.setThrowQuotaPut(false);
     const after = await commitM1V8PersistedBatch(career.careerId, 0, [request]);
     assert.equal(after.revision, 1);
   });

@@ -452,8 +452,37 @@ async function run() {
       if(shotsVisible!==7)
         throw new Error('Verified match statistics not rendered');
 
+      // Keys alone are not proof of a valid save. Seed 64 earlier keys to
+      // exercise native bounded discovery and then restore the genuine career.
+      await evaluate(`new Promise((resolve,reject)=>{
+        const open=indexedDB.open('footclubsim-m0',1);
+        open.onerror=()=>reject(open.error);
+        open.onsuccess=()=>{
+          const db=open.result,tx=db.transaction('initial-careers','readwrite');
+          tx.oncomplete=()=>{db.close();resolve(true);};
+          tx.onabort=()=>{db.close();reject(tx.error);};
+          for(let i=0;i<64;i++)
+            tx.objectStore('initial-careers').add('discovery fixture',
+              'audit-page-'+String(i).padStart(3,'0'));
+        };
+      })`);
       await send('Page.reload', { ignoreCache: true });
       await waitText('Создайте тренера, выберите клуб');
+      await until(async()=>evaluate(`Array.from(
+        document.querySelectorAll('#career-saved-select option'))
+        .filter(option=>option.value.startsWith('audit-page-')).length===64`),
+        'first bounded career page');
+      await click('Следующие 64');
+      await until(async()=>evaluate(`Array.from(
+        document.querySelectorAll('#career-saved-select option'))
+        .some(option=>option.value.startsWith('lp-career-'))`),
+        'genuine career on subsequent page');
+      await click('Первые 64');
+      await until(async()=>evaluate(`Array.from(
+        document.querySelectorAll('#career-saved-select option'))
+        .filter(option=>option.value.startsWith('audit-page-')).length===64`),
+        'return to first career page');
+      await click('Следующие 64');
       const ligaId = await until(async () => evaluate(`(() => {
         const select = document.querySelector('#career-saved-select');
         if (!select) return null;
@@ -478,7 +507,19 @@ async function run() {
       await clickSeason('Начать или продолжить сезон');
       await waitText('Сезон проверен и загружен. Сыграно матчей: '+
         firstSeasonRevision+' из 240.');
-      console.log('PASS: approved Liga Prikolov synthetic club career persisted and restored');
+      await evaluate(`new Promise((resolve,reject)=>{
+        const open=indexedDB.open('footclubsim-m0',1);
+        open.onerror=()=>reject(open.error);
+        open.onsuccess=()=>{
+          const db=open.result,tx=db.transaction('initial-careers','readwrite');
+          tx.oncomplete=()=>{db.close();resolve(true);};
+          tx.onabort=()=>{db.close();reject(tx.error);};
+          for(let i=0;i<64;i++)
+            tx.objectStore('initial-careers').delete(
+              'audit-page-'+String(i).padStart(3,'0'));
+        };
+      })`);
+      console.log('PASS: native bounded career discovery and approved Liga Prikolov synthetic club career persisted and restored');
 
       // A downloaded full archive must bring back the ACTUAL v188 season
       // after deleting BOTH underlying databases, not merely the M0 header.

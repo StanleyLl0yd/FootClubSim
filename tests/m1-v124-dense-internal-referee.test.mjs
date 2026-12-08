@@ -107,3 +107,31 @@ test('v124 journal refuses independently replayable but noncanonical referee see
   assert.equal(exercised,true,
     'A replayable noncanonical source must be rejected at write and read');
 });
+
+test('v124 direct source verification rejects malformed data without reading accessors',()=>{
+  assert.equal(verifyM1V124GeneratedSourceClaim(null,{},[],'fixture',1),false);
+  const catalog=createSyntheticRplScaleCatalog(2026);
+  let proposed,career;
+  for(let seed=1;seed<=40;seed++){
+    career=createInitialCareer(catalog,catalog.clubs[0].id,seed,
+      'v124-direct-shape-'+seed);
+    const started=startM1V120Journal(career);
+    assert.equal(started.ok,true);
+    proposed=prepareM1V124DenseVirtualRefereeMatch(career,started.journal);
+    if(proposed?.ok&&proposed.incidents>0)break;
+  }
+  assert.ok(proposed?.ok&&proposed.incidents>0);
+  const {prematch,policy,plannedCommands}=proposed.request;
+  const verify=commands=>verifyM1V124GeneratedSourceClaim(
+    prematch,policy,commands,proposed.fixtureId,career.rngState);
+  assert.equal(verify(plannedCommands),true);
+  const extra=structuredClone(plannedCommands);
+  extra.unexpected=true;
+  assert.equal(verify(extra),false);
+  const accessor=structuredClone(plannedCommands);
+  let reads=0;
+  const first=accessor[0];
+  Object.defineProperty(accessor,'0',{enumerable:true,get(){reads++;return first;}});
+  assert.equal(verify(accessor),false);
+  assert.equal(reads,0);
+});

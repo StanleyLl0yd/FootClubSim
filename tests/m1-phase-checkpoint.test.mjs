@@ -212,3 +212,18 @@ test('direct checkpoint creation at the opening has no draws or future events', 
   assert.ok(one.events.length <= 1);
   assert.ok(one.events.every(e => e.elapsedSeconds === 299));
 });
+
+test('checkpoint admission rejects accessor schedules and replay data without invoking getters', () => {
+  const getter = () => { throw Error('getter invoked'); };
+  const cmd = command({ tempo: 90 }, 0);
+  const malformed = { ...cmd };
+  Object.defineProperty(malformed, 'elapsedSeconds', { enumerable: true, get: getter });
+  bad(createM1PhaseCheckpoint(prematch, policy, 1, [malformed]), 'INVALID_SCHEDULE');
+  const saved = good(createM1PhaseCheckpoint(prematch, policy, 1, [cmd]));
+  const controlled = { ...saved.controlled };
+  Object.defineProperty(controlled, 'commands', { enumerable: true, get: getter });
+  bad(resumeM1PhaseCheckpoint(prematch, policy, { ...saved, controlled }, 2), 'INVALID_CHECKPOINT');
+  const events = [...saved.events];
+  Object.defineProperty(events, 'extra', { value: true });
+  bad(resumeM1PhaseCheckpoint(prematch, policy, { ...saved, events }, 2), 'INVALID_CHECKPOINT');
+});

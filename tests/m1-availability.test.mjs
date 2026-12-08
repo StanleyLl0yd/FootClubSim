@@ -225,3 +225,18 @@ test('the input roster and prematch never mutate and invalid source is rejected'
   invalid(startM1Availability({...input,rngSeed:0},policy),'INVALID_PREMATCH');
   invalid(startM1Availability(input,{}),'INVALID_PREMATCH');
 });
+
+test('availability rejects accessor claims and noncanonical replay arrays without invoking getters',()=>{
+  const s=advanceUntil(begin(),300);
+  const getter=()=>{throw Error('getter invoked');};
+  const claim=red(s,'getter');
+  Object.defineProperty(claim,'kind',{enumerable:true,get:getter});
+  invalid(submitM1AvailabilityAction(input,policy,s,claim),'INVALID_ACTION');
+  const saved=use(s,red(s,'valid'));
+  const timeline=[...saved.timeline];
+  Object.defineProperty(timeline,'extra',{value:true});
+  invalid(advanceM1Availability(input,policy,{...saved,timeline}),'INVALID_STATE');
+  const clock={...saved.substitutions.clock};
+  Object.defineProperty(clock,'elapsedSeconds',{enumerable:true,get:getter});
+  invalid(advanceM1Availability(input,policy,{...saved,substitutions:{...saved.substitutions,clock}}),'INVALID_STATE');
+});

@@ -1,4 +1,6 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as own, isDenseDataArray } from './exact-data-shape.js';
+import { isPlainJsonTree } from './plain-json-tree.js';
 import { generateDoubleRoundRobin, type Fixture } from './fixtures.js';
 import { isStableId } from './identifiers.js';
 import {
@@ -71,18 +73,17 @@ export type M1MatchJournalResult =
 const fail = (error: M1MatchJournalError): M1MatchJournalResult => ({ ok: false, error });
 const rec = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
-const own = (value: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 const int = (value: unknown, min: number, max: number): value is number =>
   Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
 
 function trustedInitial(candidate: unknown): InitialCareerSave | null {
+  if (!isPlainJsonTree(candidate)) return null;
   const canonical = readInitialCareer(candidate);
   // A valid M0 snapshot need not represent a schedulable competition.
   // All M1 result journals require the even-club calendar before replay.
   if (!canonical || canonical.catalog.clubs.length < 2 ||
       canonical.catalog.clubs.length % 2 !== 0) return null;
-  return sameCanonicalValue(canonical, candidate) ? canonical : null;
+  return sameCanonicalDataValue(canonical, candidate) ? canonical : null;
 }
 function fixtureMap(catalog: Catalog): ReadonlyMap<string, Fixture> {
   return new Map(generateDoubleRoundRobin(catalog.clubs.map(club => club.id))
@@ -109,7 +110,7 @@ function readJournal(candidate: unknown, original: InitialCareerSave):
       candidate.controlledClubId !== original.selectedClubId ||
       candidate.basePackId !== original.basePackId ||
       candidate.basePackVersion !== original.basePackVersion ||
-      !Array.isArray(candidate.results) ||
+      !isDenseDataArray(candidate.results, 240) ||
       !int(candidate.revision, 0, 240) ||
       candidate.results.length !== candidate.revision) return null;
   const fixtures = fixtureMap(original.catalog);
@@ -192,30 +193,32 @@ export function applyM1MatchResult(
       candidate.schemaVersion !== M1_APPLY_COMMAND_SCHEMA_VERSION ||
       !isStableId(candidate.commandId) || !isStableId(candidate.careerId) ||
       !int(candidate.expectedRevision, 0, 240) ||
-      !rec(candidate.prematch) || !Array.isArray(candidate.plannedCommands) ||
-      candidate.plannedCommands.length > 138 || !rec(candidate.result)) {
+      !rec(candidate.prematch) || !isDenseDataArray(candidate.plannedCommands, 138) || !rec(candidate.result)) {
     return fail('INVALID_APPLY_COMMAND');
   }
   if (candidate.careerId !== current.careerId) return fail('WRONG_CAREER');
   if (current.results.some(item => item.commandId === candidate.commandId)) {
     return fail('DUPLICATE_COMMAND');
   }
-  const fixture = (candidate.prematch as Record<string, unknown>).fixture;
-  if (!rec(fixture) || !isStableId(fixture.id)) return fail('INVALID_APPLY_COMMAND');
+  const fixture: unknown = Object.getOwnPropertyDescriptor(candidate.prematch, 'fixture')?.value;
+  if (!rec(fixture) || !isPlainJsonTree(fixture) || !isStableId(fixture.id)) {
+    return fail('INVALID_APPLY_COMMAND');
+  }
   if (current.results.some(item => item.fixtureId === fixture.id)) {
     return fail('DUPLICATE_FIXTURE');
   }
   if (candidate.expectedRevision !== current.revision) return fail('STALE_REVISION');
   if (current.revision >= 240) return fail('REVISION_LIMIT');
   const canon = fixtureMap(original.catalog).get(fixture.id);
-  if (!canon || !sameCanonicalValue(fixture, canon)) return fail('UNKNOWN_FIXTURE');
-  if (!sameCanonicalValue(candidate.prematch.catalog, original.catalog)) {
+  if (!canon || !sameCanonicalDataValue(canon, fixture)) return fail('UNKNOWN_FIXTURE');
+  if (!sameCanonicalDataValue(original.catalog,
+    Object.getOwnPropertyDescriptor(candidate.prematch, 'catalog')?.value)) {
     return fail('UNTRUSTED_PACK');
   }
   const simulated = simulateM1V5Phases(
     candidate.prematch, candidate.policy, candidate.plannedCommands,
   );
-  if (!simulated.ok || !sameCanonicalValue(simulated, candidate.result)) {
+  if (!simulated.ok || !sameCanonicalDataValue(simulated, candidate.result)) {
     return fail('INVALID_MATCH_RESULT');
   }
   const result: M1AppliedFixture = {
@@ -246,7 +249,7 @@ export function applyM1MatchResult(
 export function applyM1MatchResultBatch(
   initialCareer: unknown, journalCandidate: unknown, requests: unknown,
 ): M1MatchJournalResult {
-  if (!Array.isArray(requests) || requests.length < 1 || requests.length > 16) {
+  if (!isDenseDataArray(requests, 16) || requests.length < 1) {
     return fail('INVALID_BATCH');
   }
   let staged: unknown = journalCandidate;

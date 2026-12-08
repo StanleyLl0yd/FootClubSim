@@ -303,3 +303,19 @@ test('v5 ledger rejects nonprimitive substitution command IDs without coercion',
     assert.deepEqual(deriveM1V5Ledger(initial, policy, events), { ok: false, error: 'INVALID_EVENT' });
   }
 });
+
+test('v5 rejects accessor schedules and noncanonical event arrays before field reads', () => {
+  const getter = () => { throw Error('getter invoked'); };
+  const command = tacticsOrder('getter', 0);
+  Object.defineProperty(command, 'elapsedSeconds', { enumerable: true, get: getter });
+  assert.deepEqual(simulateM1V5Phases(initial, policy, [command]), { ok: false, error: 'INVALID_SCHEDULE' });
+  const run = simulateM1V5Phases(initial, policy);
+  assert.equal(run.ok, true);
+  const events = [...run.events];
+  Object.defineProperty(events, 'extra', { value: true });
+  assert.deepEqual(deriveM1V5Ledger(initial, policy, events), { ok: false, error: 'INVALID_EVENT' });
+  const event = { ...run.events[0] };
+  Object.defineProperty(event, 'schemaVersion', { enumerable: true, get: getter });
+  const claimed = [event, ...run.events.slice(1)];
+  assert.deepEqual(deriveM1V5Ledger(initial, policy, claimed), { ok: false, error: 'INVALID_EVENT' });
+});

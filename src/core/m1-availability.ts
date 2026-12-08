@@ -1,5 +1,7 @@
 import { isStableId } from './identifiers.js';
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
+import { hasExactDataKeys as exact, isDenseDataArray } from './exact-data-shape.js';
+import { isPlainJsonTree } from './plain-json-tree.js';
 import { M1_CLOCK_END_SECONDS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput } from './m1-clock.js';
 import {
   advanceM1SubstitutionMatch, startM1SubstitutionMatch,
@@ -55,8 +57,6 @@ const REF_KEYS = ['schemaVersion', 'id', 'fixtureId', 'teamId',
   'playerId', 'elapsedSeconds', 'kind', 'origin'] as const;
 const record = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const exact = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 const fail = (error: M1AvailabilityError): M1AvailabilityResult => ({ ok: false, error });
 const ordered = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 const sideFor = (state: M1AvailabilityState, teamId: string): 'home' | 'away' | null =>
@@ -85,13 +85,13 @@ function statusFor(state: M1AvailabilityState, input: M1PrematchInput):
 }
 function rebuild(
   current: M1AvailabilityState, source: M1SubstitutionState,
-  input: M1PrematchInput, timeline: readonly M1AvailabilityEntry[] = current.timeline,
+  input: M1PrematchInput,
 ): M1AvailabilityState {
   const teams = {
     home: syncTeam(current.teams.home, source.teams.home),
     away: syncTeam(current.teams.away, source.teams.away),
   };
-  const state: M1AvailabilityState = { ...current, substitutions: source, teams, timeline };
+  const state: M1AvailabilityState = { ...current, substitutions: source, teams };
   return { ...state, status: statusFor(state, input) };
 }
 
@@ -133,7 +133,7 @@ function admit(
 ): M1AvailabilityResult {
   if (current.substitutions.clock.status === 'full-time') return fail('MATCH_FINISHED');
   if (current.status !== 'playing') return fail('REFEREE_RULING_REQUIRED');
-  if (!record(raw)) return fail('INVALID_ACTION');
+  if (!record(raw) || !isPlainJsonTree(raw)) return fail('INVALID_ACTION');
   const substitution = raw.kind === 'substitute-normal';
   if (!substitution && !refereeAction(raw)) return fail('INVALID_ACTION');
   const id = substitution ? raw.commandId : raw.id;
@@ -215,21 +215,24 @@ function readState(prematch: unknown, policy: unknown, candidate: unknown):
   if (!record(candidate) || !exact(candidate, STATE_KEYS) ||
       candidate.schemaVersion !== M1_AVAILABILITY_SCHEMA_VERSION ||
       candidate.rulesId !== M1_AVAILABILITY_RULES_ID ||
-      !record(candidate.substitutions) || !record(candidate.substitutions.clock) ||
-      !Number.isInteger(candidate.substitutions.clock.elapsedSeconds) ||
-      !Array.isArray(candidate.timeline) ||
-      candidate.timeline.length > M1_AVAILABILITY_MAX_DECISIONS) return null;
+      !record(candidate.substitutions) ||
+      !isDenseDataArray(candidate.timeline, M1_AVAILABILITY_MAX_DECISIONS)) return null;
+  const clock: unknown = Object.getOwnPropertyDescriptor(candidate.substitutions, 'clock')?.value;
+  if (!record(clock)) return null;
+  const elapsed: unknown = Object.getOwnPropertyDescriptor(clock, 'elapsedSeconds')?.value;
+  if (!Number.isInteger(elapsed)) return null;
   const first = startM1Availability(prematch, policy);
   if (!first.ok) return null;
   const input = prematch as M1PrematchInput;
-  const end = candidate.substitutions.clock.elapsedSeconds as number;
+  const end = elapsed as number;
   if (end < 0 || end > M1_CLOCK_END_SECONDS || end % M1_CLOCK_STEP_SECONDS !== 0) return null;
   let current = first.state, index = 0;
   for (let now = 0; now <= end; now += M1_CLOCK_STEP_SECONDS) {
     while (index < candidate.timeline.length) {
       const line: unknown = candidate.timeline[index];
-      if (!record(line) || line.sequence !== index + 1 ||
-          !record(line.action) || line.action.elapsedSeconds !== now) break;
+      if (!record(line) || !exact(line, ['sequence', 'effect', 'action']) ||
+          line.sequence !== index + 1 || !record(line.action) ||
+          !isPlainJsonTree(line.action) || line.action.elapsedSeconds !== now) break;
       const next = admit(input, policy, current, line.action);
       if (!next.ok) return null;
       current = next.state;
@@ -242,7 +245,7 @@ function readState(prematch: unknown, policy: unknown, candidate: unknown):
       current = rebuild(current, after.state, input);
     }
   }
-  return index === candidate.timeline.length && sameCanonicalValue(current, candidate) ?
+  return index === candidate.timeline.length && sameCanonicalDataValue(current, candidate) ?
     current : null;
 }
 

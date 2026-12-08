@@ -205,3 +205,17 @@ test('instruction IDs and actor payload are copied and not mutated by later edit
   assert.equal(applied.commands[0].actor.kind, 'player');
   assert.equal(applied.commands[0].focus, 'attack');
 });
+
+test('player control rejects accessor actors and hidden replay fields', () => {
+  const state = initial();
+  const getter = () => { throw Error('getter invoked'); };
+  const actor = {};
+  Object.defineProperty(actor, 'kind', { enumerable: true, get: getter });
+  rejected(submitM1PlayerInstruction(input, policy, state, cmd(state, { actor })), 'INVALID_COMMAND');
+  const order = tactic(state);
+  Object.defineProperty(order, 'commandId', { enumerable: true, get: getter });
+  rejected(submitM1TeamTacticsWithPlayerControl(input, policy, state, order), 'INVALID_COMMAND');
+  const instructions = [...state.instructions];
+  Object.defineProperty(instructions, 'extra', { value: true });
+  rejected(advanceM1PlayerControl(input, policy, { ...state, instructions }), 'INVALID_STATE');
+});

@@ -169,3 +169,17 @@ test('original catalog, fixtures, player records and external result stay unchan
   assert.equal(JSON.stringify(prematch),before);
   assert.equal(JSON.stringify(candidate),old);
 });
+
+test('scorer projection compares only exact candidate data without invoking getters', () => {
+  const run = simulateM1V5Phases(prematch, policy, []);
+  assert.equal(run.ok, true);
+  let reads = 0;
+  const getter = structuredClone(run);
+  Object.defineProperty(getter, 'rngSeed', { enumerable: true, get() { reads++; return run.rngSeed; } });
+  const extra = structuredClone(run);
+  extra.events.extra = true;
+  for (const candidate of [getter, extra])
+    assert.deepEqual(deriveM1VerifiedScorerReport(prematch, policy, [], candidate),
+      { ok: false, error: 'INVALID_MATCH_INPUT' });
+  assert.equal(reads, 0);
+});

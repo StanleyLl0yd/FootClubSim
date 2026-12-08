@@ -1,3 +1,4 @@
+import { hasExactDataKeys } from './exact-data-shape.js';
 import { isStableId } from './identifiers.js';
 import { M1_CLOCK_END_SECONDS, type M1PrematchInput, startM1Clock } from './m1-clock.js';
 
@@ -56,8 +57,7 @@ export function admitM1OffFieldMedicalReturn(
 ): M1MedicalReturnResult {
   const checked = startM1Clock(prematch);
   if (!checked.ok) return error('INVALID_PREMATCH');
-  if (!rec(candidate) || Object.keys(candidate).length !== FIELDS.length ||
-      FIELDS.some(key => !Object.hasOwn(candidate, key)) ||
+  if (!rec(candidate) || !hasExactDataKeys(candidate, FIELDS) ||
       candidate.schemaVersion !== M1_OFF_FIELD_RETURN_SCHEMA_VERSION ||
       !isStableId(candidate.fixtureId) || !isStableId(candidate.teamId) ||
       !isStableId(candidate.playerId) ||

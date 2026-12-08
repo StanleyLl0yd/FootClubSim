@@ -1,4 +1,4 @@
-import { sameCanonicalValue } from './canonical-value.js';
+import { sameCanonicalDataValue } from './canonical-value.js';
 import { simulateM1V5Phases, M1_V5_ENGINE_VERSION,
   M1_V5_EVENT_SCHEMA_VERSION, type M1V5Result } from './m1-phases-v5.js';
 import type { M1PrematchInput } from './m1-clock.js';
@@ -56,7 +56,7 @@ export function deriveM1VerifiedScorerReport(
   prematch: unknown, policy: unknown, commands: unknown, candidate: unknown,
 ): M1ScorerReportResult {
   const valid = simulateM1V5Phases(prematch, policy, commands);
-  if (!valid.ok || !sameCanonicalValue(valid, candidate)) {
+  if (!valid.ok || !sameCanonicalDataValue(valid, candidate)) {
     return { ok: false, error: 'INVALID_MATCH_INPUT' };
   }
   const source = prematch as M1PrematchInput;

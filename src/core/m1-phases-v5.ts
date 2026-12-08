@@ -1,5 +1,5 @@
 import { isStableId } from './identifiers.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isPlainJsonItemArray, isPlainJsonTree } from './plain-json-tree.js';
 import {
   advanceM1PlayerControl, startM1PlayerControl,
   submitM1PlayerInstruction, submitM1TeamTacticsWithPlayerControl,
@@ -116,8 +116,8 @@ export function deriveM1V5Ledger(
     Readonly<{ ok: false; error: 'INVALID_EVENT' }> {
   const invalid = { ok: false, error: 'INVALID_EVENT' } as const;
   const initial = startM1SubstitutionMatch(prematch, policy);
-  if (!initial.ok || !rec(prematch) || !Array.isArray(candidate) ||
-      candidate.length < 1 || candidate.length > 29) return invalid;
+  if (!initial.ok || !rec(prematch) || !isPlainJsonItemArray(candidate, 29) ||
+      candidate.length < 1) return invalid;
   const input = prematch as unknown as M1PrematchInput;
   const players = new Map(input.catalog.players.map(p => [p.id, p]));
   let state = initial.state, lastTime = -1, lastShotPhase = -1;
@@ -354,7 +354,7 @@ export function simulateM1V5Phases(
   if (!started.ok || !rosterStart.ok || !rec(prematch)) {
     return { ok: false, error: 'INVALID_PREMATCH' };
   }
-  if (!Array.isArray(plannedCommands) || plannedCommands.length > 138) {
+  if (!isPlainJsonItemArray(plannedCommands, 138)) {
     return { ok: false, error: 'INVALID_SCHEDULE' };
   }
   const input = prematch as unknown as M1PrematchInput;

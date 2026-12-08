@@ -203,3 +203,19 @@ test('no mutation of original fixtures, lineups, roster/skills or command payloa
   assert.equal(JSON.stringify(prematch), original);
   assert.equal(JSON.stringify([cmd]), commandsBefore);
 });
+
+test('v3 rejects accessor schedules and noncanonical event arrays before field reads', () => {
+  const getter = () => { throw Error('getter invoked'); };
+  const command = controlCommand(prematch, { tempo: 90 });
+  Object.defineProperty(command, 'elapsedSeconds', { enumerable: true, get: getter });
+  assert.deepEqual(simulateM1SyntheticPhases(prematch, policy, [command]), { ok: false, error: 'INVALID_SCHEDULE' });
+  const run = simulateM1SyntheticPhases(prematch, policy);
+  assert.equal(run.ok, true);
+  const events = [...run.events];
+  Object.defineProperty(events, 'extra', { value: true });
+  assert.deepEqual(deriveM1SyntheticLedger(prematch, events), { ok: false, error: 'INVALID_LEDGER' });
+  const event = { ...run.events[0] };
+  Object.defineProperty(event, 'schemaVersion', { enumerable: true, get: getter });
+  const claimed = [event, ...run.events.slice(1)];
+  assert.deepEqual(deriveM1SyntheticLedger(prematch, claimed), { ok: false, error: 'INVALID_LEDGER' });
+});

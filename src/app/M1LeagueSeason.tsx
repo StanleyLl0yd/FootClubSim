@@ -790,7 +790,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     'Продолжите переход к следующему матчу';
   const continueCareer=()=>{
     if(!journal)return;
-    if(halfTime||preview||ownNextNow){
+    if(halfTime||preview){
+      const target=document.getElementById('club-current-result');
+      if(target){target.scrollIntoView({block:'start',behavior:'auto'});
+        target.focus({preventScroll:true});setWorkspaceSection('match');}
+    }else if(ownNextNow){
       goToSection('match');
     }else if(!next){
       goToSection('league');
@@ -810,7 +814,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         <p className="subtle">
           <LigaClubLabel clubId={career.selectedClubId}
             name={clubs.get(career.selectedClubId)??career.selectedClubId} size={28}/>
-          {' · Лига приколов · 30 туров'}
+          {' · '+(career.basePackId==='liga-prikolov-preview'?
+            'Лига приколов':'Учебная лига')+' · 30 туров'}
         </p>
       </div>
       <span className="season-counter">{journal?
@@ -1280,7 +1285,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           </div>
         </fieldset>}
         {halfTime&&halfTimeScore&&<section className="season-preview"
-          aria-label="Пауза матча">
+          id="club-current-result" tabIndex={-1} aria-label="Пауза матча">
           <h3>Пауза · {pauseMinute}′</h3>
           <p className="season-preview-score season-report-score">
             <LigaClubLabel clubId={halfTime.fixture.homeClubId}
@@ -1410,7 +1415,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           </fieldset>
         </section>}
         {preview&&previewResult&&<div className="season-preview"
-          aria-label="Предварительный результат">
+          id="club-current-result" tabIndex={-1} aria-label="Предварительный результат">
           <span className="subtle">Результат · тур {preview.fixture.round}</span>
           <p className="season-preview-score season-report-score">
             <LigaClubLabel clubId={preview.fixture.homeClubId}
@@ -1478,7 +1483,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         </p>}
         <section id="club-league" className="club-workspace-section"
           tabIndex={-1} aria-label="Турниры">
-        <h3 className="club-section-title">Турниры · Лига приколов</h3>
+        <h3 className="club-section-title">Турниры · {career.basePackId===
+          'liga-prikolov-preview'?'Лига приколов':'Учебная лига'}</h3>
         <div className="season-columns">
           <div>
             <div className="season-calendar-toolbar">

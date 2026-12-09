@@ -1,7 +1,7 @@
 /* M2 management workspace. Original navy/slate palette inspired by the
  * owner's conceptual reference; no copied assets or simulated feature cards. */
 .shell.has-career { max-width: 1540px; }
-.club-workspace {
+#workspace-season .club-workspace {
   --club-bg: #151f2c;
   --club-side: #1c2938;
   --club-card: #243648;
@@ -106,6 +106,8 @@
 .club-workspace-section { min-width: 0; margin-top: 1.25rem; }
 .club-section-title { margin: 0 0 .8rem; font-size: 1.2rem; }
 .club-workspace .season-columns { margin-top: 0; }
+.club-workspace .season-columns > div { min-width: 0; }
+.club-workspace .season-scoreboard > div { min-width: 0; overflow-wrap: anywhere; }
 .club-workspace .season-table-scroll { border-radius: .45rem; }
 .club-workspace .season-table th, .club-workspace .season-table td,
 .club-workspace .season-own-calendar li, .club-workspace .season-fixtures li,
@@ -143,14 +145,14 @@
   .club-workspace .season-columns { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 800px) {
-  .club-workspace { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+  #workspace-season .club-workspace { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
   .club-workspace-sidebar { position: static; padding: .65rem; }
   .club-sidebar-brand { padding-bottom: .45rem; }
   .club-workspace-sidebar nav { display: flex; flex-wrap: wrap; }
   .club-workspace-sidebar a { font-size: .88rem; padding: .5rem .65rem; }
 }
 @media (max-width: 560px) {
-  .club-workspace { padding: .5rem; }
+  #workspace-season .club-workspace { padding: .5rem; }
   .club-dashboard { grid-template-columns: minmax(0,1fr); }
   .club-workspace-main { padding: .15rem; }
 }

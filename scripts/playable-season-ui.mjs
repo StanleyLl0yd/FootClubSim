@@ -297,6 +297,10 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI) {
   assert.deepEqual(snapshot.zones,zones,'Sporting zones must respect all tied places');
   assert.equal(snapshot.ownZone,zones[ranking.findIndex(value=>value.row.id===clubId)]);
   assert.deepEqual(snapshot.own, calendar);
+  assert.deepEqual(snapshot.form,calendar.slice(-5).map(row=>{
+    const [mine,theirs]=row[2].split(' : ').map(Number);
+    return mine>theirs?'В':mine===theirs?'Н':'П';
+  }),'Dashboard form must match the last five archived club results');
   assert.deepEqual(snapshot.finalRound, finalRound);
   assert.equal(snapshot.tableBadges,16,
     'The standings must use all approved fictional club badges');

@@ -9,6 +9,22 @@
   --club-text: #f0f5f8;
   --club-muted: #bdcbd8;
   --club-accent: #87cba5;
+  --club-table-text: #e1e9ee;
+  --club-active: #315947;
+  --club-active-text: #fff;
+  --club-hover: #2b3f51;
+  --club-current-row: #315044;
+  --club-win: #9cdeb1;
+  --club-draw: #f0cd82;
+  --club-loss: #ffaaa4;
+  --club-input: #1b2a39;
+  --club-control-border: #6f879b;
+  --club-secondary: #2a4254;
+  --club-secondary-hover: #385467;
+  --club-pitch-top: #244c3c;
+  --club-pitch-bottom: #1b3c2f;
+  --club-pitch-token: #233e36;
+  --club-pitch-text: #f1f8f2;
   display: grid;
   grid-template-columns: minmax(12rem, 14rem) minmax(0, 1fr);
   align-items: start;
@@ -18,6 +34,42 @@
   color: var(--club-text);
   padding: .8rem;
   border-radius: 1rem;
+  color-scheme: dark;
+}
+.shell[data-club-theme="light"] #workspace-season .club-workspace {
+  --club-bg: #f1f5f8;
+  --club-side: #e3ebf2;
+  --club-card: #fff;
+  --club-border: #b9c9d6;
+  --club-text: #243648;
+  --club-muted: #526678;
+  --club-accent: #17634b;
+  --club-table-text: #243648;
+  --club-active: #d3e9dc;
+  --club-active-text: #184a33;
+  --club-hover: #dbe5ed;
+  --club-current-row: #dceee2;
+  --club-win: #17613d;
+  --club-draw: #795b15;
+  --club-loss: #a13b38;
+  --club-input: #fff;
+  --club-control-border: #8599a9;
+  --club-secondary: #edf3f7;
+  --club-secondary-hover: #dce8f0;
+  --club-pitch-top: #e6f4eb;
+  --club-pitch-bottom: #d9eae1;
+  --club-pitch-token: #fff;
+  --club-pitch-text: #214735;
+  color-scheme: light;
+}
+.workspace-theme {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: .3rem .5rem; font-size: .78rem;
+}
+.workspace-theme select {
+  max-width: 100%; padding: .3rem .45rem;
+  color: #f0f5f8; background: #254937;
+  border: 1px solid #85b299; border-radius: .4rem;
   color-scheme: dark;
 }
 .club-workspace-sidebar {
@@ -40,9 +92,9 @@
   color: var(--club-muted); text-decoration: none; font-weight: 600;
   overflow-wrap: anywhere;
 }
-.club-workspace-sidebar a:hover { background: #2b3f51; color: white; }
+.club-workspace-sidebar a:hover { background: var(--club-hover); color: var(--club-text); }
 .club-workspace-sidebar a[aria-current="location"] {
-  background: #315947; color: #fff;
+  background: var(--club-active); color: var(--club-active-text);
 }
 .club-workspace a:focus-visible, .club-workspace summary:focus-visible,
 .club-workspace button:focus-visible, .club-workspace input:focus-visible,
@@ -61,7 +113,7 @@
   font-size: clamp(1.3rem, 2.4vw, 2rem); letter-spacing: -.025em;
 }
 .club-workspace .season-counter {
-  background: #315947; color: #e7f8ee; border-radius: .45rem;
+  background: var(--club-active); color: var(--club-active-text); border-radius: .45rem;
 }
 .club-workspace .season-progress { accent-color: var(--club-accent); }
 .club-dashboard {
@@ -113,28 +165,28 @@
 .club-workspace .season-own-calendar li, .club-workspace .season-fixtures li,
 .club-workspace .season-report-stat, .club-workspace .season-report-events li,
 .club-workspace .season-club-overview { border-color: var(--club-border); }
-.club-workspace .season-table th { color: #e1e9ee; }
-.club-workspace .season-my-row { background: #315044; }
-.club-workspace .season-form-win { color: #9cdeb1; }
-.club-workspace .season-form-draw { color: #f0cd82; }
-.club-workspace .season-form-loss { color: #ffaaa4; }
+.club-workspace .season-table th { color: var(--club-table-text); }
+.club-workspace .season-my-row { background: var(--club-current-row); }
+.club-workspace .season-form-win, .club-workspace .my-club-fixture { color: var(--club-win); }
+.club-workspace .season-form-draw { color: var(--club-draw); }
+.club-workspace .season-form-loss { color: var(--club-loss); }
 .club-workspace select, .club-workspace input[type="search"] {
-  color: var(--club-text); background: #1b2a39; border: 1px solid #6f879b;
+  color: var(--club-text); background: var(--club-input); border: 1px solid var(--club-control-border);
   border-radius: .4rem;
 }
 .club-workspace .secondary-button {
-  background: #2a4254; color: var(--club-text); border-color: #668497;
+  background: var(--club-secondary); color: var(--club-text); border-color: var(--club-control-border);
 }
-.club-workspace .secondary-button:hover:not(:disabled) { background: #385467; }
+.club-workspace .secondary-button:hover:not(:disabled) { background: var(--club-secondary-hover); }
 .club-workspace .season-xi-grid label { border-color: var(--club-border); }
 .club-workspace .season-formation-pitch {
-  background: linear-gradient(180deg,#244c3c,#1b3c2f); border-color: #69997e;
+  background: linear-gradient(180deg,var(--club-pitch-top),var(--club-pitch-bottom)); border-color: #69997e;
 }
 .club-workspace .season-formation-player, .club-workspace .season-formation-empty {
-  background: #233e36; color: #f1f8f2; border-color: #79b08e;
+  background: var(--club-pitch-token); color: var(--club-pitch-text); border-color: #79b08e;
 }
 .club-workspace .season-tactic-presets button[aria-pressed="true"] {
-  border-color: var(--club-accent); background: #315947;
+  border-color: var(--club-accent); background: var(--club-active); color: var(--club-active-text);
 }
 .club-workspace .club-workspace-status {
   grid-column: 1 / -1; margin: 0; padding: .65rem .85rem;

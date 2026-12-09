@@ -505,6 +505,24 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   careerId), 'automatically saved career appears in stored selector');
   await click('Сохранить в браузере');
   await waitPage('Эта карьера уже сохранена в браузере. Данные не перезаписывались.');
+  // Theme changes are presentation only, including after reload. Use
+  // explicit selections rather than assuming a pristine browser preference.
+  await setValue('#club-theme','dark');
+  const themeSnapshot=()=>run(()=>{
+    const panel=document.querySelector('.club-workspace');
+    const style=getComputedStyle(panel);
+    return {selected:document.querySelector('#club-theme').value,
+      scheme:style.colorScheme,background:style.backgroundColor,
+      text:style.color};
+  });
+  const darkTheme=await themeSnapshot();
+  assert.equal(darkTheme.scheme,'dark');
+  await setValue('#club-theme','light');
+  await waitFor(async()=>(await themeSnapshot()).scheme==='light','light game theme');
+  const lightTheme=await themeSnapshot();
+  assert.notEqual(lightTheme.background,darkTheme.background);
+  assert.notEqual(lightTheme.text,darkTheme.text);
+  assert.equal((await state()).revision,current.revision,'Theme changed the journal');
   const navState=await run(()=>{
     const nav=document.querySelector('[aria-label="Управление клубом"]');
     const links=[...nav.querySelectorAll('a')];
@@ -736,6 +754,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           await setValue('#career-saved-select',careerId);
           await click('Восстановить из браузера');
           await waitPage('Стартовая карьера восстановлена');
+          assert.equal(await evaluate('document.querySelector("#club-theme").value'),'light',
+            'Visual preference should survive mid-match browser reload');
           await seasonClick('Начать или продолжить сезон');
           await waitSeason(value=>value.revision===before.revision&&
             value.status.startsWith('Восстановлена пауза матча'),

@@ -213,6 +213,15 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
 .season-table td { text-align: right; }
 .season-table th { text-align: right; }
 .season-table tbody th { font-weight: 550; }
+.season-table td[data-zone="playoff"] { box-shadow: inset .22rem 0 #ad7619; }
+.season-table td[data-zone="relegation"] { box-shadow: inset .22rem 0 #b34545; }
+.season-standing-summary { margin: .9rem 0; padding: .7rem .85rem;
+  border: 1px solid #d5e0d8; border-left: .25rem solid #547767;
+  border-radius: .55rem; }
+.season-standing-summary[data-zone="playoff"] { border-left-color: #ad7619; }
+.season-standing-summary[data-zone="relegation"] { border-left-color: #b34545; }
+.season-standing-summary[data-zone="undetermined"] { border-left-color: #819087; }
+.season-standing-summary p { margin: .25rem 0 0; }
 .season-my-row { background: #e5f4e9; }
 .season-my-row th { font-weight: 750 !important; }
 .season-complete { color: #186b4d; font-weight: 700; }

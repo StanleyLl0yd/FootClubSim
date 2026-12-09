@@ -47,6 +47,9 @@ function finalSnapshot() {
     biography: [...document.querySelectorAll('.manager-saved .manager-timeline li')].map(text),
     club: document.querySelector('#club-select').value,
     table: rows('.season-columns .season-table tbody tr', 'td, th'),
+    zones: [...document.querySelectorAll('.season-columns .season-table tbody tr td[data-zone]')]
+      .map(cell=>cell.dataset.zone),
+    ownZone:document.querySelector('.season-standing-summary')?.dataset.zone,
     own: rows('.season-own-calendar li', ':scope > span, :scope > strong'),
     finalRound: rows('.season-fixtures li', ':scope > span, :scope > strong'),
     lastOwnScoreboard: text(document.querySelector(
@@ -286,16 +289,22 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
       let end=i+1;
       while(end<group.length&&compare(metrics(group[i]),metrics(group[end]))===0)end++;
       const position=ranking.length+1,unresolved=end-i>1;
-      for(const row of group.slice(i,end))ranking.push({row,position,unresolved});
+      for(const row of group.slice(i,end))ranking.push({row,position,
+        positionEnd:position+end-i-1,unresolved});
       i=end;
     }
   }
-  const table=ranking.map(({row,position,unresolved})=>[
-    String(position)+(unresolved?'*':''),row.name,String(row.played),String(row.won),
+  const table=ranking.map(({row,position,positionEnd,unresolved})=>[
+    unresolved?position+'–'+positionEnd+'*':String(position),row.name,String(row.played),String(row.won),
     String(row.drawn),String(row.lost),String(row.goals),String(row.conceded),
     (row.difference>0?'+':'')+row.difference,String(row.points),String(row.discipline),
   ]);
   assert.deepEqual(snapshot.table, table);
+  const zoneFor=p=>p<=12?'outside':p<=14?'playoff':'relegation';
+  const zones=ranking.map(({position,positionEnd})=>
+    zoneFor(position)===zoneFor(positionEnd)?zoneFor(position):'undetermined');
+  assert.deepEqual(snapshot.zones,zones,'Sporting zones must respect all tied places');
+  assert.equal(snapshot.ownZone,zones[ranking.findIndex(value=>value.row.id===clubId)]);
   assert.deepEqual(snapshot.own, calendar);
   assert.deepEqual(snapshot.finalRound, finalRound);
   assert.equal(snapshot.tableBadges,16,

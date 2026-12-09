@@ -25,7 +25,7 @@ import {inspectM1V188ClubCondition}
   from '../core/m1-v188-condition.js';
 import {deriveM1V188RememberedXI} from '../core/m1-v188-manager-defaults.js';
 import {sameCanonicalValue} from '../core/canonical-value.js';
-import {deriveM2PlayableStandings}
+import {deriveM2PlayableStandings,type M2StandingZone,type M2PlayableStanding}
   from '../core/m2-playable-standings.js';
 import {planM1V188NextOwnMatch,resolveM1V188CalendarPolicy}
   from '../core/m1-v188-season-navigation.js';
@@ -60,6 +60,12 @@ const TACTIC_PRESETS=[
   {id:'balanced',label:'Баланс',mentality:0,pressing:50,tempo:50},
   {id:'press',label:'Прессинг и атака',mentality:1,pressing:70,tempo:70},
 ] as const;
+const ZONE_LABELS:Readonly<Record<M2StandingZone,string>>={
+  outside:'Вне зоны вылета и стыков',playoff:'Зона стыковых матчей',
+  relegation:'Зона прямого вылета',undetermined:'Зона пока не определена',
+};
+const standingPlace=(row:M2PlayableStanding)=>row.position===row.positionEnd?
+  String(row.position):row.position+'–'+row.positionEnd+'*';
 const errorText=(error:unknown)=>
   error instanceof Error?error.message:String(error);
 const recentFormText=(form:readonly M1V188RecentResult[])=>
@@ -847,6 +853,17 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         <M2StaffDelegation career={career} authority={authority}
           disabled={busy||disabled||advancing||!!preview||!!halfTime||
             journal.revision===240} onChange={assignment=>void assignStaff(assignment)}/>
+        {ownStanding&&<section className="season-standing-summary"
+          data-zone={ownStanding.zone} aria-label="Положение вашего клуба">
+          <strong>{journal.revision===240?'Итог сезона':'Ваше место'}:{' '}
+            {standingPlace(ownStanding)} · {ownStanding.points} очков</strong>
+          <p>{ownStanding.played} из 30 матчей · {ZONE_LABELS[ownStanding.zone]}.
+            {ownStanding.unresolved?' Места внутри группы ещё не определены.':''}</p>
+          {journal.revision===240&&<p className="subtle">
+            Это спортивный итог текущего сезона. Стыковые матчи,
+            лицензирование и переход в следующий сезон ещё не реализованы.
+          </p>}
+        </section>}
         <div className="season-scoreboard">
           <div>
             <span className="subtle">Ваш следующий матч</span>
@@ -916,7 +933,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   <strong>Ваш клуб</strong>
                   <p className="subtle">
                     {ownStanding?.played?
-                      'Место: '+ownStanding.position+(ownStanding.unresolved?' (равенство)':''):
+                      'Место: '+standingPlace(ownStanding)+(ownStanding.unresolved?' (равенство)':''):
                       'Место пока не определено'}
                     {' · '}{ownStanding?.points??0} очков
                     {' · '}{ownStanding?.played??0} матчей
@@ -929,7 +946,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   <strong>Соперник: {clubs.get(opponentId)??opponentId}</strong>
                   <p className="subtle">
                     {opponentStanding?.played?
-                      'Место: '+opponentStanding.position+(opponentStanding.unresolved?' (равенство)':''):
+                      'Место: '+standingPlace(opponentStanding)+(opponentStanding.unresolved?' (равенство)':''):
                       'Место пока не определено'}
                     {' · '}{opponentStanding?.points??0} очков
                     {' · '}{opponentStanding?.played??0} матчей
@@ -1506,6 +1523,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   Критерии статьи 18 регламента РПЛ 2026/27,
                   игровые данные. * — равенство не разрешено:
                   нет мест прошлого сезона или нужен дополнительный матч.
+                  13–14 — зона стыков, 15–16 — вылета (ст. 4.5,
+                  без моделирования лицензионных исключений).
                 </caption>
                 <thead><tr>
                   <th scope="col">#</th><th scope="col">Клуб</th>
@@ -1523,7 +1542,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   <tr key={row.clubId}
                     className={row.clubId===career.selectedClubId?
                       'season-my-row':undefined}>
-                    <td>{row.position}{row.unresolved?'*':''}</td>
+                    <td data-zone={row.zone} title={ZONE_LABELS[row.zone]}>
+                      {standingPlace(row)}
+                    </td>
                     <th scope="row">
                       <LigaClubLabel clubId={row.clubId}
                         name={clubs.get(row.clubId)??row.clubId}/>

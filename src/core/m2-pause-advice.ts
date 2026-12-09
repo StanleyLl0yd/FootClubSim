@@ -17,9 +17,8 @@ export function deriveM2PauseAdvice(score:M1V188HalfTimeScore,
       elapsedSeconds>5100||elapsedSeconds%300!==0||
       [homeGoals,awayGoals,homeShots,awayShots].some(v=>
         !Number.isSafeInteger(v)||v<0))return null;
-  const direction=ownHome?1:-1;
-  const goalGap=(homeGoals-awayGoals)*direction;
-  const shotGap=(homeShots-awayShots)*direction;
+  const goalGap=ownHome?homeGoals-awayGoals:awayGoals-homeGoals;
+  const shotGap=ownHome?homeShots-awayShots:awayShots-homeShots;
   const shotThreshold=7-Math.floor(skill/4);
   const pressure=elapsedSeconds>=1800&&shotGap<=-shotThreshold;
   const opportunity=elapsedSeconds>=1800&&shotGap>=shotThreshold;

@@ -594,6 +594,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     document.querySelector('[aria-label="Управление клубом"] a[href="#club-staff"]').click();
     return document.querySelector('#club-staff').open&&document.activeElement.id==='club-staff';
   }),true,'Personnel navigation must reach actual assignments');
+  assert.match(await evaluate('document.querySelector("#club-staff").textContent'),
+    /Пока недоступны: тренировки, развитие игроков/u);
+  assert.equal(await evaluate('document.querySelectorAll("#club-staff select").length'),2,
+    'Unavailable responsibilities must not appear assignable');
   const initialStaff=await staffState();
   assert.equal(initialStaff.lineup,'');
   assert.equal(initialStaff.tactics,'');

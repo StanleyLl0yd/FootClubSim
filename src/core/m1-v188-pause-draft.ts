@@ -134,6 +134,13 @@ export function createM1V188PauseDraft(
     playedPrefix:played(proposal,pauseMinute*60),
   });
 }
+/** A staff assignment change invalidates every uncommitted own-match
+ * pause, even if the resulting XI, tactics and played prefix are identical.
+ * Legacy pauses with no assignment remain valid only in legacy journals. */
+const samePauseAuthority=(journal:M1V188Journal,choice:M1V188ManagedXI|undefined)=>
+  journal.delegation===undefined?choice?.authority===undefined:
+    sameCanonicalValue(choice?.authority,journal.delegation);
+
 /** Continue using the source versions of the independently replayed pause,
  * including absent historical markers on an uncommitted first fixture.
  * The caller still verifies prematch and played-prefix equality before display.
@@ -143,6 +150,7 @@ export function prepareM1V188PauseContinuation(
   substitutions:readonly unknown[],coachingChoices:readonly unknown[],
 ):M1V188Proposal|null{
   const source=paused.request;
+  if(!samePauseAuthority(journal,source.managedXI))return null;
   return prepareM1V188LeagueMatch(initial,journal,substitutions,
     undefined,source.medicalPolicyVersion,source.managedXI,
     source.specialGoalSourceVersion,coachingChoices,
@@ -158,7 +166,7 @@ export function recoverM1V188PauseDraft(
   const draft=parseM1V188PauseDraft(raw);
   if(!draft||draft.careerId!==initial.careerId||
       draft.expectedRevision!==journal.revision||
-      journal.revision>=240)return null;
+      journal.revision>=240||!samePauseAuthority(journal,draft.managedXI))return null;
   // A first-match draft has not committed its source-version markers yet.
   // Try the current playable defaults first, then a fixed, small set of
   // historical versions. NONE of these attempts trusts the draft's label:

@@ -141,6 +141,16 @@ test('staff choices are bound to replay, pauses, stale authority and complete ba
   const reclaim=assign(both.journal,null,null);
   assert.ok(reclaim.ok);
   assert.equal(reclaim.journal.delegation.revision,2);
+  assert.equal(prepareM1V188PauseContinuation(
+    career,reclaim.journal,recovered.proposal,[],[]),null);
+  // Assigning and reclaiming before kickoff can produce precisely the same
+  // football input as an old manual pause. Its authority is still stale.
+  const oldManualPause=createM1V188PauseDraft(before,45);
+  assert.ok(oldManualPause);
+  assert.deepEqual(prepare(reclaim.journal).request.prematch,before.request.prematch);
+  assert.equal(recoverM1V188PauseDraft(career,reclaim.journal,oldManualPause),null);
+  assert.equal(prepareM1V188PauseContinuation(
+    career,reclaim.journal,before,[],[]),null);
   assert.equal(recoverM1V188PauseDraft(career,reclaim.journal,pause),null);
   assert.deepEqual(applyM1V188LeagueMatch(career,reclaim.journal,auto.request),
     {ok:false,error:'STALE_REVISION'});

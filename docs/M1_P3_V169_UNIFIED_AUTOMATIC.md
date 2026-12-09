@@ -1,5 +1,7 @@
 # M1 P3 v169 — optional unified automatic browser continuation
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 The dense browser offers an explicitly clicked one-shot action for the
 existing v166 combined fictional source with an **empty** manager-command
 list. It uses source-replayed v126 modelled holds and a physical XI from the

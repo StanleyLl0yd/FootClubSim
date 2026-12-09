@@ -1,5 +1,7 @@
 # M1 P3 v153 — five normal replacements with chained goalkeeper exit
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 This regression combines two previously exercised paths in a **single**
 source-replayed fixture: starting keeper -> reserve keeper A at 900 simulated
 seconds, reserve keeper A -> reserve keeper B at halftime (2700), and three

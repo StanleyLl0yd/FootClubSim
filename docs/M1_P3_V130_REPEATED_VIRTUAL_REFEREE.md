@@ -1,5 +1,7 @@
 # M1 P3 v130 — repeated source-verified fictional referee fixtures
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 After an incident-bearing dense v124 source, the historical v122
 ordinary-only path continues to refuse automatic advancement. The separate
 v128 user-invoked fictional path can progress without putting a currently

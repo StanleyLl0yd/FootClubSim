@@ -10,6 +10,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 import urllib.error
 import urllib.request
@@ -240,9 +241,9 @@ def exercise_interactive_career(session: str):
     raise AssertionError("Safari v80 interactive fixture timed out")
 
 
-def exercise_journal_cas_group(session: str):
+def exercise_journal_cas_group(session: str, log_dir: Path):
     """Keep one Vite process for all CAS fixtures to avoid port-reuse races."""
-    log_path = "/tmp/footclubsim-m1-safari-cas.log"
+    log_path = log_dir / "footclubsim-m1-safari-cas.log"
     with open(log_path, "w", encoding="utf-8") as log:
         server = subprocess.Popen(
             ["node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1",
@@ -271,7 +272,7 @@ def exercise_journal_cas_group(session: str):
         except Exception:
             log.flush()
             print(f"---- {log_path} ----", file=sys.stderr)
-            print(Path(log_path).read_text(
+            print(log_path.read_text(
                 encoding="utf-8", errors="replace")[-8000:], file=sys.stderr)
             raise
         finally:
@@ -284,8 +285,10 @@ def exercise_journal_cas_group(session: str):
 
 
 def main():
-    with open("/tmp/footclubsim-m0-preview.log", "w", encoding="utf-8") as preview_log, \
-         open("/tmp/footclubsim-m0-safari-driver.log", "w", encoding="utf-8") as driver_log:
+    with TemporaryDirectory(prefix="footclubsim-safari-") as directory, \
+         open(Path(directory) / "footclubsim-m0-preview.log", "w", encoding="utf-8") as preview_log, \
+         open(Path(directory) / "footclubsim-m0-safari-driver.log", "w", encoding="utf-8") as driver_log:
+        log_dir = Path(directory)
         preview = subprocess.Popen(
             ["node", "node_modules/vite/bin/vite.js", "preview",
              "--host", "127.0.0.1", "--port", "4173", "--strictPort"],
@@ -452,13 +455,14 @@ def main():
             if not run_script(session, "return Boolean(document.querySelector('.career-info'))"):
                 raise AssertionError("Active career disappeared after storage API failure")
             print("PASS: Safari initial career survives reload and unavailable storage")
-            exercise_journal_cas_group(session)
+            exercise_journal_cas_group(session, log_dir)
         except Exception:
             preview_log.flush()
             driver_log.flush()
-            for filename in ("/tmp/footclubsim-m0-preview.log", "/tmp/footclubsim-m0-safari-driver.log"):
+            for log in (preview_log, driver_log):
+                filename = Path(log.name)
                 print(f"---- {filename} ----", file=sys.stderr)
-                print(Path(filename).read_text(encoding="utf-8", errors="replace")[-8000:], file=sys.stderr)
+                print(filename.read_text(encoding="utf-8", errors="replace")[-8000:], file=sys.stderr)
             raise
         finally:
             if session:

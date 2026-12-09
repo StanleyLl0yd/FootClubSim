@@ -2,7 +2,9 @@
 import importlib.util
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 # The operational script has a hyphenated filename and cannot be imported
 # with ordinary Python module syntax.
@@ -41,6 +43,33 @@ class SafariSessionStartupTests(unittest.TestCase):
         ):
             with self.subTest(status=status, detail=detail):
                 self.assertFalse(is_retryable_safari_session_error(status, detail))
+
+
+class SafariLogIsolationTests(unittest.TestCase):
+    def test_main_logs_use_unique_disposable_directories(self):
+        directories = []
+
+        def fail_launch(*args, **kwargs):
+            log = Path(kwargs["stdout"].name)
+            self.assertEqual(log.name, "footclubsim-m0-preview.log")
+            self.assertTrue((log.parent / "footclubsim-m0-safari-driver.log").is_file())
+            directories.append(log.parent)
+            raise OSError("synthetic startup failure")
+
+        with patch.object(module.subprocess, "Popen", side_effect=fail_launch):
+            for _ in range(2):
+                with self.assertRaisesRegex(OSError, "synthetic startup failure"):
+                    module.main()
+                self.assertFalse(directories[-1].exists())
+        self.assertNotEqual(*directories)
+
+    def test_cas_log_uses_supplied_private_directory(self):
+        with TemporaryDirectory() as directory:
+            log = Path(directory) / "footclubsim-m1-safari-cas.log"
+            with patch.object(module.subprocess, "Popen", side_effect=OSError("synthetic startup failure")):
+                with self.assertRaisesRegex(OSError, "synthetic startup failure"):
+                    module.exercise_journal_cas_group("synthetic-session", Path(directory))
+            self.assertTrue(log.is_file())
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 # M1 P3 v170 — ten-player restart and post-dismissal shot provenance
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 A fixed-seed synthetic source test reads the same v166/v105 chronology that
 is submitted through the v120 career journal. It independently reconstructs
 both teams' active player sets from replayed physical transitions and checks

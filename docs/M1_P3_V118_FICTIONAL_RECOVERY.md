@@ -1,5 +1,7 @@
 # M1 P3 v118 — deterministic fictional return after internally generated injury
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 An internal *fictional* referee in v19 may generate a modelled
 `injury-withdrawal` command. This is **not** a diagnosis or a signed
 real medical clearance. The v118 opt-in browser career projection can assign

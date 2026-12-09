@@ -1,5 +1,7 @@
 # M1 P3 v168 — shared fictional referee source for automatic and manual entry
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 The v166 combined source now accepts an **explicit empty manager command list**.
 The empty path uses the already verified v128 next-fixture proposal, generates
 the same v19 referee events as v124 and commits the same v105 physical

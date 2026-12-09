@@ -1,5 +1,7 @@
 # M1 P3 v136 — two selected normal substitutions per dense match
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 The browser exposes two independently named outgoing starters, two
 distinct eligible reserves and two ordered virtual 300-second checkpoints.
 The same checkpoint represents one substitution window; halftime is free.

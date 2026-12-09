@@ -1,5 +1,7 @@
 # M1 P3 v95 - full-registration reserve recovery after automatic ban
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 The existing v82 medical source projection proposes at most
 11 starting XI + 12 bench players, even if the source-verified club
 registration has more eligible players. In v84, a subsequent

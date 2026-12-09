@@ -5,7 +5,7 @@
  * serialized or imported into playable M1.
  */
 import {createHash} from 'node:crypto';
-import {open} from 'node:fs/promises';
+import { readBoundedLocalFile } from './read-bounded-local-file.mjs';
 import {pathToFileURL} from 'node:url';
 import {isPlainJsonTree} from '../dist/core/plain-json-tree.js';
 import {m1Wilson95} from '../dist/core/m1-diagnostics.js';
@@ -177,14 +177,7 @@ async function main(args){
   if(!file||!/^[1-9][0-9]*$/.test(expectedText)){
     throw Error('INVALID_ARGUMENTS');
   }
-  const handle=await open(file,'r');
-  let bytes;
-  try{
-    const stat=await handle.stat();
-    if(!stat.isFile()||stat.size<10||stat.size>MAX_FILE_BYTES)
-      throw Error('INVALID_FILE_SIZE');
-    bytes=await handle.readFile();
-  }finally{await handle.close();}
+  const bytes=await readBoundedLocalFile(file,10,MAX_FILE_BYTES,'INVALID_FILE_SIZE');
   process.stdout.write(JSON.stringify(inspectOriginalFigshareBytes(bytes,{
     competition:get('competition'),expectedMatches:Number(expectedText),
   }),null,2)+'\n');

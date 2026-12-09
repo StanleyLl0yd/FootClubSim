@@ -1,6 +1,6 @@
 import {loadInitialCareer} from './initial-career-store.js';
 import {startM1V188LeagueJournal,validateM1V188LeagueJournal,
-  applyM1V188LeagueMatch,type M1V188Journal,
+  applyM1V188LeagueMatch,changeM2LeagueDelegation,type M1V188Journal,
   type M1V188Request,type M1V188Error}
   from '../core/m1-v188-league-source-journal.js';
 import {isStableId} from '../core/identifiers.js';
@@ -137,6 +137,37 @@ export async function commitM1V188PersistedLeagueMatch(
       try{put=store.put(next.journal,careerId);}
       catch(reason){abort(fail(quota(reason)?'QUOTA_EXCEEDED':
         'STORAGE_FAILED'));return;}
+      put.onerror=()=>error(fail(quota(put.error)?
+        'QUOTA_EXCEEDED':'STORAGE_FAILED'));
+      success(next.journal);
+    };
+  });
+}
+
+/** Assigning staff is a career-state transaction, not a local UI preference.
+ * Compare both revisions and preserve every already committed fixture. */
+export async function changeM2PersistedLeagueDelegation(
+  careerId:string,expectedRevision:number,expectedDelegationRevision:number,
+  assignment:unknown,
+):Promise<M1V188Journal>{
+  if(!isStableId(careerId))throw fail('INVALID_ID');
+  const initial=await loadInitialCareer(careerId);
+  return transact('readwrite',(store,abort,success,error)=>{
+    const read=store.get(careerId);
+    read.onerror=()=>error(fail(quota(read.error)?
+      'QUOTA_EXCEEDED':'STORAGE_FAILED'));
+    read.onsuccess=()=>{
+      if(read.result===undefined){abort(fail('NOT_FOUND'));return;}
+      const next=changeM2LeagueDelegation(initial,read.result,
+        expectedRevision,expectedDelegationRevision,assignment);
+      if(!next.ok){
+        abort(next.error==='STALE_REVISION'?fail('STALE_REVISION'):
+          next.error==='INVALID_JOURNAL'?fail('CORRUPTED'):
+          fail('DOMAIN_REJECTED',next.error));return;
+      }
+      let put:IDBRequest<IDBValidKey>;
+      try{put=store.put(next.journal,careerId);}
+      catch(reason){abort(fail(quota(reason)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));return;}
       put.onerror=()=>error(fail(quota(put.error)?
         'QUOTA_EXCEEDED':'STORAGE_FAILED'));
       success(next.journal);

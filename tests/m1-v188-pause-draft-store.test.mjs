@@ -28,7 +28,9 @@ function fault(t,stage,name='QuotaExceededError',stored=prior){
     },
     objectStore(){return store;},
   };
+  let mutating=false;
   const mutation=(kind,value)=>{
+    mutating=true;
     if(stage==='success'){
       const req={};
       queueMicrotask(()=>{
@@ -51,6 +53,7 @@ function fault(t,stage,name='QuotaExceededError',stored=prior){
       queueMicrotask(()=>{
         try{req.onsuccess?.();}
         catch{tx.abort();}
+        if(!mutating&&!state.aborted)tx.oncomplete?.();
       });
       return req;
     },
@@ -119,5 +122,32 @@ test('future schema and valid newer draft remain protected',async t=>{
     await assert.rejects(()=>saveM1V188PauseDraft(next),{code:'STALE_DRAFT'});
     assert.deepEqual(state.stored,newer);
     assert.equal(state.aborted,true);
+  });
+});
+
+const assigned=(revision,pauseMinute)=>({...prior,pauseMinute,managedXI:{
+  schemaVersion:1,clubId:'club-a',starters:[],tactics:{},
+  authority:{schemaVersion:1,revision,lineup:'staff-a',tactics:null},
+}});
+test('newer staff assignment protects a pause against stale tabs',async t=>{
+  await t.test('stale later minute rejected',async t=>{
+    const newer=assigned(2,5);
+    const state=fault(t,'success','QuotaExceededError',newer);
+    await assert.rejects(()=>saveM1V188PauseDraft(assigned(1,60)),
+      {code:'STALE_DRAFT'});
+    assert.deepEqual(state.stored,newer);
+  });
+  await t.test('new assignment may start a fresh pause',async t=>{
+    const state=fault(t,'success','QuotaExceededError',assigned(1,60));
+    await saveM1V188PauseDraft(assigned(2,5));
+    assert.deepEqual(state.stored,assigned(2,5));
+  });
+  await t.test('stale cleanup cannot delete newer assignment',async t=>{
+    const newer=assigned(2,5);
+    const state=fault(t,'success','QuotaExceededError',newer);
+    await clearM1V188PauseDraft(prior.careerId,0,85,1);
+    assert.deepEqual(state.stored,newer);
+    await clearM1V188PauseDraft(prior.careerId,0,5,2);
+    assert.equal(state.stored,undefined);
   });
 });

@@ -96,7 +96,7 @@ function managerWizardSnapshot() {
   };
 }
 
-function verifyArchive(json, careerId, snapshot, expectedPreparationXI) {
+function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expectedStaffId) {
   const envelope = JSON.parse(json);
   const initial = JSON.parse(JSON.parse(envelope.initialPayload).payload);
   const journal = JSON.parse(envelope.journalPayload);
@@ -110,6 +110,8 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI) {
   assert.equal(initial.managerProfile.skills.mediaCommunication, 5);
   assert.equal(journal.revision, TOTAL);
   assert.equal(journal.entries.length, TOTAL);
+  assert.deepEqual(journal.delegation,{schemaVersion:1,revision:6,lineup:null,tactics:null},
+    'Reclaimed authority must survive complete career backup');
   assert.equal(new Set(journal.entries.map(entry => entry.fixtureId)).size, TOTAL);
 
   // New single-user preview careers must truly use the new source across
@@ -212,6 +214,14 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI) {
         assert.ok(entry.source.managedXI,'Preparation choice must be canonical');
         assert.deepEqual([...entry.source.managedXI.starters].sort(),expectedPreparationXI,
           'Readiness-aware XI must survive pause, reload, commit and export');
+      }
+      if(calendar.length===3){
+        assert.deepEqual(entry.source.managedXI.authority,
+          {schemaVersion:1,revision:5,lineup:expectedStaffId,tactics:null},
+          'Committed third managed fixture must identify actual lineup staff');
+      }else{
+        assert.equal(entry.source.managedXI.authority.lineup,null);
+        assert.equal(entry.source.managedXI.authority.tactics,null);
       }
       if (entry.source.managedXI?.tactics.mentality === 1) ownWithTactics++;
       if(entry.source.managedXI?.tactics.pressing===70&&
@@ -527,7 +537,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       targets:links.every(link=>document.getElementById(link.getAttribute('href').slice(1))),
       active:nav.querySelector('[aria-current="location"]').textContent.trim()};
   });
-  assert.deepEqual(navState,{labels:['Главная','Состав','Тактика и матч',
+  assert.deepEqual(navState,{labels:['Главная','Состав','Тактика и матч','Персонал',
     'Календарь клуба','Турниры'],targets:true,active:'Главная'});
   assert.equal(await run(()=>{
     document.querySelector('[aria-label="Управление клубом"] a[href="#club-squad"]').click();
@@ -545,6 +555,74 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(await evaluate('document.querySelectorAll(".club-form-token").length'),0);
   assert.equal(await evaluate('document.querySelector(".club-inbox").textContent.includes("Бюджет")'),false);
 
+  const staffState=()=>run(()=>{
+    const lineup=document.querySelector('#staff-lineup');
+    const tactics=document.querySelector('#staff-tactics');
+    return {lineup:lineup.value,tactics:tactics.value,
+      revision:Number(lineup.closest('details').dataset.assignmentRevision),
+      coach:[...lineup.options].find(option=>option.value.endsWith('-coach')).value,
+      analyst:[...tactics.options].find(option=>option.value.endsWith('-analyst')).value};
+  });
+  const openStaff=()=>run(()=>{
+    const details=document.querySelector('#staff-lineup').closest('details');
+    if(!details.open)details.querySelector('summary').click();
+    return details.open;
+  });
+  const assignStaff=async(area,value)=>{
+    assert.equal(await openStaff(),true);
+    const before=await staffState();
+    await setValue('#staff-'+area,value);
+    await waitFor(async()=>{
+      const next=await staffState();
+      return next.revision===before.revision+1&&next[area]===value&&
+        (await state()).status.startsWith('Обязанности сохранены.');
+    },'staff assignment durably saved');
+  };
+  assert.equal(await run(()=>{
+    document.querySelector('[aria-label="Управление клубом"] a[href="#club-staff"]').click();
+    return document.querySelector('#club-staff').open&&document.activeElement.id==='club-staff';
+  }),true,'Personnel navigation must reach actual assignments');
+  const initialStaff=await staffState();
+  assert.equal(initialStaff.lineup,'');
+  assert.equal(initialStaff.tactics,'');
+  assert.equal(initialStaff.revision,0);
+  await assignStaff('lineup',initialStaff.coach);
+  await assignStaff('tactics',initialStaff.analyst);
+  await seasonClick('Настроить стартовый состав');
+  assert.equal(await run(()=>[...document.querySelectorAll('.season-xi-grid input')]
+    .every(input=>input.disabled)),true);
+  assert.equal(await evaluate('document.querySelector("#season-formation").disabled'),true);
+  await seasonClick('Проверить решение штаба');
+  const staffDecision=await run(()=>{
+    const decision=document.querySelector('[aria-label="Решение штаба перед матчем"] details');
+    return {starters:decision.dataset.staffStarters,tactics:decision.dataset.staffTactics};
+  });
+  assert.equal(JSON.parse(staffDecision.starters).length,11);
+  assert.equal(await evaluate('document.querySelector(".season-preview")===null'),true,
+    'Staff review must not expose future match result');
+  await seasonClick('Рассчитать матч');
+  await waitSeason(v=>v.status.startsWith('Результат рассчитан'),'delegated match preview');
+  assert.deepEqual(await run(()=>{
+    const decision=document.querySelector('.season-preview details[data-staff-starters]');
+    return {starters:decision.dataset.staffStarters,tactics:decision.dataset.staffTactics};
+  }),staffDecision,'Reviewed staff decision must match actual calculation');
+  assert.match(await evaluate('document.querySelector(".season-preview details summary").textContent'),
+    /Решения штаба/u);
+  assert.equal(await evaluate('document.querySelector("#staff-lineup").disabled'),true);
+  await seasonClick('Отменить');
+  assert.equal((await state()).revision,0,'Preview must not commit a fixture');
+  await reload();
+  await waitPage('Создайте тренера, выберите клуб');
+  await waitFor(()=>run(id=>[...document.querySelector('#career-saved-select').options]
+    .some(option=>option.value===id),careerId),'staff-configured career after reload');
+  await setValue('#career-saved-select',careerId);
+  await click('Восстановить из браузера');
+  await waitPage('Стартовая карьера восстановлена');
+  current=await openSeason(0);
+  assert.deepEqual(await staffState(),{...initialStaff,
+    revision:2,lineup:initialStaff.coach,tactics:initialStaff.analyst});
+  await assignStaff('lineup','');
+  await assignStaff('tactics','');
   const availabilitySnapshot = () => run(() => {
     const table=document.querySelector('.season-squad');
     const rows=[...table.querySelectorAll('tbody tr[data-roster-status]')];
@@ -599,6 +677,15 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         await click('Сезон','.workspace-tabs');
         assert.equal((await state()).revision,before.revision,
           'Switching workspace remounted or reset the running season');
+      }
+      if(before.own===2){
+        await assignStaff('lineup',initialStaff.coach);
+        await seasonClick('Настроить стартовый состав');
+        assert.equal(await run(()=>[...document.querySelectorAll('.season-xi-grid input')]
+          .every(input=>input.disabled)),true);
+        assert.equal(await evaluate('document.querySelector("#season-formation").disabled'),false);
+      }else if(before.own===3){
+        await assignStaff('lineup','');
       }
       if (useHalfTime) {
         await seasonClick('Настроить стартовый состав');
@@ -800,7 +887,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const archive = await download({ click, waitPage, filename: expectedName });
   assert.equal(archive.filename, expectedName);
   assert.ok(expectedPreparationXI,'Readiness-aware XI was not selected');
-  verifyArchive(archive.json, careerId, before, expectedPreparationXI);
+  verifyArchive(archive.json, careerId, before, expectedPreparationXI, initialStaff.coach);
 
   // The separate OS-selected verification control must verify the actual
   // downloaded file (Chrome/Edge) or a Safari WebDriver File fixture without

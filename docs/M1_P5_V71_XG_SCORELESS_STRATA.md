@@ -1,5 +1,7 @@
 # M1 P5 v71: scoreless outcomes stratified by model xG and shot volume
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 v70 established exact 4096-case open-play totals: 28,926 source shots,
 4,859 realized open-play goals, 5,220.916 units of *internal* v8 model
 xG and 1,124 scoreless fixtures with shots (zero shotless fixtures).

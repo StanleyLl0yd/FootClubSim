@@ -1,5 +1,7 @@
 # M1 P5 v88 - source-on-target metrics without changing the game
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 The pinned real RPL 2025/26 reference in P5 v85 establishes
 **1,879 shots on target in 240 games (7.8292 per match)**.
 The current balanced synthetic v81 source generated only

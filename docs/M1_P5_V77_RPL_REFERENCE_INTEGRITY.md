@@ -1,5 +1,7 @@
 # M1 P5 v77: independent RPL 2025/26 final-results reference
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 **Reference is not calibration acceptance.** This narrow first external
 fixture records *factual season-end aggregates*, not an imported match-level
 database, proprietary shot feed, copyrighted article text or inferred xG.

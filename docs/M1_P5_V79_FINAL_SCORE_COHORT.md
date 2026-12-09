@@ -1,5 +1,7 @@
 # M1 P5 v79: preregistered final-score cohort vs RPL 2025/26 reference
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 **Purpose:** Measure genuinely comparable *final-score* synthetic
 outcomes (home wins, draws, away wins, total goals, full-time 0:0)
 without mistaking v74's open-play-only zero-goal counts for final 0:0.

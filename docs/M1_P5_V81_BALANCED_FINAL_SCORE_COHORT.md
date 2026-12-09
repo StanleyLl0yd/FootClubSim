@@ -1,5 +1,7 @@
 # M1 P5 v81: full two-leg balanced final-score sensitivity
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 The v79 source-replayed 4096 cohort uses only fixture positions 9..40.
 It is useful for goal, draw and final 0:0 frequencies but *cannot*
 independently identify home-field advantage: the short prefix is not

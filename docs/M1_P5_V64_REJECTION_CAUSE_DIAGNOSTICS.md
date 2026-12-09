@@ -1,5 +1,7 @@
 # M1 P5 v64: explain v29 failed source-replay attempts
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 The hosted 4096-attempt v29 diagnostic returned **882 rejected
 cases (21.53%)**, labelled \`SOURCE_MATCH_REJECTED\` without revealing
 which lower-level referee/medical timeline invariant failed. Treating

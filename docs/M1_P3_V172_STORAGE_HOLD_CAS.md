@@ -1,5 +1,7 @@
 # M1 P3 v172 — storage transaction rejection of fictional hold bypass
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 An isolated IndexedDB transaction stub runs the actual v120 browser-store
 entrypoint against a fixed-seed, source-replayable v166 attack that illegally
 reintroduces a previously held player. The test checks the typed

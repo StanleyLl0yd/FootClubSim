@@ -8,6 +8,11 @@ export interface M1V2SuggestedXI {
   readonly starters:readonly string[];
   readonly fit:M1V2FormationFit;
 }
+/** Opt-in preparation advice for a verified current career. */
+export interface MatchPreparationAdvice {
+  readonly matchPreparation:number;
+  readonly conditionById:ReadonlyMap<string,number>;
+}
 type Group=keyof M1V2PositionBuckets;
 const PRIORITY:Readonly<Record<Group,number>>={
   defenders:0,holding:1,midfield:2,advanced:3,strikers:4,
@@ -29,17 +34,32 @@ interface FieldCandidate{
 /** A deliberate, opt-in suggestion, never an automatic edit of a saved XI.
  * Exhaustive bounded search (max 20 outfielders in the current preview):
  * 1) minimize EXACT v2 formation mismatch;
- * 2) maximize football skill score; 3) retain prior selected players.
+ * 2) maximize football skill score (optionally weighted by preparation
+ *    and current readiness); 3) retain prior selected players.
  * The engine still has no per-shirt-slot assignments, so do not pretend
  * this suggestion allocates precise left/right roles.
  */
 export function suggestM1V2FormationXI(
   formation:string,eligibleIds:readonly string[],
   players:ReadonlyMap<string,Player>,currentXI:readonly string[]=[],
+  preparation?:MatchPreparationAdvice,
 ):M1V2SuggestedXI|null{
   const expected=m1V2FormationTargets(formation);
   if(!expected||eligibleIds.length>23||
       new Set(eligibleIds).size!==eligibleIds.length)return null;
+  if(preparation&&(!Number.isSafeInteger(preparation.matchPreparation)||
+      preparation.matchPreparation<1||preparation.matchPreparation>20||
+      eligibleIds.some(id=>{
+        const condition=preparation.conditionById.get(id);
+        return condition===undefined||!Number.isSafeInteger(condition)||
+          condition<35||condition>100;
+      })))return null;
+  // Preserve the original order at full readiness. More preparation skill
+  // gives greater weight to fatigue when comparing equally fitting XIs.
+  // This is a selection heuristic, not a match probability or player buff.
+  const adjustedQuality=(id:string,quality:number)=>preparation?
+    quality*(2000-(100-preparation.conditionById.get(id)!)*preparation.matchPreparation):
+    quality*2000;
   const keep=new Set(currentXI);
   const keepers:string[]=[];
   const candidates:FieldCandidate[]=[];
@@ -49,7 +69,7 @@ export function suggestM1V2FormationXI(
     const group=m1V2PositionGroup(p.primaryPosition);
     if(!group){keepers.push(id);continue;}
     candidates.push({id,group,foreigner:p.foreignerForCompetition,
-      quality:fieldQuality(p,group),retained:keep.has(id),order});
+      quality:adjustedQuality(id,fieldQuality(p,group)),retained:keep.has(id),order});
   }
   if(!keepers.length||candidates.length<10||candidates.length>22)return null;
   const counts={defenders:0,holding:0,midfield:0,advanced:0,strikers:0};
@@ -58,9 +78,9 @@ export function suggestM1V2FormationXI(
   for(const keeperId of keepers){
     const keeper=players.get(keeperId)!;
     const keeperForeign=Number(keeper.foreignerForCompetition);
-    const keeperQuality=keeper.attributes.reflexes+
+    const keeperQuality=adjustedQuality(keeperId,keeper.attributes.reflexes+
       keeper.attributes.handling+keeper.attributes.oneOnOnes+
-      keeper.attributes.aerialCommand;
+      keeper.attributes.aerialCommand);
     const selected:FieldCandidate[]=[];
     function search(index:number,foreigners:number,
       quality:number,retained:number):void{

@@ -153,6 +153,8 @@ export function ManagerProfileSetup({ disabled, onConfirm }: {
     <p className="subtle">
       Шкала 1–{MANAGER_SKILL_SCALE}. На старте {MANAGER_START_MIN}–{MANAGER_START_MAX} на навык
       и {MANAGER_START_BUDGET} очков в сумме.
+      Подготовка к матчам влияет на добровольный подбор XI с учётом готовности.
+      Остальные навыки пока не дают игровых бонусов.
     </p>
     <ul className="manager-skills" aria-label="Навыки тренера">
       {MANAGER_SKILL_KEYS.map(key => <li key={key}>

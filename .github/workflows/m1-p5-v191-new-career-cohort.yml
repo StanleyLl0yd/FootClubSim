@@ -6,7 +6,8 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'scripts/m1-v188-season-diversity.mjs'
-      - 'src/app/M1LeagueSeason.tsx'
+      # The headless cohort never imports the React season UI. Real UI
+      # changes are exercised by browser-smoke and playable-season-ui.
       - 'src/app/ligaPrikolovPreviewCatalog.ts'
       - 'src/core/m1-v188-league-source-journal.ts'
       - 'src/core/m1-v188-condition.ts'

@@ -59,3 +59,59 @@ test('adviser cannot silently construct illegal or unsupported lineups',()=>{
     attack:0,defense:0,
   });
 });
+
+test('preparation skill changes a real rotation decision without weakening legality',()=>{
+  const template=players.get(available[0]);
+  const roster=[
+    ['keeper','GK',12,100],
+    ...Array.from({length:4},(_,i)=>['def'+i,'DC',12,100]),
+    ...Array.from({length:4},(_,i)=>['mid'+i,'MC',12,100]),
+    ['fixed','ST',20,100],
+    ['tired','ST',15,60],
+    ['fresh','ST',13,100],
+  ];
+  const candidates=new Map(roster.map(([id,position,value])=>[
+    id,{...template,id,primaryPosition:position,foreignerForCompetition:false,
+      attributes:Object.fromEntries(Object.keys(template.attributes)
+        .map(key=>[key,value]))},
+  ]));
+  const ids=roster.map(([id])=>id);
+  const condition=new Map(roster.map(([id,,,value])=>[id,value]));
+  const ordinary=suggestM1V2FormationXI('4-4-2',ids,candidates);
+  const low=suggestM1V2FormationXI('4-4-2',ids,candidates,[],
+    {matchPreparation:5,conditionById:condition});
+  const high=suggestM1V2FormationXI('4-4-2',ids,candidates,[],
+    {matchPreparation:15,conditionById:condition});
+  for(const advice of [ordinary,low,high]){
+    assert.ok(advice);
+    assert.equal(advice.fit.mismatch,0);
+    assert.equal(advice.starters.length,11);
+    assert.equal(new Set(advice.starters).size,11);
+    assert.ok(advice.starters.includes('keeper'));
+    assert.ok(advice.starters.includes('fixed'));
+  }
+  assert.ok(ordinary.starters.includes('tired'));
+  assert.ok(low.starters.includes('tired'));
+  assert.ok(high.starters.includes('fresh'));
+  assert.ok(!high.starters.includes('tired'));
+  assert.deepEqual(high,suggestM1V2FormationXI('4-4-2',ids,candidates,[],
+    {matchPreparation:15,conditionById:condition}));
+  const full=new Map(ids.map(id=>[id,100]));
+  assert.deepEqual(ordinary,suggestM1V2FormationXI('4-4-2',ids,candidates,[],
+    {matchPreparation:15,conditionById:full}));
+  assert.equal(condition.get('tired'),60);
+  assert.equal(candidates.get('tired').attributes.finishing,15);
+  for(const invalid of [0,21,NaN,1.5])
+    assert.equal(suggestM1V2FormationXI('4-4-2',ids,candidates,[],
+      {matchPreparation:invalid,conditionById:condition}),null);
+  for(const invalid of [undefined,34,101,NaN]){
+    const altered=new Map(condition);
+    if(invalid===undefined)altered.delete('tired');
+    else altered.set('tired',invalid);
+    assert.equal(suggestM1V2FormationXI('4-4-2',ids,candidates,[],
+      {matchPreparation:15,conditionById:altered}),null);
+  }
+  const eligible=ids.filter(id=>id!=='fresh');
+  assert.ok(!suggestM1V2FormationXI('4-4-2',eligible,candidates,[],
+    {matchPreparation:15,conditionById:condition}).starters.includes('fresh'));
+});

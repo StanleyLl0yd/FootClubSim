@@ -22,8 +22,8 @@ import {inspectM1V188ClubCondition}
   from '../core/m1-v188-condition.js';
 import {deriveM1V188RememberedXI} from '../core/m1-v188-manager-defaults.js';
 import {sameCanonicalValue} from '../core/canonical-value.js';
-import {deriveM1V188ProvisionalTable}
-  from '../core/m1-v188-provisional-table.js';
+import {deriveM2PlayableStandings}
+  from '../core/m2-playable-standings.js';
 import {planM1V188NextOwnMatch,resolveM1V188CalendarPolicy}
   from '../core/m1-v188-season-navigation.js';
 import type {M1PrematchInput} from '../core/m1-clock.js';
@@ -141,12 +141,21 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const clubs=useMemo(()=>new Map(
     career.catalog.clubs.map(club=>[club.id,club.displayName])),[career]);
   const table=useMemo(()=>journal?
-    deriveM1V188ProvisionalTable(career,journal):null,[career,journal]);
+    deriveM2PlayableStandings(career,fixtures,journal):null,
+  [career,fixtures,journal]);
   const scorers=useMemo(()=>journal?
     deriveM1V188ScorerStandings(career,fixtures,journal.entries):null,
   [career,fixtures,journal]);
-  const champion=useMemo(()=>journal?
-    deriveM1V188Champion(career,journal):null,[career,journal]);
+  const champion=useMemo(()=>{
+    if(!journal||!table)return null;
+    const guaranteed=deriveM1V188Champion(career,journal);
+    if(guaranteed&&!guaranteed.provisionalTieBreak)
+      return {...guaranteed,ruleTieBreak:false};
+    const first=table[0];
+    return journal.revision===240&&first&&!first.unresolved?
+      {clubId:first.clubId,clinchedRound:30,remainingRounds:0,
+        seasonComplete:true,points:first.points,ruleTieBreak:true}:null;
+  },[career,journal,table]);
   const saved=useMemo(()=>new Map(
     (journal?.entries??[]).map(entry=>[entry.fixtureId,entry])),
   [journal]);
@@ -183,12 +192,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const prematchBrief=journal&&opponentId?
     deriveM1V188PrematchBrief(
       fixtures,journal.entries,career.selectedClubId,opponentId):null;
-  const ownRank=table?.findIndex(row=>
-    row.clubId===career.selectedClubId)??-1;
-  const opponentRank=table?.findIndex(row=>
-    row.clubId===opponentId)??-1;
-  const ownStanding=table?.[ownRank];
-  const opponentStanding=table?.[opponentRank];
+  const ownStanding=table?.find(row=>row.clubId===career.selectedClubId);
+  const opponentStanding=table?.find(row=>row.clubId===opponentId);
   const currentRound=next?.round??30;
   const visibleRound=calendarRound??currentRound;
   const roundFixtures=journal?fixtures.filter(f=>f.round===visibleRound):[];
@@ -618,10 +623,18 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       'Восстановлены состав и тактика прошлого матча. Проверьте доступность игроков.':
       'Выберите 11 игроков для ближайшего матча своего клуба.');
   }
-  function autoChooseXI():void{
+  function autoChooseXI(usePreparation=false):void{
     if(busy||disabled||!xiSetup||!xiBase||preview)return;
+    const skill=career.managerProfile?.skills.matchPreparation;
+    if(usePreparation&&(skill===undefined||
+        xiAvailable.some(id=>!readinessById.has(id)))){
+      setStatus('Данные подготовки к матчу недоступны.');
+      return;
+    }
     const suggested=suggestM1V2FormationXI(
-      xiFormation,xiAvailable,playersById,starterIds);
+      xiFormation,xiAvailable,playersById,starterIds,
+      usePreparation&&skill!==undefined?
+        {matchPreparation:skill,conditionById:readinessById}:undefined);
     if(!suggested){
       setStatus('Нет доступного законного состава для выбранной схемы. '+
         'Проверьте вратаря и лимит легионеров.');
@@ -631,7 +644,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     setManagerSetup(null);
     setStatus('Подобраны 11 доступных футболистов под схему '+xiFormation+
       '. Совпадение линий с амплуа: '+
-      Math.round(suggested.fit.fit*100)+'%. Проверьте состав перед матчем.');
+      Math.round(suggested.fit.fit*100)+'%.'+
+      (usePreparation?' Учтена готовность игроков и навык подготовки '+skill+'/20.':'')+
+      ' Проверьте состав перед матчем.');
   }
   function clearXI():void{
     setXiSetup(null);setStarterIds([]);setManagerSetup(null);
@@ -761,7 +776,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     </div>
     <p className="subtle">
       Игровая предварительная версия: пока используется синтетический состав
-      клубов. Таблица условная, без официальных критериев равенства очков.
+      клубов. Таблица использует реализованные критерии статьи 18; полная
+      проверка регламента и дополнительный матч при равенстве ещё впереди.
       Прогресс сохраняется локально после подтверждения каждого матча.
     </p>
     {!journal?
@@ -773,36 +789,25 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         {champion&&champion.clubId===career.selectedClubId&&
           <section className="season-champion" aria-label="Чемпионство">
             <h3>🏆 Поздравляем! {clubs.get(champion.clubId)}
-              {' '}— {champion.provisionalTieBreak?
-                'первый в «Лиге приколов» по предварительной таблице!':
-                'чемпион «Лиги приколов»!'}</h3>
-            {champion.provisionalTieBreak?
-              <p>После 30 туров очков поровну, но ваш клуб выше по
-                {' '}{champion.provisionalTieBreak==='goal-difference'?
-                  'разнице мячей':'числу забитых мячей'}.
-                {' '}Это предварительный порядок таблицы: официальные
-                критерии равенства очков пока не реализованы.</p>:
-              <p>{champion.remainingRounds>0?
+              {' '}— чемпион «Лиги приколов»!</h3>
+            <p>{champion.ruleTieBreak?
+              'Первое место определено по реализованным критериям статьи 18.':
+              champion.remainingRounds>0?
                 'Титул гарантирован досрочно в '+champion.clinchedRound+
                   '-м туре, за '+champion.remainingRounds+' туров до конца.':
-                'Победа подтверждена по очкам после 30 туров.'}
-                {' '}Ни один соперник уже не мог догнать вашу команду
-                по очкам.</p>}
+                'Победа подтверждена по очкам после 30 туров.'}</p>
             {champion.seasonComplete&&
-              <p>Сезон завершён: {champion.points} очков.
-                {' '}{champion.provisionalTieBreak?
-                  'Первое место ваше по предварительной таблице!':
-                  'Кубок ваш!'}</p>}
+              <p>Сезон завершён: {champion.points} очков. Кубок ваш!</p>}
           </section>}
         {journal.revision===240&&!champion&&
-          table?.[0]?.clubId===career.selectedClubId&&
+          table?.some(row=>row.position===1&&row.unresolved&&
+            row.clubId===career.selectedClubId)&&
           <section className="season-champion"
-            aria-label="Первое место в предварительной таблице">
-            <h3>Первое место в предварительной таблице</h3>
-            <p>Сезон завершён, но у лидеров совпали очки, разница
-              мячей и количество голов. Порядок по идентификатору
-              клуба не подтверждает чемпионство: официальные
-              критерии равенства очков пока не реализованы.</p>
+            aria-label="Равенство лидеров">
+            <h3>Равенство лидеров</h3>
+            <p>Все реализованные критерии совпали. Для определения
+              чемпиона нужен дополнительный матч или турнир.
+              Этот этап пока не реализован.</p>
           </section>}
         <div className="season-scoreboard">
           <div>
@@ -873,7 +878,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   <strong>Ваш клуб</strong>
                   <p className="subtle">
                     {ownStanding?.played?
-                      'Предварительное место: '+(ownRank+1):
+                      'Место: '+ownStanding.position+(ownStanding.unresolved?' (равенство)':''):
                       'Место пока не определено'}
                     {' · '}{ownStanding?.points??0} очков
                     {' · '}{ownStanding?.played??0} матчей
@@ -886,7 +891,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   <strong>Соперник: {clubs.get(opponentId)??opponentId}</strong>
                   <p className="subtle">
                     {opponentStanding?.played?
-                      'Предварительное место: '+(opponentRank+1):
+                      'Место: '+opponentStanding.position+(opponentStanding.unresolved?' (равенство)':''):
                       'Место пока не определено'}
                     {' · '}{opponentStanding?.points??0} очков
                     {' · '}{opponentStanding?.played??0} матчей
@@ -960,7 +965,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               </select>
             </label>
             <button type="button" className="secondary-button"
-              onClick={autoChooseXI}>Подобрать XI под схему</button>
+              onClick={()=>autoChooseXI()}>Подобрать XI под схему</button>
+            {career.managerProfile&&<button type="button" className="secondary-button"
+              disabled={xiAvailable.some(id=>!readinessById.has(id))}
+              onClick={()=>autoChooseXI(true)}>Подобрать с учётом готовности</button>}
             <p aria-live="polite" className="subtle">
               {xiFit?
                 'Совпадение линий с амплуа: '+
@@ -970,12 +978,17 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                     ' · амплуа подходят выбранным линиям'):
                 'Выберите 11 игроков, чтобы увидеть соответствие схеме.'}
               {' '}Это не вероятность победы и не назначение точных ролей.
+              {career.managerProfile&&<>
+                {' '}Подготовка к матчам ({career.managerProfile.skills.matchPreparation}/20):
+                чем выше навык, тем больше учитывается усталость при подборе
+                состава с учётом готовности. Выбор можно изменить вручную.
+              </>}
             </p>
           </div>
           <div className="season-xi-layout">
             <div className="season-xi-grid">
             {xiVisible.map(id=><label key={id}>
-              <input type="checkbox" checked={xiPlayers.has(id)}
+              <input type="checkbox" value={id} checked={xiPlayers.has(id)}
                 onChange={event=>{
                   setStarterIds(current=>event.target.checked?
                     current.length<11?[...current,id]:current:
@@ -1441,7 +1454,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             <h3>Таблица</h3>
             {table?
               <table className="season-table">
-                <caption className="subtle">Предварительная, 3 очка за победу</caption>
+                <caption className="subtle">
+                  Критерии статьи 18 регламента РПЛ 2026/27,
+                  игровые данные. * — равенство не разрешено:
+                  нет мест прошлого сезона или нужен дополнительный матч.
+                </caption>
                 <thead><tr>
                   <th scope="col">#</th><th scope="col">Клуб</th>
                   <th scope="col" title="Матчи">И</th>
@@ -1452,12 +1469,13 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   <th scope="col" title="Пропущенные мячи">ПМ</th>
                   <th scope="col" title="Разница голов">РМ</th>
                   <th scope="col" title="Очки">О</th>
+                  <th scope="col" title="Дисциплинарные очки">ДО</th>
                 </tr></thead>
-                <tbody>{table.map((row,index)=>
+                <tbody>{table.map(row=>
                   <tr key={row.clubId}
                     className={row.clubId===career.selectedClubId?
                       'season-my-row':undefined}>
-                    <td>{index+1}</td>
+                    <td>{row.position}{row.unresolved?'*':''}</td>
                     <th scope="row">
                       <LigaClubLabel clubId={row.clubId}
                         name={clubs.get(row.clubId)??row.clubId}/>
@@ -1470,6 +1488,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                     <td>{row.goalsAgainst}</td>
                     <td>{row.goalDifference>0?'+':''}{row.goalDifference}</td>
                     <td><strong>{row.points}</strong></td>
+                    <td>{row.disciplinaryPoints}</td>
                   </tr>)}</tbody>
               </table>:
               <p role="alert">Таблица недоступна: журнал не соответствует календарю.</p>}

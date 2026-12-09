@@ -281,6 +281,9 @@ async function run() {
       return;
     }
     const body = await waitText('Начните свою карьеру');
+    if (!body.includes('Игровая сборка · M2') || body.includes('Версия 0.0.0')) {
+      throw new Error('Public preview identification is outdated');
+    }
     for (const text of ['Календарь', 'Сохранения', '368', '240']) {
       if (!body.includes(text)) throw new Error('Missing M0 UI text: ' + text);
     }
@@ -820,7 +823,7 @@ async function run() {
       return true;
     })()`);
     if (!packSwitched) throw new Error('Legacy demonstration mode missing');
-    await waitText('Старый синтетический набор сохраняется');
+    await waitText('Отдельный учебный набор для ранее созданных карьер.');
     // Select a non-default club so restore must recover actual saved UI state.
     const switched = await evaluate(`(() => {
       const select = document.querySelector('#club-select');

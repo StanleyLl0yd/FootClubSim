@@ -12,7 +12,8 @@ export function M2StaffDelegation({career,authority,disabled,onChange}:{
   const staff=m2PreviewStaff(career);
   if(!staff.length)return null;
   const labels={lineup:'Стартовый состав',tactics:'Схема и тактика до матча'};
-  return <details className="season-club-details" data-assignment-revision={authority.revision}>
+  return <details id="club-staff" tabIndex={-1} className="season-club-details"
+    data-assignment-revision={authority.revision}>
     <summary>Обязанности тренерского штаба</summary>
     <p className="subtle">Сотрудники вымышленные. Назначения сохраняются в
       карьере и применяются к следующему матчу. Вы можете вернуть любую

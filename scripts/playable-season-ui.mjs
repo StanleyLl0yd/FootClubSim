@@ -50,6 +50,7 @@ function finalSnapshot() {
     zones: [...document.querySelectorAll('.season-columns .season-table tbody tr td[data-zone]')]
       .map(cell=>cell.dataset.zone),
     ownZone:document.querySelector('.season-standing-summary')?.dataset.zone,
+    form:[...document.querySelectorAll('.club-form-token')].map(node=>node.textContent.trim()),
     own: rows('.season-own-calendar li', ':scope > span, :scope > strong'),
     finalRound: rows('.season-fixtures li', ':scope > span, :scope > strong'),
     lastOwnScoreboard: text(document.querySelector(
@@ -306,6 +307,10 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   assert.deepEqual(snapshot.zones,zones,'Sporting zones must respect all tied places');
   assert.equal(snapshot.ownZone,zones[ranking.findIndex(value=>value.row.id===clubId)]);
   assert.deepEqual(snapshot.own, calendar);
+  assert.deepEqual(snapshot.form,calendar.slice(-5).map(row=>{
+    const [mine,theirs]=row[2].split(' : ').map(Number);
+    return mine>theirs?'В':mine===theirs?'Н':'П';
+  }),'Dashboard form must match the last five archived club results');
   assert.deepEqual(snapshot.finalRound, finalRound);
   assert.equal(snapshot.tableBadges,16,
     'The standings must use all approved fictional club badges');
@@ -414,6 +419,9 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
 
   const started = Date.now();
   await waitPage('Создайте тренера, выберите клуб');
+  assert.equal(await evaluate('document.querySelector(".masthead .edition").textContent.trim()'),
+    'Игровая сборка · M2');
+  assert.equal(await evaluate('document.querySelector(".hero-features").children.length'),4);
   assert.equal(await evaluate('document.querySelector("#club-select").disabled'), true);
   assert.deepEqual(await run(() => ({
     selected:document.querySelector('.workspace-tabs [aria-selected="true"]')?.textContent.trim(),
@@ -497,6 +505,31 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   careerId), 'automatically saved career appears in stored selector');
   await click('Сохранить в браузере');
   await waitPage('Эта карьера уже сохранена в браузере. Данные не перезаписывались.');
+  const navState=await run(()=>{
+    const nav=document.querySelector('[aria-label="Управление клубом"]');
+    const links=[...nav.querySelectorAll('a')];
+    return {labels:links.map(link=>link.textContent.trim()),
+      targets:links.every(link=>document.getElementById(link.getAttribute('href').slice(1))),
+      active:nav.querySelector('[aria-current="location"]').textContent.trim()};
+  });
+  assert.deepEqual(navState,{labels:['Главная','Состав','Тактика и матч','Персонал',
+    'Календарь клуба','Турниры'],targets:true,active:'Главная'});
+  assert.equal(await run(()=>{
+    document.querySelector('[aria-label="Управление клубом"] a[href="#club-squad"]').click();
+    return document.querySelector('#club-squad').open&&document.activeElement.id==='club-squad';
+  }),true,'Squad navigation must open and focus the real roster');
+  assert.equal(await run(()=>{
+    document.querySelector('[aria-label="Управление клубом"] a[href="#club-home"]').click();
+    return document.activeElement.id==='club-home';
+  }),true);
+  assert.equal(await run(()=>{
+    document.querySelector('.club-continue button').click();
+    return document.activeElement.id==='club-match';
+  }),true,'Continue must reach preparation without committing a match');
+  assert.equal((await state()).revision,current.revision,'Workspace navigation advanced the journal');
+  assert.equal(await evaluate('document.querySelectorAll(".club-form-token").length'),0);
+  assert.equal(await evaluate('document.querySelector(".club-inbox").textContent.includes("Бюджет")'),false);
+
   const staffState=()=>run(()=>{
     const lineup=document.querySelector('#staff-lineup');
     const tactics=document.querySelector('#staff-tactics');
@@ -520,6 +553,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         (await state()).status.startsWith('Обязанности сохранены.');
     },'staff assignment durably saved');
   };
+  assert.equal(await run(()=>{
+    document.querySelector('[aria-label="Управление клубом"] a[href="#club-staff"]').click();
+    return document.querySelector('#club-staff').open&&document.activeElement.id==='club-staff';
+  }),true,'Personnel navigation must reach actual assignments');
   const initialStaff=await staffState();
   assert.equal(initialStaff.lineup,'');
   assert.equal(initialStaff.tactics,'');

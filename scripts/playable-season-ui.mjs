@@ -47,6 +47,9 @@ function finalSnapshot() {
     biography: [...document.querySelectorAll('.manager-saved .manager-timeline li')].map(text),
     club: document.querySelector('#club-select').value,
     table: rows('.season-columns .season-table tbody tr', 'td, th'),
+    zones: [...document.querySelectorAll('.season-columns .season-table tbody tr td[data-zone]')]
+      .map(cell=>cell.dataset.zone),
+    ownZone:document.querySelector('.season-standing-summary')?.dataset.zone,
     own: rows('.season-own-calendar li', ':scope > span, :scope > strong'),
     finalRound: rows('.season-fixtures li', ':scope > span, :scope > strong'),
     lastOwnScoreboard: text(document.querySelector(
@@ -92,7 +95,7 @@ function managerWizardSnapshot() {
   };
 }
 
-function verifyArchive(json, careerId, snapshot) {
+function verifyArchive(json, careerId, snapshot, expectedPreparationXI) {
   const envelope = JSON.parse(json);
   const initial = JSON.parse(JSON.parse(envelope.initialPayload).payload);
   const journal = JSON.parse(envelope.journalPayload);
@@ -156,8 +159,10 @@ function verifyArchive(json, careerId, snapshot) {
   const clubs = new Map(initial.catalog.clubs.map(club => [club.id, {
     id: club.id, name: club.displayName, played: 0,won: 0,drawn: 0,lost: 0,
     goals: 0, conceded: 0, difference: 0, points: 0,
+    awayWins:0,awayGoals:0,discipline:0,
   }]));
   const calendar = [];
+  const results = [];
   const finalRound = [];
   let ownWithTactics = 0;
   let ownWithFormation = 0;
@@ -172,6 +177,17 @@ function verifyArchive(json, careerId, snapshot) {
     const away = clubs.get(fixture.awayClubId);
     const hg = entry.result.report.home.goals;
     const ag = entry.result.report.away.goals;
+    results.push({home:home.id,away:away.id,hg,ag});
+    away.awayGoals+=ag;
+    if(ag>hg)away.awayWins++;
+    for(const event of entry.result.events){
+      if(event.type!=='source'||event.source.type!=='physical-transition'||
+          event.source.source.type!=='availability')continue;
+      const record=event.source.source.source.entry;
+      const value=record.effect==='yellow'?1:
+        record.effect==='straight-red'?3:record.effect==='second-yellow-red'?2:0;
+      if(value)clubs.get(record.action.teamId).discipline+=value;
+    }
     home.played++;
     away.played++;
     home.goals += hg;
@@ -191,6 +207,11 @@ function verifyArchive(json, careerId, snapshot) {
         atHome ? 'Дома: ' + away.name : 'В гостях: ' + home.name,
         (atHome ? hg + ' : ' + ag : ag + ' : ' + hg)]);
       lastOwn=entry;
+      if(calendar.length===2){
+        assert.ok(entry.source.managedXI,'Preparation choice must be canonical');
+        assert.deepEqual([...entry.source.managedXI.starters].sort(),expectedPreparationXI,
+          'Readiness-aware XI must survive pause, reload, commit and export');
+      }
       if (entry.source.managedXI?.tactics.mentality === 1) ownWithTactics++;
       if(entry.source.managedXI?.tactics.pressing===70&&
          entry.source.managedXI?.tactics.tempo===80)ownWithRememberedPlan++;
@@ -229,15 +250,51 @@ function verifyArchive(json, careerId, snapshot) {
   assert.equal(finalRound.length, 8);
   assert.equal(clubs.size, 16);
   assert.ok([...clubs.values()].every(row => row.played === OWN));
-  const table = [...clubs.values()].sort((a, b) =>
-    b.points - a.points || b.difference - a.difference || b.goals - a.goals ||
-    a.id.localeCompare(b.id)).map((row, index) => [
-    String(index + 1), row.name, String(row.played),String(row.won),
-    String(row.drawn),String(row.lost),String(row.goals),
-    String(row.conceded),
-    (row.difference > 0 ? '+' : '') + row.difference, String(row.points),
+  // Independently reconstruct Article 18 final ranking from the archive.
+  // All equal-point clubs have completed both mutual fixtures at revision 240.
+  const tiedPoints=new Map();
+  for(const row of clubs.values()){
+    const group=tiedPoints.get(row.points)??[];
+    group.push(row);tiedPoints.set(row.points,group);
+  }
+  const ranking=[];
+  const compare=(a,b)=>a.reduce((d,value,i)=>d||b[i]-value,0);
+  for(const points of [...tiedPoints.keys()].sort((a,b)=>b-a)){
+    const group=tiedPoints.get(points),ids=new Set(group.map(row=>row.id));
+    const metrics=row=>{
+      let p=0,w=0,gf=0,ga=0;
+      for(const match of results){
+        if(!ids.has(match.home)||!ids.has(match.away))continue;
+        if(match.home!==row.id&&match.away!==row.id)continue;
+        const own=match.home===row.id?match.hg:match.ag;
+        const other=match.home===row.id?match.ag:match.hg;
+        gf+=own;ga+=other;w+=Number(own>other);
+        p+=own>other?3:Number(own===other);
+      }
+      return [p,w,gf-ga,gf,row.won,row.difference,row.goals,
+        row.awayWins,row.awayGoals,-row.discipline];
+    };
+    group.sort((a,b)=>compare(metrics(a),metrics(b))||a.id.localeCompare(b.id));
+    for(let i=0;i<group.length;){
+      let end=i+1;
+      while(end<group.length&&compare(metrics(group[i]),metrics(group[end]))===0)end++;
+      const position=ranking.length+1,unresolved=end-i>1;
+      for(const row of group.slice(i,end))ranking.push({row,position,
+        positionEnd:position+end-i-1,unresolved});
+      i=end;
+    }
+  }
+  const table=ranking.map(({row,position,positionEnd,unresolved})=>[
+    unresolved?position+'–'+positionEnd+'*':String(position),row.name,String(row.played),String(row.won),
+    String(row.drawn),String(row.lost),String(row.goals),String(row.conceded),
+    (row.difference>0?'+':'')+row.difference,String(row.points),String(row.discipline),
   ]);
   assert.deepEqual(snapshot.table, table);
+  const zoneFor=p=>p<=12?'outside':p<=14?'playoff':'relegation';
+  const zones=ranking.map(({position,positionEnd})=>
+    zoneFor(position)===zoneFor(positionEnd)?zoneFor(position):'undetermined');
+  assert.deepEqual(snapshot.zones,zones,'Sporting zones must respect all tied places');
+  assert.equal(snapshot.ownZone,zones[ranking.findIndex(value=>value.row.id===clubId)]);
   assert.deepEqual(snapshot.own, calendar);
   assert.deepEqual(snapshot.finalRound, finalRound);
   assert.equal(snapshot.tableBadges,16,
@@ -286,25 +343,12 @@ function verifyArchive(json, careerId, snapshot) {
         text.includes(players.get(event.source.playerId))),
       'Scorer name missing from match timeline');
   }
-  const ranked=[...clubs.values()].sort((a,b)=>
-    b.points-a.points||b.difference-a.difference||
-    b.goals-a.goals||a.id.localeCompare(b.id));
-  const leader=ranked[0],runner=ranked[1];
-  const winsPoints=leader.points>runner.points;
-  const provisionalWinner=leader.points===runner.points&&(
-    leader.difference>runner.difference||
-    leader.difference===runner.difference&&leader.goals>runner.goals);
-  if(leader.id===clubId&&winsPoints){
-    assert.ok(snapshot.title?.includes('чемпион'),'No title celebration');
-  }else if(leader.id===clubId&&provisionalWinner){
-    assert.ok(snapshot.title?.includes('первый в «Лиге приколов»'),
-      'Goal-difference or goals-scored winner must be congratulated');
-    assert.ok(snapshot.title?.includes('предварительной таблице'),
-      'Tie-break must not be advertised as official RPL champion');
-  }else if(leader.id===clubId){
-    assert.ok(snapshot.title?.includes(
-      'Первое место в предварительной таблице'),
-    'Unresolved all-equal tie must not invent official champion');
+  const managed=ranking.find(value=>value.row.id===clubId);
+  if(managed.position===1&&!managed.unresolved){
+    assert.ok(snapshot.title?.includes('чемпион'),'No resolved title celebration');
+  }else if(managed.position===1){
+    assert.ok(snapshot.title?.includes('Равенство лидеров'),
+      'Unresolved final tie must not invent a champion');
   }else assert.equal(snapshot.title,null);
 }
 
@@ -477,6 +521,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   let pausedAt = null;
   let tacticalFixture = false;
   let rememberedVerified=false;
+  let expectedPreparationXI=null;
 
   while (current.revision < TOTAL) {
     const before = current;
@@ -536,6 +581,19 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           assert.deepEqual(restored,{
             formation:'4-4-2',pressing:'70',tempo:'80',starters:11,
           },'Previous match preferences not restored');
+          await seasonClick('Подобрать с учётом готовности');
+          const prepared=await run(()=>({
+            starters:document.querySelectorAll('.season-xi-grid input:checked').length,
+            formation:document.querySelector('#season-formation')?.value,
+            pressing:document.querySelector('.season-tactics-grid label:nth-child(3) input')?.value,
+            tempo:document.querySelector('.season-tactics-grid label:nth-child(4) input')?.value,
+          }));
+          assert.deepEqual(prepared,restored,
+            'Preparation advice must not modify formation or tactical settings');
+          assert.match((await state()).status,/Учтена готовность игроков и навык подготовки 10\/20/u);
+          expectedPreparationXI=await run(()=>[...document.querySelectorAll(
+            '.season-xi-grid input:checked')].map(input=>input.value).sort());
+          assert.equal(new Set(expectedPreparationXI).size,11);
           rememberedVerified=true;
         }
         if(useInteractivePauses){
@@ -678,7 +736,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const expectedName = 'footclubsim-' + careerId + '-full-career.json';
   const archive = await download({ click, waitPage, filename: expectedName });
   assert.equal(archive.filename, expectedName);
-  verifyArchive(archive.json, careerId, before);
+  assert.ok(expectedPreparationXI,'Readiness-aware XI was not selected');
+  verifyArchive(archive.json, careerId, before, expectedPreparationXI);
 
   // The separate OS-selected verification control must verify the actual
   // downloaded file (Chrome/Edge) or a Safari WebDriver File fixture without

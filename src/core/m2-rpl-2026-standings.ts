@@ -2,8 +2,8 @@ import {isStableId} from './identifiers.js';
 import {hasExactDataKeys,isDenseDataArray} from './exact-data-shape.js';
 
 /**
- * Isolated, read-only Article 18 research adapter for the future M2 pack.
- * Not connected to v188 saves or to the public provisional league table.
+ * Read-only Article 18 ordering arithmetic, also used by the M2 playable
+ * projection. It does not modify v188 saves or authenticate external facts.
  * All fixtures, sanctions and prior-season positions must be caller verified.
  */
 export const M2_RPL_2026_STANDINGS_VERSION=1 as const;

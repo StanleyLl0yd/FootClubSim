@@ -5,7 +5,7 @@ import {createInitialCareer} from '../dist/core/save.js';
 import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,
   applyM1V188LeagueMatch,inspectM1V188LeagueCalendar}
   from '../dist/core/m1-v188-league-source-journal.js';
-import {deriveM2PlayableStandings} from '../dist/core/m2-playable-standings.js';
+import {deriveM2PlayableStandings,m2StandingZone} from '../dist/core/m2-playable-standings.js';
 
 const catalog=createSyntheticRplScaleCatalog(2026);
 const career=createInitialCareer(catalog,catalog.clubs[0].id,15,'m2-table');
@@ -18,7 +18,8 @@ const fixtures=calendar.fixtures;
 test('opening table shows shared places instead of fabricated prior ranks',()=>{
   const rows=deriveM2PlayableStandings(career,fixtures,zero.journal);
   assert.equal(rows?.length,16);
-  assert.ok(rows.every(row=>row.position===1&&row.points===0&&
+  assert.ok(rows.every(row=>row.position===1&&row.positionEnd===16&&
+    row.zone==='undetermined'&&row.points===0&&
     row.disciplinaryPoints===0&&row.unresolved==='MISSING_PREVIOUS_SEASON'));
 });
 
@@ -69,4 +70,12 @@ test('second yellow dismissal totals three; separate direct red totals three',()
   const bad=structuredClone(journal);
   bad.entries[0].result.events.shift();
   assert.equal(deriveM2PlayableStandings(career,fixtures,bad),null);
+});
+
+test('Article 4.5 zones classify complete occupied intervals without fictional relegation decisions',()=>{
+  assert.equal(m2StandingZone(1,12),'outside');
+  assert.equal(m2StandingZone(13,14),'playoff');
+  assert.equal(m2StandingZone(15,16),'relegation');
+  for(const [first,last] of [[12,13],[14,15],[1,16],[11,15],[0,2],[16,17],[15,14],[1.5,2]])
+    assert.equal(m2StandingZone(first,last),'undetermined');
 });

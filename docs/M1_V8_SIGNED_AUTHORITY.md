@@ -1,5 +1,7 @@
 # M1-P3: externally pinned, cryptographically signed referee/medical claims
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **19 October 2026 - research-only authority transport; no official issuer
 certified, no signed production decisions, M1 remains OPEN.**
 

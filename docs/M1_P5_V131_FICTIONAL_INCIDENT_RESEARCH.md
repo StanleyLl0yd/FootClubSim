@@ -1,5 +1,7 @@
 # M1 P5 v131 — source-replayed fictional card/injury observations
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This is a deliberately **synthetic** source-replayed observation, not P5
 calibration. It runs the actual browser-playable dense v120 journal and its
 v124 first-match / v130 manually resumed virtual-referee sources; after

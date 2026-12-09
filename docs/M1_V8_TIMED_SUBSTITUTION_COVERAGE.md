@@ -1,5 +1,7 @@
 # M1 P3: complete timing evidence coverage before v8 substitutions
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 Source: [IFAB Law 3, Laws of the Game 2026/27](https://theifab.com/laws/latest/the-players/)
 and [Time-limited substitution protocol](https://theifab.com/laws/latest/time-limited-substitution-protocol/).
 RPL ordinary substitution ceilings and half-time exceptions: [RPL 2026/27 rules](RPL_2026_27_RULES.md).

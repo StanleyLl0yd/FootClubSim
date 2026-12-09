@@ -1,5 +1,7 @@
 # M1 P5 v69: exact internally sourced open-play xG, diagnostic only
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 The legacy v29 referee/medical match exposes source-derived shot and
 goal counts but deliberately does not return per-shot xG in its v23
 reconstructed event timeline. Its actual parent v8 match **does**

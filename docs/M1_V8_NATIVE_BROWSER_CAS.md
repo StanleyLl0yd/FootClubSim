@@ -1,5 +1,7 @@
 # M1 P4: native v8 browser CAS interoperability check
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-16, test harness; interoperability accepted only if its
 exact-head and exact-main CI runs succeed.**
 

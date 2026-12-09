@@ -1,5 +1,7 @@
 # M1 P5 v159 — comparable metric contracts (research-only)
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 The observed full-calendar v155 cohort has **11,520** distinct synthetic
 fixture/seed inputs, three experimental model variants and **34,560**
 source-replayed model attempts. The separate published RPL 2025/26

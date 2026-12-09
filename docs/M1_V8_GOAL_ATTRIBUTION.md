@@ -1,5 +1,7 @@
 # M1 P4: v8 medical-aware scoring attribution
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Status: experimental, synthetic, not M1 acceptance.** The isolated module
 `src/core/m1-v8-goal-attribution.ts` derives a new schema-1, read-only
 player goal/shot attribution for medical-aware engine 7, event schema 8.

@@ -1,5 +1,7 @@
 # M1 P4: interrupted v7 match prefix, no premature completion
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-16. This is a limited replay-verified checkpoint, not a full resumption procedure.**
 
 `src/core/m1-v7-interruption.ts` introduces a separate interruption snapshot schema 1, referencing existing engine `'6'` and event schema 7. It accepts **only** a checkpoint after play has started, at a valid 300-second step strictly before full-time.

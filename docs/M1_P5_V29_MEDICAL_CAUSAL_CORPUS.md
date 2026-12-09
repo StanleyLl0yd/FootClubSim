@@ -1,5 +1,7 @@
 # M1 P5: bounded v29 causal medical source replay
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 **2026-10-21. Synthetic engineering regression only. No clinical
 incidence estimate, independent treatment authorization or calibrated
 football realism.**

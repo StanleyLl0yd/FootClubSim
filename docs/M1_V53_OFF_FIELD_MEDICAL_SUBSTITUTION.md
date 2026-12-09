@@ -1,5 +1,7 @@
 # M1 P3: substituted injured player may leave without re-entry (v53)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 2026-10-22. **Versioned synthetic engine capability, not full IFAB/RPL
 or P3 acceptance.** Primary 2026/27 source:
 [IFAB off-field treatment and assessment protocol](https://www.theifab.com/laws/latest/off-field-treatment-and-assessment-protocol/).

@@ -1,5 +1,7 @@
 # M1 P5 v155 — pinned original full-calendar research rollups
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 Sixteen original successful jobs from
 [Actions run #41413788321](https://github.com/StanleyLl0yd/FootClubSim/actions/runs/41413788321),
 all executing exact research PR head `034c74712cf9b23f5eec1a2829bdad9d1eabb166`,

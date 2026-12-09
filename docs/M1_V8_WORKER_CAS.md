@@ -1,5 +1,7 @@
 # M1 P4: isolated native Worker for the existing v8 CAS
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Research-only (2026-10-19): not production gameplay, not M1 acceptance.**
 
 The schema-1 worker envelope in

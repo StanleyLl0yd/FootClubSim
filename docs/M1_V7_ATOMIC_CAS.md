@@ -1,5 +1,7 @@
 # M1 P4: isolated browser-local v7 journal atomic CAS prototype
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-16. Prototype persistence, not M1 acceptance or M2 career release.**
 
 `src/browser/m1-v7-journal-store.ts` provides an independent IndexedDB database

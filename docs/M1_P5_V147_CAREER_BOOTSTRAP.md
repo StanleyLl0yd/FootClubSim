@@ -1,5 +1,7 @@
 # M1 P5 v147 — observed whole-career bootstrap (exploratory)
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 Read-only analysis of the eight original v141 CI source records, pinned in
 v143 with exact job-line SHA-256 digests. The CLI reads only the repository's
 v143 JSONL/manifest and fails closed if any original record line, ordering,

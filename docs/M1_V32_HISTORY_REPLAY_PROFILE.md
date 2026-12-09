@@ -1,5 +1,7 @@
 # M1 P4: v32/schema-6 full-history replay cost observation
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Developer-only bounded workload, 21 October 2026. Not a release gate.**
 
 The new isolated v32/browser adapter must validate the existing

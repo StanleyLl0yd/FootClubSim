@@ -1,5 +1,7 @@
 # M1 P4: coherent v8 pure career batch preview
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-18. Research-only domain transaction, NOT official league posting or
 production persistence.**
 

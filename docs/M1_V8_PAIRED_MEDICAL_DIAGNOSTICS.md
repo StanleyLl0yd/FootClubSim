@@ -1,5 +1,7 @@
 # M1 P5: paired medical-counterfactual diagnostic for event schema 8
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Experimental 2026-10-16. No statistical calibration accepted.**
 
 `src/core/m1-v8-medical-diagnostics.ts` compares two synthetic engine-7,

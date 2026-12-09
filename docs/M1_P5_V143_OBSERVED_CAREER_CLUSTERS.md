@@ -1,5 +1,7 @@
 # M1 P5 v143 — actual observed career-cluster evidence
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 Eight exact **original** `V141_CAREER_CLUSTERS=` lines from GitHub Actions
 [run #41353522380](https://github.com/StanleyLl0yd/FootClubSim/actions/runs/41353522380),
 for merged source commit `66c71880e0bddd32f91503f91cff0030a79103ac`, are retained under

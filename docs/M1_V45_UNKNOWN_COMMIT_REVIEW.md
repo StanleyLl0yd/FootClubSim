@@ -1,5 +1,7 @@
 # M1 P4 v45: source-replayed classification of unknown CAS outcomes
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Research-only, M1 OPEN. Not a production recovery UI or authorization.**
 
 After a Worker dies, times out or returns an unusable reply, the

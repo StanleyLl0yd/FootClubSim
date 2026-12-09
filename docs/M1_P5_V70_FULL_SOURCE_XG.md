@@ -1,5 +1,7 @@
 # M1 P5 v70: full-source open-play xG corpus
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 Research-only, non-calibrated extension to merged v69. The bounded CLI
 `node scripts/m1-p5-v70-source-xg-corpus.mjs --firstfixture=1 --fixtures=8 --start=1 --count=128`
 uses the EXACT same synthetic catalog (seed 77), fixture order, tactical

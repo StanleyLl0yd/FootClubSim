@@ -1,5 +1,7 @@
 # M1-P3: one causal match-event view of goals, referee boards and the XI
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **19 October 2026 - isolated v12 research adapter. Not a new persisted
 career/IndexedDB version, not a complete referee, not a source of empirical
 RPL event frequencies.**

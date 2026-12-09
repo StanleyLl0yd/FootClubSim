@@ -1,5 +1,7 @@
 # M1 P4 v38: native Chromium in-flight IndexedDB CAS interruption
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Research-only, 22 October 2026. Not a production crash or power-loss gate.**
 
 This independent native Chromium workflow tests a state v37 did not cover:

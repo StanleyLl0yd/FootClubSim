@@ -1,5 +1,7 @@
 # M1 P4: v8 synthetic phase physical participation
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-16, experimental replay projection, not M1 acceptance.**
 
 `src/core/m1-v8-phase-presence.ts` is a standalone schema-1,

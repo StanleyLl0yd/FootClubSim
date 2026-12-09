@@ -1,5 +1,7 @@
 # M1 P5 v73: low numeric seed sensitivity in xorshift32-v1
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 The source model uses `xorshift32-v1` with exactly five RNG draws in
 each of eighteen 300-second phases. The first draw selects possession,
 which is compared to a tactical home possession threshold constrained to

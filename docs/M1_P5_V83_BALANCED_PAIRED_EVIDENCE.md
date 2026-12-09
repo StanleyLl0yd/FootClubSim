@@ -1,5 +1,7 @@
 # M1 P5 v83 - reproducible balanced-calendar evidence and paired sensitivity
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This study promotes v81's **observed** synthetic fixture summaries from
 ephemeral CI logs into a small, verifiable, versioned dataset:
 `data/m1-p5-v83-balanced-fixture-evidence.json`. The 16 exact-head

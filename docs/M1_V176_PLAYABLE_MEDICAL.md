@@ -1,5 +1,7 @@
 # M1 P3-1/P3-2 playable synthetic medical source (v176)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 This addition integrates the existing seeded v23 fictional referee/treatment
 generator into **one v105 physical-XI shot and goal chronology**, with
 source-regenerated referee incidents, treatment departure and re-entry, and

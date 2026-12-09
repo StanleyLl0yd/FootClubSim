@@ -1,5 +1,7 @@
 # M1 P3: temporary medical absence, read-only v7 presence gate
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-16. Limited schema-1 replay, not a medical-aware match generator.**
 
 \`src/core/m1-v7-temporary-medical.ts\` adds a separately versioned

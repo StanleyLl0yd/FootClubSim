@@ -1,5 +1,7 @@
 # M1 P1/P4: strict JSON preflight for v8 pause/continue sources
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Scope:** source-integrity hardening only; not a change to match results,
 replay semantics, fixture settlement, authentication or M2 gameplay.
 

@@ -1,5 +1,7 @@
 # M1-P3/P4 v28: Law 5 inspection against a replay-verified career journal
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-20. Evidence-only, read-only research; no medical/legal acceptance.**
 
 `src/core/m1-v28-journal-law5-evidence.ts` links the existing v25/v27

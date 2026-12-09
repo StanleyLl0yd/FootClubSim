@@ -1,5 +1,7 @@
 # M1 P5 v141 — record career-cluster rather than fixture-level uncertainty
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This independent source-replayed research emits one observed row per
 **seed career**, retaining its up-to-four correlated fixtures as a
 cluster. The new runner calls the unchanged v131 source verification

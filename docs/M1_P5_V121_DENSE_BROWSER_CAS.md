@@ -1,5 +1,7 @@
 # M1 P3/P5 v121 — separate native v120 journal with browser CAS
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 Adds an independent **footclubsim-m1-v120 / dense-result-journals**
 IndexedDB store, with no upgrades to `footclubsim-m1-v8` or original
 `footclubsim-m0`. Add-only initialization; never silently replaces an

@@ -1,5 +1,7 @@
 # M1 P5 v108 - shot taxonomy uncertainty envelope
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This research-only report derives categorical **model** counts from the already
 pinned 16-shard/1920-match v106 evidence, using the independent v106 evidence
 validator. It does **not** rerun, tune, resample, or change probabilities,

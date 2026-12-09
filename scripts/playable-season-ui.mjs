@@ -227,11 +227,13 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
         assert.equal(entry.source.managedXI.authority.lineup,null);
         assert.equal(entry.source.managedXI.authority.tactics,null);
       }
-      if (entry.source.managedXI?.tactics.mentality === 1) ownWithTactics++;
-      if(entry.source.managedXI?.tactics.pressing===70&&
-         entry.source.managedXI?.tactics.tempo===80)ownWithRememberedPlan++;
-      if (entry.source.managedXI?.tactics.formation === '4-4-2')
-        ownWithFormation++;
+      const expectedTactics=calendar.length<4?
+        {formation:'4-4-2',mentality:1,pressing:70,tempo:80}:expectedAdvicePlan;
+      const actualTactics=entry.source.managedXI.tactics;
+      if(actualTactics.mentality===expectedTactics.mentality)ownWithTactics++;
+      if(actualTactics.pressing===expectedTactics.pressing&&
+         actualTactics.tempo===expectedTactics.tempo)ownWithRememberedPlan++;
+      if(actualTactics.formation===expectedTactics.formation)ownWithFormation++;
       if (entry.source.plannedCommands.some(command => command?.kind === 'substitute-normal' &&
         command.actor?.kind === 'player' && command.teamId === clubId &&
         command.elapsedSeconds === 2700)) ownWithHalfTime++;
@@ -252,10 +254,10 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
     if (entry.round === 30) finalRound.push([home.name + ' — ' + away.name, hg + ' : ' + ag]);
   }
   assert.equal(calendar.length, OWN);
-  assert.equal(ownWithTactics, OWN);
-  assert.equal(ownWithFormation,OWN,'Formation not retained for every own match');
+  assert.equal(ownWithTactics, OWN,'Manual and subsequently advised mentality must persist');
+  assert.equal(ownWithFormation,OWN,'Manual and subsequently advised formation must persist');
   assert.equal(ownWithRememberedPlan,OWN,
-    'Pressing and tempo were reset between managed fixtures');
+    'Manual and subsequently advised pressing/tempo must persist');
   assert.equal(ownWithHalfTime,2,
     'Both standalone and interactive half-time replacements must persist');
   assert.equal(ownWithPauseSubstitution,1,
@@ -715,6 +717,17 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         assert.equal((await state()).revision,before.revision,
           'Advice must not commit a fixture');
         expectedAdvicePlan=advised.plan;
+      }else if(before.own===4){
+        await seasonClick('Настроить стартовый состав');
+        const remembered=await run(()=>({
+          formation:document.querySelector('#season-formation').value,
+          mentality:Number(document.querySelector('.season-tactics-grid select').value),
+          pressing:Number(document.querySelector('#season-pressing').value),
+          tempo:Number(document.querySelector('#season-tempo').value),
+        }));
+        const {formation,mentality,pressing,tempo}=expectedAdvicePlan;
+        assert.deepEqual(remembered,{formation,mentality,pressing,tempo},
+          'Applied advice must become the next match preferences');
       }
       if (useHalfTime) {
         await seasonClick('Настроить стартовый состав');

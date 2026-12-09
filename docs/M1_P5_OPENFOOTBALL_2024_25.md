@@ -1,5 +1,7 @@
 # M1 P5: pinned OpenFootball 2024/25 RPL reference candidate
 
+**Historical reference scope.** The 2024/25 aggregate was exposed before the accepted independent evaluation and remains excluded from independent assessment under [ADR-0013](adr/0013-m1-game-first-acceptance.md) and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md). The original measurements and rights limitations are retained; the manual workflow and prospective gates below are historical, not instructions to rerun or retune an accepted cohort.
+
 **19 October 2026. Concrete 240-game source obtained and inspected in GitHub
 via the public repository; statistical calibration is not approved.**
 

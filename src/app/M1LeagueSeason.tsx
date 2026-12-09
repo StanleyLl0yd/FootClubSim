@@ -42,6 +42,8 @@ import {inspectM1V2FormationFit,m1V2PositionGroup}
   from '../core/m1-v2-formation-fit.js';
 import {suggestM1V2FormationXI}
   from '../core/m1-v2-lineup-advisor.js';
+import {deriveM2TacticalAdvice,M2_TACTIC_FORMATIONS as FORMATIONS}
+  from '../core/m2-tactical-advice.js';
 import type {InitialCareerSave} from '../core/save.js';
 import {CareerStorageError,loadInitialCareer,saveNewInitialCareer}
   from '../browser/initial-career-store.js';
@@ -55,9 +57,6 @@ type Good=Extract<M1V105Run,{ok:true}>;
 type HalfTimeChange=Readonly<{
   outPlayerId:string;inPlayerId:string;elapsedSeconds:2700;
 }>;
-const FORMATIONS=['4-2-3-1','4-3-3','4-4-2','4-1-4-1',
-  '3-5-2','3-4-3','5-3-2'] as const;
-
 const TACTIC_PRESETS=[
   {id:'defend',label:'Сдерживать',mentality:-1,pressing:30,tempo:30},
   {id:'balanced',label:'Баланс',mentality:0,pressing:50,tempo:50},
@@ -349,6 +348,20 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const xiLegal=!xiSetup||xiErrors.length===0;
   const xiFit=xiSetup&&starterIds.length===11?
     inspectM1V2FormationFit(xiFormation,starterIds,playersById):null;
+  const tacticalSkill=career.managerProfile?.skills.tacticalKnowledge;
+  const tacticalAdvice=xiChoice&&xiLegal&&prematchBrief&&ownNextNow&&
+    !delegatedLineup&&!delegatedTactics&&tacticalSkill!==undefined?
+    deriveM2TacticalAdvice(xiChoice.tactics,starterIds,playersById,
+      readinessById,prematchBrief,tacticalSkill):null;
+  function applyTacticalAdvice():void{
+    if(!tacticalAdvice||busy||disabled||preview||halfTime||
+        delegatedLineup||delegatedTactics)return;
+    const plan=tacticalAdvice.plan;
+    setXiFormation(plan.formation);setXiMentality(plan.mentality);
+    setXiPressing(plan.pressing);setXiTempo(plan.tempo);
+    setManagerSetup(null);
+    setStatus('Применён тактический совет. Состав не изменён; проверьте установки.');
+  }
 
   async function connect():Promise<void>{
     if(busy||disabled)return;
@@ -1201,6 +1214,30 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           </figure>
           </div>
           <h4 className="season-editor-title">Тактика на матч</h4>
+          {tacticalAdvice&&<section className="season-club-details"
+            aria-label="Тактический совет" data-advice-plan={JSON.stringify(tacticalAdvice.plan)}>
+            <strong>Тактический совет · мышление {tacticalAdvice.skill}/20</strong>
+            <p>Схема {tacticalAdvice.plan.formation} · совпадение линий {Math.round(tacticalAdvice.fit*100)}% ·
+              {' '}настрой {tacticalAdvice.plan.mentality>0?'атакующий':
+              tacticalAdvice.plan.mentality<0?'сдержанный':'сбалансированный'}
+              {tacticalAdvice.formGapMilli===null?' (сохраняются текущие установки)':''} ·
+              {' '}прессинг {tacticalAdvice.plan.pressing} · темп {tacticalAdvice.plan.tempo}.</p>
+            <p className="subtle">
+              {tacticalAdvice.formGapMilli===null?
+                'Недостаточно сыгранных матчей для сравнения формы. Совет касается схемы.':
+                'Разница средней результативности по забитым и пропущенным: '+
+                (tacticalAdvice.formGapMilli/1000).toFixed(2)+
+                ' гола за матч; порог решения '+(tacticalAdvice.thresholdMilli/1000).toFixed(2)+
+                '. Матчи: '+tacticalAdvice.ownGames+' / '+tacticalAdvice.opponentGames+'.'+
+                (tacticalAdvice.fatigued?' Низкая готовность: снижена интенсивность.':'')}
+              {' '}Это рекомендация по сыгранным встречам, не прогноз результата.
+            </p>
+            <button type="button" className="secondary-button"
+              onClick={applyTacticalAdvice}>Применить тактический совет</button>
+          </section>}
+          {tacticalSkill!==undefined&&(delegatedLineup||delegatedTactics)&&
+            <p className="subtle">Личный тактический совет доступен при ручном
+              управлении составом и тактикой; назначения штаба не меняются.</p>}
           <div className="season-tactic-presets" role="group"
             aria-label="Быстрые установки тактики на матч">
             {TACTIC_PRESETS.map(preset=>

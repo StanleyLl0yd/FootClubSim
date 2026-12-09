@@ -1,5 +1,7 @@
 # M1 P3 v110: native atomic CAS for a separate signed-source journal
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 A *research-only* browser IndexedDB adapter for the pure v109
 signed-source history. M0 initial careers and historical v7/schema-6
 journals are never upgraded, rewritten, or silently reinterpreted.

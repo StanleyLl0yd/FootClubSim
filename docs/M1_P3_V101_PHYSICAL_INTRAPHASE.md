@@ -1,5 +1,7 @@
 # M1 P3 v101 - source-bound physical XI at intraphase shot slots
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 Opt-in **schema 101** is the first narrow bridge from the replay-verified
 v8 300-second physical-availability/medical events into the versioned v99
 100-second shot-opportunity clock. It does **not** change v8/v99 outputs,

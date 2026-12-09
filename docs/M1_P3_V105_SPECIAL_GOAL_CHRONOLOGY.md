@@ -1,5 +1,7 @@
 # M1 P3 v105 - special goals on the physical 100-second chronology
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 This is a separate opt-in, exact-source-replayed research contract. It combines the v103 100-second shot and arbitrary-second ordinary medical-presence stream with **v8/v7 referee-decision claims** for scored/saved/missed penalties and defender-attributed own goals at existing 300-second checkpoints. It does **not** reinterpret or modify M0, historical match schemas, RNG or saved career records.
 
 ## Admission and chronology

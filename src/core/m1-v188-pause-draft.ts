@@ -83,6 +83,18 @@ const validEnvelope=(raw:unknown):raw is M1V188PauseDraft=>{
       raw.commandPrefix.length>1500||
       !Array.isArray(raw.playedPrefix)||
       raw.playedPrefix.length>1500)return false;
+  // Assignment metadata is only an ordering witness here. Full role and
+  // choice validation still happens through the canonical career replay.
+  if(record(raw.managedXI)&&Object.hasOwn(raw.managedXI,'authority')){
+    const authority=raw.managedXI.authority;
+    if(!record(authority)||Object.keys(authority).length!==4||
+        !['schemaVersion','revision','lineup','tactics'].every(k=>Object.hasOwn(authority,k))||
+        authority.schemaVersion!==1||typeof authority.revision!=='number'||
+        !Number.isSafeInteger(authority.revision)||authority.revision<1||
+        authority.revision>1_000_000||
+        ![authority.lineup,authority.tactics].every(x=>x===null||typeof x==='string'))
+      return false;
+  }
   const stop=(raw.pauseMinute as number)*60;
   return raw.substitutions.every(c=>record(c)&&
       Number.isSafeInteger(c.elapsedSeconds)&&

@@ -403,11 +403,13 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       if(savedDraft!==null){
         // A stale, invalid or previously committed draft is nonauthoritative.
         // Cleanup failure must not interfere with a verified league journal.
-        try{await clearM1V188PauseDraft(career.careerId,loaded.revision);}
+        try{await clearM1V188PauseDraft(career.careerId,loaded.revision,85,
+          loaded.delegation?.revision??0);}
         catch{/* Source journal remains authoritative. */}
       }
       setStatus('Сезон проверен и загружен. Сыграно матчей: '+
-        loaded.revision+' из 240.');
+        loaded.revision+' из 240.'+(savedDraft!==null?
+          ' Незавершённый расчёт устарел или не прошёл проверку; сохранённые матчи не изменены.':''));
       await advanceOpponents(loaded);
     }catch(error){
       setJournal(null);
@@ -579,7 +581,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     setBusy(true);
     try{
       await clearM1V188PauseDraft(career.careerId,
-        journal.revision,pauseMinute);
+        journal.revision,pauseMinute,halfTime.request.managedXI?.authority?.revision??0);
       setHalfTime(null);setInGameChoices([]);
       setInGameSubstitutions([]);setPauseSubEnabled(false);
       setCoachEnabled(false);setFocusEnabled(false);
@@ -604,7 +606,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       setForceAutoXI(false);
       setStatus('Матч №'+updated.revision+
         ' записан в браузер. Результат и таблица обновлены.');
-      try{await clearM1V188PauseDraft(career.careerId,expected);}
+      try{await clearM1V188PauseDraft(career.careerId,expected,85,
+        request.managedXI?.authority?.revision??0);}
       catch{/* A stale pause cannot survive revision-bound replay. */}
       await advanceOpponents(updated);
     }catch(error){

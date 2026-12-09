@@ -1,5 +1,7 @@
 # M1 P3: enforce modelled automatic one-match sanctions (v56)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **22 October 2026. Controlled-club virtual league gate.**
 
 Official [RPL 2026/27 competition regulations, article 20.6](https://www.rfs.ru/subject/1/documents/preview?documentId=2164)

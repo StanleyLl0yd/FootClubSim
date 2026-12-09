@@ -1,5 +1,7 @@
 # M1 P5 v100 - versioned intraphase shot-event census
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This opt-in study replays **240 fixture positions x 8 fixture-domain-separated
 SHA256 research seeds = 1920 source-v99 matches**, split across 16 exact-head
 GitHub Actions shards. No aggregate outcome is hardcoded.

@@ -1,5 +1,7 @@
 # M1 P5: deterministic v8 source-integrity mutation campaign
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Status: engineering regression only, NOT match calibration, not a
 statistical or security proof.** This campaign exercises the isolated v8
 schema-4 verified career journal without changing its format.

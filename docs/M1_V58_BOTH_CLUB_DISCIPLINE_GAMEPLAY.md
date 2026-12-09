@@ -1,5 +1,7 @@
 # M1 P3: both-club modelled discipline preflight and actual source match (v58)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 The existing v56 modelled automatic-sanction checker can approve a single
 club for its next synthetic fixture. That is not enough to play a game:
 a club's opponent must be checked **against the same source career history**

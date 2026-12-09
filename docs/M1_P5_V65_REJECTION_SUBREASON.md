@@ -1,5 +1,7 @@
 # M1 P5 v65: typed subreasons inside referee UNSUPPORTED_COMMAND
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 In PR #345, 17/17 source rejection cases in a 256-run bounded sample
 were identified only as REFEREE:UNSUPPORTED_COMMAND. v65 splits this
 umbrella into stage-specific **research-only** reasons without changing

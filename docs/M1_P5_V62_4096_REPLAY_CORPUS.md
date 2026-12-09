@@ -1,5 +1,7 @@
 # M1 P5 v62: hosted 4096 seeded v29 source replays
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 The v29 source-replayed medical/referee corpus already checks a bounded
 32 x 128 scenario domain but had not been executed at full capacity
 in hosted GitHub CI. This increment adds a one-based 'firstfixture'

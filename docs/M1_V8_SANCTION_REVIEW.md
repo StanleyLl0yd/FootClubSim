@@ -1,5 +1,7 @@
 # M1 P3/P4: full v8 matchday-sheet sanction reconciliation
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-16, read-only consistency review. NOT a KDK source or automatic ban engine.**
 
 `src/core/m1-v8-sanction-review.ts` builds on the new replay-validated

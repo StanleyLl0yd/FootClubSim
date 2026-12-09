@@ -1,5 +1,7 @@
 # M1 P5 v102 - measured joint shot, target and goal gap (not calibration)
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 ## Immutable evidence
 
 - Source: [PR #378 v100](https://github.com/StanleyLl0yd/FootClubSim/pull/378), exact source head `b592971ef103cf23e0db1459ad2fb604125ef2ee`.

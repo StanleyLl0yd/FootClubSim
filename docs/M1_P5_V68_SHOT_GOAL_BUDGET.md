@@ -1,5 +1,7 @@
 # M1 P5 v68: source-replayed opportunity budget and conversion
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This diagnostic separates the **number of synthetic shot opportunities**
 from the **realized open-play goal/shot ratio** without modifying
 the simulator, RNG, full source replay, save format, or historical

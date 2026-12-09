@@ -1,5 +1,7 @@
 # M1 P5: source-replayed multi-metric observations (v52)
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 **Scope: synthetic regression, not football calibration.** Existing
 `scripts/m1-v29-causal-corpus.mjs` reports, alongside the original
 deterministic cohort fingerprint, a bounded `p5Observation` derived

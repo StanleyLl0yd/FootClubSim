@@ -1,5 +1,7 @@
 # M1 P5 v97 - exact source-replayed shots-on-target calibration cohort
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This is an opt-in measured **source replay**, not simulated
 new gameplay. It follows already merged PR #371 (v88), which
 exposes the exact `sourceShotsOnTarget` counter from the

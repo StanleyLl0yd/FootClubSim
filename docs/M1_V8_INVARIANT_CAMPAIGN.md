@@ -1,5 +1,7 @@
 # M1 P5: v8 seeded medical/special-goal invariant corpus
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-16. This is a 32-seed synthetic regression campaign, not independent calibration.**
 
 \`tests/m1-v8-invariant-campaign.test.mjs\` checks 32 deterministic seeds

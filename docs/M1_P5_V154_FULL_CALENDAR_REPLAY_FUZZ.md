@@ -1,5 +1,7 @@
 # M1 P5 v154 — 240-fixture calendar, 11,520 fixed-seed research inputs
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This is an opt-in and **unfiltered** full synthetic-calendar study of the
 unchanged v104 baseline and two research candidates. The cohort covers all
 240 double-round-robin synthetic fixtures from catalog seed 77, each with

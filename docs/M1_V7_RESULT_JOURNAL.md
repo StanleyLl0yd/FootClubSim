@@ -1,5 +1,7 @@
 # M1 P4: independent v7 match-result journal (schema 3)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-16. Partial P4, not a career save or an M1 release.**
 
 `src/core/m1-v7-result-journal.ts` introduces a separate **journal schema 3** and **apply-command schema 3** for v7 `engineVersion: '6'`, `eventSchemaVersion: 7`. Neither existing v5 journal schema 1, v6 journal schema 2, M0 initial-career save nor their readers are migrated or reinterpreted.

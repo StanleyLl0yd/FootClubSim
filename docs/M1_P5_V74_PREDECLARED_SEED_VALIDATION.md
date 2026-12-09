@@ -1,5 +1,7 @@
 # M1 P5 v74: preregistered expanded synthetic seed validation
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This is the implementation of the **pre-outcome** 2026-10-29 protocol recorded in
 [issue #31](https://github.com/StanleyLl0yd/FootClubSim/issues/31).
 The previous v73 positions 1..8 and indices 1..32 are exploratory; this new

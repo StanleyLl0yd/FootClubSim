@@ -1,5 +1,7 @@
 # M1 P5 v85 - independently observed 2025/26 RPL shots and discipline
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 An additional real season statistical reference, not a match-level
 import: `data/rpl-2025-26-p5-shot-discipline-reference.json`.
 

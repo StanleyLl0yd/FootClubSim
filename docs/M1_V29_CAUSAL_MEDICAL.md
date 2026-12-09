@@ -1,5 +1,7 @@
 # M1 P3: causally linked synthetic victim and medical decisions (v29)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **21 October 2026. Isolated, versioned simulator experiment. Not an
 observed injury, independent clinical evaluation, authenticated referee feed,
 or validated complete IFAB medical procedure.**

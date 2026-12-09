@@ -1,5 +1,7 @@
 # M1 P5 v104 - reproducible joint probability candidates
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This experiment is **not** release calibration. It introduces opt-in, source-versioned research settings for the shot opportunity rate, generated open-play xG and the saved-shot probability, with **all five original PRNG draws retained for every 100-second slot**. The historical v5/8/99/101/103 match sources, M0, production save formats and career CAS are unchanged. Only the research-only v104 caller supplies experimental parameters to a shared shot kernel.
 
 ## Frozen development input

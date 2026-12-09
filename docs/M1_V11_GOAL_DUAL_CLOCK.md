@@ -1,5 +1,7 @@
 # M1 P3 - exact-second dual-clock goal-whistle replay
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Research-only event schema v11 (19 October 2026).** This does not
 replace old v8 persisted saves, is not a complete referee, and does not
 calibrate observed football rates or the duration of stoppages.

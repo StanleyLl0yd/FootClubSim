@@ -1,5 +1,7 @@
 # M1 P4: persistent v26 physical-exposure career CAS (schema 5)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **21 October 2026. Isolated browser persistence prototype; not a completed P4 acceptance or M1 release gate.**
 
 `src/browser/m1-v26-journal-store.ts` persists the existing pure,

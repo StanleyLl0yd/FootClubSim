@@ -1,5 +1,7 @@
 # M1 P5 v67: physical bound on generated v29 shots
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 The v29 source-replayed match generator inherits one possible shot
 per five-minute phase from the v5/v8 phase model. There are exactly
 18 phases per regulation-time 5400 running seconds, so no such match

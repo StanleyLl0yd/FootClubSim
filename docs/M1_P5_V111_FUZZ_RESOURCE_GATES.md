@@ -1,5 +1,7 @@
 # M1 P5 v111 — independent bounded fuzz and operational resource observation
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This is a separate, **opt-in** adversarial study of unchanged v104 research
 candidates, not new production or calibration probabilities. It uses a
 domain-separated SHA-256 seed scheme distinct from frozen v100/v106 evidence,

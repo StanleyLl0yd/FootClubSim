@@ -1,5 +1,7 @@
 # M1 P4 v46: replay-verified schema-6 reads in DedicatedWorker
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Research-only, M1 OPEN, no production UI or save migration.**
 
 The v42 optimized source-replayed CAS shortens native IndexedDB

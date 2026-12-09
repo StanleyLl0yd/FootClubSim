@@ -1,5 +1,7 @@
 # M1 P5: Russian league-235 no-cost event coverage audit (v59)
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 **22 October 2026. Candidate reference data; NOT a successful realism gate.**
 
 Publisher: [Footbolno Open Data](https://footbolno.ru/otkrytye-dannye).

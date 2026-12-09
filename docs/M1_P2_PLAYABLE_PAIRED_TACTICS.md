@@ -1,5 +1,7 @@
 # M1 P2: paired playable-source tactical sensitivity (development evidence)
 
+**Later acceptance context.** The historical 2024/25 holdout is exposed and excluded from independent evaluation; the separate 2021/22 one-shot was accepted. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md). Statements below about sealed holdouts or outstanding functional gates describe the original development stage.
+
 [P2 #28](https://github.com/StanleyLl0yd/FootClubSim/issues/28) was subsequently accepted and closed. The [ROADMAP](../ROADMAP.md) links the refreshed P5-2 evidence, and the [P3/P5 matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) records the technical gates.
 
 The dedicated test `tests/m1-v188-p2-paired-tactics.test.mjs` executes the

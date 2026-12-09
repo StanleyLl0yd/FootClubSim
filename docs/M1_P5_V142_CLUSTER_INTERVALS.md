@@ -1,5 +1,7 @@
 # M1 P5 v142 — per-career uncertainty, without fixture IID assumptions
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 Consumes **actual** source-replayed v141 shard record lines, not score
 forecasts or rows of artificially independent fixtures. Each unique seed
 career is the sampling unit and can contribute up to four correlated games.

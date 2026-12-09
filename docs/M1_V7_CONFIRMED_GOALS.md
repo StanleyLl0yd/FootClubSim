@@ -1,5 +1,7 @@
 # M1 v7: confirmed penalties and own goals (limited)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Scope: P3 #29, 2026-10-16. Not an M1 acceptance or playable season release.**
 
 `src/core/m1-v7-adjudications.ts` introduces a separate **engine version "6", event schema 7, decision schema 1**. The existing v6 engine, random stream (five draws per phase), historical IDs, journals, standings and M0/v3-v5 readers are unchanged. A v7 result embeds an exact v6 result plus an ordered, versioned wrapper stream. Legacy v6 results are not silently reinterpreted as v7 records.

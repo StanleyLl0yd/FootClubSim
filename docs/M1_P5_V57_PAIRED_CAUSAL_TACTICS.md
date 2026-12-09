@@ -1,5 +1,7 @@
 # M1 P5: same-seed causal v29 tactical sensitivity (v57)
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 **22 October 2026. Synthetic differential mechanics, NOT empirical
 RPL calibration.** The old M1 baseline paired tactical check used a
 much earlier open-play-only engine. This experiment exercises the

@@ -1,5 +1,7 @@
 # M1 P4 v43: schema-6 source-replayed CAS in a DedicatedWorker
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **Research-only, M1 OPEN. No user-facing M2 feature or production gate.**
 
 The v41/v42 real Chromium probes demonstrate that moving expensive

@@ -1,5 +1,7 @@
 # M1 P4: v35 existing-career schema-6 backup/restore
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **22 October 2026. Development-only recovery experiment. Not an
 accepted user backup plan or a promise of crash/eviction durability.**
 

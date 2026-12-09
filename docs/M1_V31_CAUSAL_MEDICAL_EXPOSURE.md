@@ -1,5 +1,7 @@
 # M1 P4: v31 replayed physical exposure of v29 causal medical events
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **21 October 2026. Isolated, read-only physical time; no authorized
 medical diagnoses, fatigue calibration or career journal migration.**
 

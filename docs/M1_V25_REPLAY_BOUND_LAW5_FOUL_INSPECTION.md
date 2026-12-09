@@ -1,5 +1,7 @@
 # M1-P3 v25: replay-bound inspection of a generated sanctioned foul
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **2026-10-20. Isolated, read-only research. No Law 5 exception is legally admitted.**
 
 This is an incremental bridge from the [six narrow Law 5 claim shapes](M1_MEDICAL_LAW5_EXCEPTIONS_2026_27.md)

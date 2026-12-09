@@ -348,7 +348,7 @@ export function App() {
             {mode==='liga'&&LIGA_PRIKOLOV_IDENTITIES.filter(identity=>
               identity.id===career.selectedClubId).map(identity=>
               <ClubBadge key={identity.id} club={identity} size={30}/>)}
-            <strong>{club.displayName}</strong>
+            <strong>{club.displayName} · Сезон 1</strong>
           </span>}
           <span className="edition">Игровая сборка · M2</span>
         </div>

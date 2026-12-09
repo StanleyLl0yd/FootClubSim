@@ -1,5 +1,7 @@
 # M1 P3 v145 — replacing a previously introduced normal substitute
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 The original normal-substitution engine already permits a player introduced
 from the bench to be replaced later, consuming another of the five normal
 changes. The v138 dense UI adapter incorrectly required **all** outgoing

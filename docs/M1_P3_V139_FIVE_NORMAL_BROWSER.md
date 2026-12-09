@@ -1,5 +1,7 @@
 # M1 P3 v139 — selectable normal-substitution count in browser
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 Connects the separate source-replayed v138 admission to the real Russian
 browser playtest. The manager selects three, four or five distinct
 starters/reserves and ordered virtual-time checkpoints; two existing

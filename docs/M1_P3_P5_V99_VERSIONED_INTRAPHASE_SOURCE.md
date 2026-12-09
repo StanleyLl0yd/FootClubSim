@@ -1,5 +1,7 @@
 # M1 P3/P5 v99 - new versioned intraphase shot event source (isolated)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 The original v8 physical-XI match calls a seeded one-shot
 source at most once in each of 18 five-minute checkpoints.
 This makes the observed external RPL 2025/26 reference

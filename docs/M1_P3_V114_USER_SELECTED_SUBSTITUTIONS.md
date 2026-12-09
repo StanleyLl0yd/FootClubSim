@@ -1,5 +1,7 @@
 # M1 P3 v114: manager-selected matchday substitution
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 Status: **opt-in, synthetic local M1 browser playtest**; partial P3 progress, not final verified referee/medical authority or official career posting.
 
 The v113 browser fixture flow no longer forces a hard-coded outgoing and incoming outfield player when the manager chooses `normal-substitution` or `combined`. UI selects the currently named starting XI and unused matchday bench, excluding goalkeepers for this limited exercise and preventing a combined-case substitution of the independently treated player. The same v8 player-control authority, source replay, foreigner-limit and single-transaction journal CAS are retained; the M0 initial snapshot remains untouched.

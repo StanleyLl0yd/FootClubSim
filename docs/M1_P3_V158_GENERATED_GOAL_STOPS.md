@@ -1,5 +1,7 @@
 # M1 P3 v158 — source-generated goal restart for dense normal changes
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 Earlier dense v138 proves legality of five ordinary manager-selected
 substitutions at 300-second boundaries, but its `referee-authorized`
 stoppage label is **not** authenticated. A self-declared label must

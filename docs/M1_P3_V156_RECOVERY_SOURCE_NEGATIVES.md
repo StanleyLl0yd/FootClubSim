@@ -1,5 +1,7 @@
 # M1 P3 v156 — synthetic recovery source mutation regressions
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 This bounded regression selects one replay-validated fictional internal-referee
 injury from a fixed seed sweep. The genuine v19 source derives a v118 recovery;
 missing, extra, reordered, retagged, retimed or otherwise altered commands do

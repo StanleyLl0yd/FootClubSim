@@ -1,5 +1,7 @@
 # M1 P3 v138 — three to five ordinary substitutions, domain-only
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 Adds a separate three-to-five command source-replayed dense fixture adapter.
 A legal halftime batch does not consume an in-play opportunity, and
 same-checkpoint multiple changes count as one opportunity. Physical source

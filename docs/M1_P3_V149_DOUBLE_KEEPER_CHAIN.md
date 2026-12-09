@@ -1,5 +1,7 @@
 # M1 P3 v149 — consecutive goalkeeper substitutions (regression)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 The v146 exactly-two substitution adapter is also required to handle a
 goalkeeper introduced from the bench who subsequently leaves for another
 unused goalkeeper. The existing v105 300-second physical source, five normal

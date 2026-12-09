@@ -1,5 +1,7 @@
 # M1 P3 v103 - arbitrary-second medical exit/return between checkpoints
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 Opt-in schema 103 extends the **isolated** replay-verified v101 physical-XI source with a separate arbitrary-running-second medical-action input. It preserves original v8/v101 300-second availability and medical events, original legal prematch and actor validation, the full 54-shot-opportunity clock and the fixed separate 270-draw v103 research PRNG. No M0 bundle, v8/v99/v101 public result, legacy RNG, career save, IndexedDB store or production game logic is changed.
 
 ## Scope

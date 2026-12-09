@@ -1,5 +1,7 @@
 # M0 game-command and worker orchestration boundary
 
+**Historical M0 contract.** This describes the original isolated validators and proposed lifecycle, not the current playable engine. M0 closed under [ADR-0010](adr/0010-m0-final-acceptance.md); M1 was subsequently authorized, and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) records later integrated functionality. The original stop condition below was satisfied; M1 exit and M2 remain separate.
+
 **Status: implemented pure validators and documented execution design only (2026-10-14).**
 There is **no running Web Worker, no event generator, no command executor, no
 multi-revision career and no automatic game-state commit** in M0. The modules

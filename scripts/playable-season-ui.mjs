@@ -505,6 +505,16 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           assert.deepEqual(restored,{
             formation:'4-4-2',pressing:'70',tempo:'80',starters:11,
           },'Previous match preferences not restored');
+          await seasonClick('Подобрать с учётом готовности');
+          const prepared=await run(()=>({
+            starters:document.querySelectorAll('.season-xi-grid input:checked').length,
+            formation:document.querySelector('#season-formation')?.value,
+            pressing:document.querySelector('.season-tactics-grid label:nth-child(3) input')?.value,
+            tempo:document.querySelector('.season-tactics-grid label:nth-child(4) input')?.value,
+          }));
+          assert.deepEqual(prepared,restored,
+            'Preparation advice must not modify formation or tactical settings');
+          assert.match((await state()).status,/Учтена готовность игроков и навык подготовки 10\/20/u);
           rememberedVerified=true;
         }
         if(useInteractivePauses){

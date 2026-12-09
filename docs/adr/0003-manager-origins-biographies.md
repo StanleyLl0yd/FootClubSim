@@ -65,7 +65,7 @@ lineup, tactics, training, transfers, scouting, finances, media, or staff
 decisions.** A different manager origin never applies a hidden match
 bonus or removes player control.
 
-### Implementation/effect boundary (2026-11-09)
+### Implementation/effect boundary (2026-11-09, historical)
 
 | Competencies | Effect today | Potential future responsibility |
 | --- | --- | --- |
@@ -86,6 +86,28 @@ effects**. M2 and M3+ may refine ownership of individual formulas during
 their own acceptance; no preview skill is connected to the v188 match source.
 See [#76](https://github.com/StanleyLl0yd/FootClubSim/issues/76) and
 [Playable Preview acceptance](../PLAYABLE_PREVIEW_ACCEPTANCE.md).
+
+## M2 preparation advice — proposed implementation (2026-12-09)
+
+The first manager-skill slice uses the saved `matchPreparation` skill only
+when the player explicitly requests a readiness-aware starting XI. For
+equally fitting legal formations, the existing football-quality score
+is multiplied by the integer weight
+`2000 - (100 - condition) * matchPreparation` (condition 35–100, skill 1–20).
+At full readiness this preserves the original quality ordering; increasing
+preparation skill gives more influence to the current fictional workload
+estimate, not to the underlying player attributes. The player can still
+use the original formation-only suggestion or select any legal XI manually.
+The existing canonical managed-XI command, validation, match replay and
+save/archive path applies the chosen lineup. No new save field, engine
+version, medical clearance, hidden match bonus or guaranteed superior result
+is introduced.
+
+This is a deterministic engineering heuristic for an advisory decision,
+not an externally calibrated performance formula or formal acceptance of
+all manager skills. The other eleven skills have no new effects in this
+slice. M2/M3+ effects and remaining decision/authority requirements stay open.
+The committed choice, not a mutable recommendation, determines gameplay.
 
 ## Approved starting allocation
 

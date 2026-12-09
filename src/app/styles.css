@@ -408,7 +408,7 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
 .season-scorers h3 { margin: 0 0 .5rem; }
 .season-scorers-table { min-width: 29rem; }
 .season-roster-controls {
-  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
   gap: .65rem; align-items: end; margin: .8rem 0;
 }
 .season-roster-controls label { display: grid; gap: .25rem; }
@@ -417,7 +417,9 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
 @media (max-width: 620px) {
   .season-roster-controls { grid-template-columns: 1fr; }
 }
-.season-squad { min-width: 49rem; }
+.season-squad { min-width: 65rem; }
+.season-roster-holds { list-style: none; padding: 0; margin: 0; text-align: left; }
+.season-availability-summary { margin: .45rem 0; }
 .season-squad th:first-child { text-align: left; }
 .season-squad tbody th { font-weight: 550; }
 @media(max-width:570px) {

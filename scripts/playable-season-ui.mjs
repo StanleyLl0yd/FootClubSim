@@ -443,6 +443,37 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   careerId), 'automatically saved career appears in stored selector');
   await click('Сохранить в браузере');
   await waitPage('Эта карьера уже сохранена в браузере. Данные не перезаписывались.');
+  const availabilitySnapshot = () => run(() => {
+    const table=document.querySelector('.season-squad');
+    const rows=[...table.querySelectorAll('tbody tr[data-roster-status]')];
+    return {total:rows.length,
+      clear:rows.filter(row=>row.dataset.rosterStatus==='clear').length,
+      blocked:rows.filter(row=>row.dataset.rosterStatus==='blocked').length,
+      unknown:rows.filter(row=>row.dataset.rosterStatus==='unknown').length,
+      reasons:rows.filter(row=>row.dataset.rosterStatus==='blocked').every(row=>
+        row.querySelectorAll('.season-roster-holds li').length>0),
+      summary:document.querySelector('.season-availability-summary').textContent.trim()};
+  });
+  const checkAvailability = async () => {
+    const all=await availabilitySnapshot();
+    assert.equal(all.total,23,'Complete synthetic squad must remain visible');
+    assert.equal(all.unknown,0,'Current journal availability must be known');
+    assert.equal(all.clear+all.blocked,all.total);
+    assert.ok(all.reasons,'Every blocked player must explain the restriction');
+    assert.ok(all.summary.includes('Не смогут сыграть: '+all.blocked+'.'));
+    await setValue('#season-roster-availability','blocked');
+    const blocked=await availabilitySnapshot();
+    assert.equal(blocked.total,all.blocked,'Blocked-only filter');
+    assert.equal(blocked.clear,0);
+    await setValue('#season-roster-availability','clear');
+    const clear=await availabilitySnapshot();
+    assert.equal(clear.total,all.clear,'Unrestricted-only filter');
+    assert.equal(clear.blocked,0);
+    await setValue('#season-roster-availability','all');
+    return all;
+  };
+  assert.equal((await checkAvailability()).blocked,0,
+    'Unplayed club has no active holds');
   let pausedAt = null;
   let tacticalFixture = false;
   let rememberedVerified=false;
@@ -609,6 +640,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       'own match committed and opponents automatically resolved');
       assert.equal(current.own,before.own+1,
         'Opponent autopilot skipped or duplicated a managed fixture');
+      if(current.own===1&&current.revision<TOTAL)await checkAvailability();
       if(shouldPause){
         assert.ok(current.automatic,'Stop did not leave pending opponents');
         pausedAt=current.revision;
@@ -623,6 +655,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         assert.equal(await evaluate('document.querySelector("#workspace-season").hidden'),false);
         current=await openSeason(pausedAt);
         assert.equal(current.own,before.own+1);
+        await checkAvailability();
         console.log(browser+': automatic opponent batch interrupted after '+
           pausedAt+' and recovered after reload');
       }
@@ -634,6 +667,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.ok(pausedAt !== null, 'No interruption was exercised');
   assert.equal(rememberedVerified,true,'Last XI was not checked');
   assert.equal(current.own, OWN);
+  const endedAvailability=await availabilitySnapshot();
+  assert.equal(endedAvailability.total,23);
+  assert.equal(endedAvailability.unknown,23);
+  assert.equal(await evaluate('document.querySelector("#season-roster-availability").disabled'),true);
   const before = await run(finalSnapshot);
   assert.ok(before.complete);
   assert.equal(before.club, clubId);

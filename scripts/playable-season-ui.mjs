@@ -492,6 +492,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     const lineup=document.querySelector('#staff-lineup');
     const tactics=document.querySelector('#staff-tactics');
     return {lineup:lineup.value,tactics:tactics.value,
+      revision:Number(lineup.closest('details').dataset.assignmentRevision),
       coach:[...lineup.options].find(option=>option.value.endsWith('-coach')).value,
       analyst:[...tactics.options].find(option=>option.value.endsWith('-analyst')).value};
   });
@@ -502,14 +503,18 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   });
   const assignStaff=async(area,value)=>{
     assert.equal(await openStaff(),true);
+    const before=await staffState();
     await setValue('#staff-'+area,value);
-    await waitSeason(v=>v.status.startsWith('Обязанности сохранены.'),
-      'staff assignment saved');
-    assert.equal((await staffState())[area],value);
+    await waitFor(async()=>{
+      const next=await staffState();
+      return next.revision===before.revision+1&&next[area]===value&&
+        (await state()).status.startsWith('Обязанности сохранены.');
+    },'staff assignment durably saved');
   };
   const initialStaff=await staffState();
   assert.equal(initialStaff.lineup,'');
   assert.equal(initialStaff.tactics,'');
+  assert.equal(initialStaff.revision,0);
   await assignStaff('lineup',initialStaff.coach);
   await assignStaff('tactics',initialStaff.analyst);
   await seasonClick('Настроить стартовый состав');
@@ -532,7 +537,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   await waitPage('Стартовая карьера восстановлена');
   current=await openSeason(0);
   assert.deepEqual(await staffState(),{...initialStaff,
-    lineup:initialStaff.coach,tactics:initialStaff.analyst});
+    revision:2,lineup:initialStaff.coach,tactics:initialStaff.analyst});
   await assignStaff('lineup','');
   await assignStaff('tactics','');
   const availabilitySnapshot = () => run(() => {

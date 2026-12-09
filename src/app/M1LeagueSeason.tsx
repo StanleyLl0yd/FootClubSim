@@ -421,7 +421,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   async function assignStaff(assignment:M2DelegationAssignment):Promise<void>{
     if(busy||disabled||advancing||!journal||preview||halfTime||
         journal.revision===240)return;
-    setBusy(true);
+    setBusy(true);setStatus('Сохраняются назначения тренерского штаба.');
     try{
       const updated=await changeM2PersistedLeagueDelegation(
         career.careerId,journal.revision,authority.revision,assignment);

@@ -30,7 +30,7 @@ import {deriveM2PlayableStandings,type M2StandingZone,type M2PlayableStanding}
 import {planM1V188NextOwnMatch,resolveM1V188CalendarPolicy}
   from '../core/m1-v188-season-navigation.js';
 import type {M1PrematchInput} from '../core/m1-clock.js';
-import {inspectM1V188LeagueCalendar,prepareM1V188LeagueMatch,
+import {inspectM1V188LeagueCalendar,prepareM1V188LeagueMatch,inspectM2StaffPrematch,
   type M1V188Journal,type M1V188Proposal,type M1V188ManagedXI}
   from '../core/m1-v188-league-source-journal.js';
 import type {M1V105Run} from '../core/m1-v105-special-goal-chronology.js';
@@ -111,6 +111,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const [managerSetup,setManagerSetup]=useState<Ready|null>(null);
   const [xiSetup,setXiSetup]=useState<Ready|null>(null);
   const [starterIds,setStarterIds]=useState<string[]>([]);
+  const [staffReview,setStaffReview]=useState<Readonly<{
+    revision:number;assignmentRevision:number;fixtureId:string;
+    manual:M1V188ManagedXI;choice:M1V188ManagedXI;
+  }>|null>(null);
   const [forceAutoXI,setForceAutoXI]=useState(false);
   const [matchInspectId,setMatchInspectId]=useState('');
   const [calendarReportId,setCalendarReportId]=useState('');
@@ -252,6 +256,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     tactics:{...xiBaseTactics,schemaVersion:2 as const,formation:xiFormation,
       mentality:xiMentality,pressing:xiPressing,tempo:xiTempo},
   }:undefined;
+  const reviewedStaff=staffReview&&journal&&xiChoice&&
+    staffReview.revision===journal.revision&&
+    staffReview.assignmentRevision===authority.revision&&
+    staffReview.fixtureId===next?.id&&
+    sameCanonicalValue(staffReview.manual,xiChoice)?staffReview.choice:null;
   const xiPlayers=new Set(starterIds);
   const xiVisible=xiAvailable.filter(id=>{
     if(xiFilter==='all')return true;
@@ -273,11 +282,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const halfTimeTactics=halfTimeInput?(
     halfTimeInput.fixture.homeClubId===career.selectedClubId?
       halfTimeInput.homeTactics:halfTimeInput.awayTactics):null;
-  const focusCandidates=(halfTimeOwn?.starters??starterIds).filter(id=>
+  const focusCandidates=(halfTimeOwn?.starters??reviewedStaff?.starters??
+    (delegatedLineup?[]:starterIds)).filter(id=>
     playersById.get(id)?.primaryPosition!=='GK');
   const actualFocusId=focusCandidates.includes(focusId)?
     focusId:focusCandidates[0]??'';
-  const coachedPlan=xiChoice?.tactics??halfTimeTactics;
+  const coachedPlan=halfTimeTactics??reviewedStaff?.tactics??xiChoice?.tactics;
   const coachingChoices=coachEnabled&&coachedPlan?[{
     kind:'team-tactics',elapsedSeconds:(halfTime?pauseMinute:coachMinute)*60,
     plan:{...coachedPlan,schemaVersion:2 as const,
@@ -663,6 +673,19 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     setStatus(remembered?
       'Восстановлены состав и тактика прошлого матча. Проверьте доступность игроков.':
       'Выберите 11 игроков для ближайшего матча своего клуба.');
+  }
+  function reviewStaffChoice():void{
+    if(busy||disabled||!journal||!xiChoice||!next||!xiLegal||
+        !ownNextNow||preview||halfTime)return;
+    const choice=inspectM2StaffPrematch(career,journal,xiChoice,calendarVersion);
+    if(!choice){
+      setStaffReview(null);
+      setStatus('Не удалось подготовить решение штаба. Проверьте состав и назначения.');
+      return;
+    }
+    setStaffReview({revision:journal.revision,assignmentRevision:authority.revision,
+      fixtureId:next.id,manual:xiChoice,choice});
+    setStatus('Решение штаба подготовлено без расчёта результата матча.');
   }
   function autoChooseXI(usePreparation=false):void{
     if(busy||disabled||!xiSetup||!xiBase||preview||delegatedLineup)return;
@@ -1140,6 +1163,15 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             </label>
           </div>
 
+          {(delegatedLineup||delegatedTactics)&&<section
+            aria-label="Решение штаба перед матчем">
+            <button type="button" className="secondary-button"
+              disabled={!xiLegal} onClick={reviewStaffChoice}>Проверить решение штаба</button>
+            {reviewedStaff?
+              <M2StaffDecisionSummary career={career} choice={reviewedStaff}/>:
+              <p className="subtle">Проверьте фактический состав и установки
+                после изменения своих решений. Результат матча не рассчитывается.</p>}
+          </section>}
           <h4 className="season-editor-title">Изменение тактики в игре</h4>
           <label>
             <input type="checkbox" checked={coachEnabled}
@@ -1181,11 +1213,15 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 onChange={e=>setCoachTempo(Number(e.target.value))}/>
             </label>
             <label>
-              <input type="checkbox" checked={focusEnabled}
+              <input type="checkbox" checked={focusEnabled&&focusCandidates.length>0}
+                disabled={focusCandidates.length===0}
                 onChange={e=>setFocusEnabled(e.target.checked)}/>
               {' '}Индивидуальное указание
             </label>
-            {focusEnabled&&<>
+            {focusCandidates.length===0&&<p className="subtle">
+              Для индивидуального указания сначала проверьте решение штаба
+              или выберите игрока во время паузы матча.</p>}
+            {focusEnabled&&focusCandidates.length>0&&<>
               <label>Игрок
                 <select value={actualFocusId}
                   onChange={e=>setFocusId(e.target.value)}>

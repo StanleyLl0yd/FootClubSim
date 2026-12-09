@@ -735,6 +735,66 @@ export function changeM2LeagueDelegation(
   rememberVerified(initial,journal,accepted.holds,accepted.condition);
   return good(journal);
 }
+/** Shared selection authority for both the read-only staff preview and
+ * the actual match. The preview never runs the event generator. */
+function resolveManagedSelection(
+  initial:InitialCareerSave,baseline:M1PrematchInput,
+  condition:ReadonlyMap<string,number>,authority:M2Delegation|undefined,
+  managedXI:unknown,
+):{prematch:M1PrematchInput;selection:unknown}|null{
+  let selection=managedXI;
+  if(authority&&belongs(baseline.fixture,initial.selectedClubId)){
+    const raw=selection===undefined?undefined:copy(selection,MAX_REQUEST);
+    if(selection!==undefined&&(!rec(raw)||
+        !managedPrematch(baseline,initial.selectedClubId,raw)))
+      return null;
+    const home=baseline.fixture.homeClubId===initial.selectedClubId;
+    const manual=raw as M1V188ManagedXI|undefined;
+    const requested=manual??{
+      starters:(home?baseline.homeLineup:baseline.awayLineup).starters,
+      tactics:home?baseline.homeTactics:baseline.awayTactics};
+    const delegated=deriveM2DelegatedXI(initial,baseline,condition,
+      authority,requested);
+    if(!delegated||manual&&Object.hasOwn(manual,'authority')&&
+        !sameCanonicalValue(delegated,manual))
+      return null;
+    selection=delegated;
+  }else if(rec(selection)&&Object.hasOwn(selection,'authority')){
+    return null;
+  }
+  const prematch=managedPrematch(baseline,
+    initial.selectedClubId,selection);
+  if(!prematch)return null;
+  return {prematch,selection};
+}
+/** Preview the exact staff decision for the next own fixture, without
+ * returning any future score, event, or simulation result. */
+export function inspectM2StaffPrematch(
+  initial:unknown,value:unknown,manual:unknown=undefined,
+  newCareerCalendarPolicy:unknown=undefined,
+):M1V188ManagedXI|null{
+  if(!validInitial(initial)||
+      newCareerCalendarPolicy!==undefined&&newCareerCalendarPolicy!==2)
+    return null;
+  const accepted=read(initial,value);
+  if(!accepted)return null;
+  const {journal,condition,holds}=accepted;
+  const authority=journal.delegation;
+  if(!authority||authority.lineup===null&&authority.tactics===null)
+    return null;
+  const pinned=journal.entries[0]?.source.fixtureCalendarPolicyVersion;
+  if(journal.revision>0&&newCareerCalendarPolicy!==undefined&&
+      pinned!==newCareerCalendarPolicy)return null;
+  const schedule=calendar(initial,journal.revision===0&&
+    newCareerCalendarPolicy===2?2:pinned);
+  const fixture=schedule[journal.revision];
+  if(!fixture||!belongs(fixture,initial.selectedClubId))return null;
+  const baseline=canonicalPrematch(initial,fixture,journal.revision,
+    holds,schedule,condition,true);
+  if(!baseline)return null;
+  const resolved=resolveManagedSelection(initial,baseline,condition,authority,manual);
+  return resolved?resolved.selection as M1V188ManagedXI:null;
+}
 export function prepareM1V188LeagueMatch(
   initial:unknown,value:unknown,manager:unknown=[],
   externalDiscipline:unknown=undefined,
@@ -806,30 +866,10 @@ export function prepareM1V188LeagueMatch(
   const baseline=canonicalPrematch(initial,f,index,
     accepted.holds,schedule,accepted.condition,true);
   if(!baseline)return {ok:false,error:'NO_LEGAL_LINEUP'};
-  let selection=managedXI;
-  const authority=accepted.journal.delegation;
-  if(authority&&belongs(f,initial.selectedClubId)){
-    const raw=selection===undefined?undefined:copy(selection,MAX_REQUEST);
-    if(selection!==undefined&&(!rec(raw)||
-        !managedPrematch(baseline,initial.selectedClubId,raw)))
-      return {ok:false,error:'UNAUTHORIZED_MANAGER'};
-    const home=f.homeClubId===initial.selectedClubId;
-    const manual=raw as M1V188ManagedXI|undefined;
-    const requested=manual??{
-      starters:(home?baseline.homeLineup:baseline.awayLineup).starters,
-      tactics:home?baseline.homeTactics:baseline.awayTactics};
-    const delegated=deriveM2DelegatedXI(initial,baseline,accepted.condition,
-      authority,requested);
-    if(!delegated||manual&&Object.hasOwn(manual,'authority')&&
-        !sameCanonicalValue(delegated,manual))
-      return {ok:false,error:'UNAUTHORIZED_MANAGER'};
-    selection=delegated;
-  }else if(rec(selection)&&Object.hasOwn(selection,'authority')){
-    return {ok:false,error:'UNAUTHORIZED_MANAGER'};
-  }
-  const prematch=managedPrematch(baseline,
-    initial.selectedClubId,selection);
-  if(!prematch)return {ok:false,error:'UNAUTHORIZED_MANAGER'};
+  const resolved=resolveManagedSelection(initial,baseline,accepted.condition,
+    accepted.journal.delegation,managedXI);
+  if(!resolved)return {ok:false,error:'UNAUTHORIZED_MANAGER'};
+  const {prematch,selection}=resolved;
   if(!validManagerCommands(prematch,POLICY,
       managerCommandsForFixture,initial.selectedClubId,
       initial.rngState))

@@ -530,8 +530,20 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(await run(()=>[...document.querySelectorAll('.season-xi-grid input')]
     .every(input=>input.disabled)),true);
   assert.equal(await evaluate('document.querySelector("#season-formation").disabled'),true);
+  await seasonClick('Проверить решение штаба');
+  const staffDecision=await run(()=>{
+    const decision=document.querySelector('[aria-label="Решение штаба перед матчем"] details');
+    return {starters:decision.dataset.staffStarters,tactics:decision.dataset.staffTactics};
+  });
+  assert.equal(JSON.parse(staffDecision.starters).length,11);
+  assert.equal(await evaluate('document.querySelector(".season-preview")===null'),true,
+    'Staff review must not expose future match result');
   await seasonClick('Рассчитать матч');
   await waitSeason(v=>v.status.startsWith('Результат рассчитан'),'delegated match preview');
+  assert.deepEqual(await run(()=>{
+    const decision=document.querySelector('.season-preview details[data-staff-starters]');
+    return {starters:decision.dataset.staffStarters,tactics:decision.dataset.staffTactics};
+  }),staffDecision,'Reviewed staff decision must match actual calculation');
   assert.match(await evaluate('document.querySelector(".season-preview details summary").textContent'),
     /Решения штаба/u);
   assert.equal(await evaluate('document.querySelector("#staff-lineup").disabled'),true);

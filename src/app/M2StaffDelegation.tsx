@@ -47,7 +47,9 @@ export function M2StaffDecisionSummary({career,choice}:{
   const actor=(id:string|null)=>id===null?'Вы (тренер)':
     staff.find(person=>person.id===id)?.name??'Неизвестный сотрудник';
   const names=new Map(career.catalog.players.map(p=>[p.id,p.displayName]));
-  return <details className="season-club-details">
+  return <details className="season-club-details"
+    data-staff-starters={JSON.stringify(choice.starters)}
+    data-staff-tactics={JSON.stringify(choice.tactics)}>
     <summary>Решения штаба · состав: {actor(authority.lineup)}
       {' · '}тактика: {actor(authority.tactics)}</summary>
     <p>Схема {choice.tactics.formation} · настрой {choice.tactics.mentality}

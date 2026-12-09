@@ -7,7 +7,8 @@ import {createInitialCareer} from '../dist/core/save.js';
 import {defaultM2Delegation,m2PreviewStaff,readM2Delegation}
   from '../dist/core/m2-staff-delegation.js';
 import {startM1V188LeagueJournal,changeM2LeagueDelegation,
-  prepareM1V188LeagueMatch,applyM1V188LeagueMatch,validateM1V188LeagueJournal}
+  prepareM1V188LeagueMatch,applyM1V188LeagueMatch,validateM1V188LeagueJournal,
+  inspectM2StaffPrematch}
   from '../dist/core/m1-v188-league-source-journal.js';
 import {createM1V188PauseDraft,recoverM1V188PauseDraft,
   prepareM1V188PauseContinuation}
@@ -84,6 +85,10 @@ test('each delegated area overrides only its own choice in the actual match inpu
   assert.ok(onlyLineup.ok);
   const planned=prepare(onlyLineup.journal,manual);
   assert.ok(planned?.ok);
+  const reviewed=inspectM2StaffPrematch(career,onlyLineup.journal,manual,2);
+  assert.deepEqual(reviewed,planned.request.managedXI);
+  assert.equal(Object.hasOwn(reviewed,'result'),false);
+  assert.equal(inspectM2StaffPrematch(career,zero.journal,manual,2),null);
   assert.deepEqual(own(planned).tactics,manual.tactics);
   assert.deepEqual(planned.request.managedXI.authority,onlyLineup.journal.delegation);
   const order=[...manual.starters];
@@ -107,6 +112,8 @@ test('each delegated area overrides only its own choice in the actual match inpu
   const auto=prepare(both.journal);
   assert.ok(auto?.ok);
   assert.deepEqual(auto.request,prepare(both.journal,manual).request);
+  assert.deepEqual(inspectM2StaffPrematch(career,both.journal,manual,2),
+    auto.request.managedXI);
   assert.equal(new Set(own(auto).lineup.starters).size,11);
   const players=new Map(catalog.players.map(p=>[p.id,p]));
   assert.equal(own(auto).lineup.starters.filter(id=>

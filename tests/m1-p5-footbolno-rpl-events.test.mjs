@@ -102,6 +102,16 @@ test('CSV RFC4180 quotes, escaping, multiline and strict header',()=>{
   assert.throws(()=>parseFootbolnoCsv(header+'\n11,235,x\n12,235,y\n',[
     'league_id','match_id','league'],2),/UNEXPECTED/);
 });
+test('ignored empty CSV records do not contaminate the next row',()=>{
+  const columns=['id','name'];
+  const csv='\r\n\n,\r\nid,name\r\n1,A\n\r\n,\n2,"B\nC"\r\n\n';
+  assert.deepEqual(parseFootbolnoCsv(csv,columns,2),[
+    {id:'1',name:'A'}, {id:'2',name:'B\nC'},
+  ]);
+  assert.equal(parseFootbolnoCsv('\n,\r\n',columns,2),null);
+  assert.throws(()=>parseFootbolnoCsv('id,name\n\n1,A,extra\n',columns,2),
+    /IRREGULAR_CSV_ROW/);
+});
 test('no fabricated valid season, invalid events or invalid denominators',()=>{
   const x=matches().replace('11,235,','11,240,');
   assert.throws(()=>inspect(x,events(),opts),/WRONG_LEAGUE/);

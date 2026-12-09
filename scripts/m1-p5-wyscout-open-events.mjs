@@ -4,7 +4,7 @@
  * sample. No person records leave this process; no RPL calibration implied.
  */
 import { createHash } from 'node:crypto';
-import { open } from 'node:fs/promises';
+import { readBoundedLocalFile } from './read-bounded-local-file.mjs';
 import { pathToFileURL } from 'node:url';
 import { isPlainJsonTree } from '../dist/core/plain-json-tree.js';
 
@@ -147,17 +147,8 @@ async function main(args) {
       !args[0].slice('--file='.length)) {
     throw Error('Usage: node scripts/m1-p5-wyscout-open-events.mjs --file=PINNED_PRIVATE.json');
   }
-  const handle = await open(args[0].slice('--file='.length), 'r');
-  let bytes;
-  try {
-    const stat = await handle.stat();
-    if (!stat.isFile() || stat.size < 100 || stat.size > MAX_SAMPLE_BYTES) {
-      throw Error('Invalid source file size');
-    }
-    bytes = await handle.readFile();
-  } finally {
-    await handle.close();
-  }
+  const bytes = await readBoundedLocalFile(args[0].slice('--file='.length),
+    100, MAX_SAMPLE_BYTES, 'Invalid source file size');
   process.stdout.write(JSON.stringify(inspectPinnedWyscoutResearchSample(bytes),
     null, 2) + '\n');
 }

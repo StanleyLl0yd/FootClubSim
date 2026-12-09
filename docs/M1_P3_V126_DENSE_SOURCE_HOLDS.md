@@ -1,5 +1,7 @@
 # M1 P3 v126 — read-only dense incident holds, fail closed
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 Derives a source-verified, **fictional-only** per-player hold projection
 from the v120 journal. Every recorded entry is fully replayed. A v124
 incident-bearing fixture is accepted only after complete v19 generator

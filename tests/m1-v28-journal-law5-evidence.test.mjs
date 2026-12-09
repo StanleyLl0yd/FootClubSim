@@ -206,3 +206,17 @@ test('a journal-recorded halftime substitution independently admits its Law 5 vi
   }
   assert.fail('no seeded replayed bench entrant + later carded foul');
 });
+
+test('v28 rejects accessor initial career before using its catalog', () => {
+  const s = selected();
+  let reads = 0;
+  const input = {...career};
+  Object.defineProperty(input, 'catalog', {
+    enumerable: true, get() {reads++; return catalog;},
+  });
+  error(inspect(input, s.journal, 1, fixture.id, s.record, s.incident.id),
+    'INVALID_INITIAL_CAREER');
+  assert.equal(reads, 0);
+  assert.deepEqual(inspect(structuredClone(career), s.journal, 1,
+    fixture.id, structuredClone(s.record), s.incident.id), review(s));
+});

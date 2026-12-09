@@ -177,3 +177,25 @@ test('unsupported histories and hostile JSON fail closed', () => {
   cycle.cycle = cycle;
   error(check(seed, cycle, incident.id), 'CLAIM_REJECTED');
 });
+
+test('foul evidence uses the same claim and prematch snapshots throughout', () => {
+  const {seed, incident, claim} = findBaseline();
+  let fixtureReads = 0, playerReads = 0;
+  const input = new Proxy(prematch(seed), {
+    get(target, key, receiver) {
+      if (key === 'fixture' && ++fixtureReads > 1) throw new Error('second read');
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const candidate = new Proxy(claim, {
+    get(target, key, receiver) {
+      if (key === 'playerId' && ++playerReads > 1) throw new Error('second read');
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const expected = check(seed, claim, incident.id);
+  assert.equal(expected.ok, true);
+  assert.deepEqual(inspect(input, policy, candidate, incident.id), expected);
+  assert.equal(fixtureReads, 1);
+  assert.equal(playerReads, 1);
+});

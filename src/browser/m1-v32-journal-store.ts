@@ -1,9 +1,10 @@
 import {
   commitM1V75MedicallyGatedFixture, type M1V75GatedCommitResult,
 } from '../core/m1-v75-medical-admission-commit.js';
-import { sameCanonicalValue } from '../core/canonical-value.js';
+import { sameCanonicalValue, sameCanonicalDataValue } from '../core/canonical-value.js';
+import { isDenseDataArray } from '../core/exact-data-shape.js';
 import { isStableId } from '../core/identifiers.js';
-import { isPlainJsonTree } from '../core/plain-json-tree.js';
+import { isPlainJsonTree, snapshotPlainJson } from '../core/plain-json-tree.js';
 import {
   applyM1V32ExposureBatch, startM1V32ExposureJournal,
   validateM1V32ExposureJournal, type M1V32JournalError, type M1V32Journal,
@@ -169,8 +170,9 @@ export async function restoreM1V32PersistedJournal(
   careerId:string,candidate:unknown,
 ):Promise<M1V32Journal> {
   if(!validId(careerId))throw fail('INVALID_ID');
+  const snapshot=snapshotPlainJson(candidate,16_000_000);
   const initial=await loadInitialCareer(careerId);
-  const journal=verified(candidate,initial);
+  const journal=verified(snapshot,initial);
   if(journal.careerId!==careerId)throw fail('CORRUPTED');
   return transact('readwrite',(store,_abort,setResult,setRequestError)=>{
     const request=store.add(journal,careerId);
@@ -179,6 +181,19 @@ export async function restoreM1V32PersistedJournal(
         isQuota(request.error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));
     setResult(journal);
   });
+}
+
+// Capture the caller's batch before the first await. Keep aliases within a
+// request (the legacy domain contract validates its individual source trees).
+// Invalid rows remain invalid sentinels so storage/CAS error precedence is unchanged.
+function snapshotBatch(requests: unknown): unknown {
+  try {
+    if (!isDenseDataArray(requests, 16)) return null;
+    return requests.map(request => {
+      if (!sameCanonicalDataValue(request, request)) return null;
+      try { return structuredClone(request); } catch { return null; }
+    });
+  } catch { return null; }
 }
 
 /**
@@ -197,10 +212,11 @@ export async function commitM1V32PersistedBatch(
       expectedRevision < 0 || expectedRevision > 240) {
     throw fail('DOMAIN_REJECTED', 'INVALID_APPLY_COMMAND');
   }
+  const snapshot = snapshotBatch(requests);
   const initial = await loadInitialCareer(careerId);
   const baseline = await readRawJournal(careerId);
   const proposed = applyM1V32ExposureBatch(
-    initial, baseline, requests, expectedRevision);
+    initial, baseline, snapshot, expectedRevision);
   if (!proposed.ok) {
     if (proposed.error === 'INVALID_JOURNAL' ||
         proposed.error === 'INVALID_INITIAL_CAREER') {
@@ -211,6 +227,14 @@ export async function commitM1V32PersistedBatch(
     }
     throw fail('DOMAIN_REJECTED', proposed.error);
   }
+  return writeVerifiedJournal(careerId, expectedRevision, baseline, proposed.journal);
+}
+
+// A single CAS implementation for both public commit paths. All domain replay
+// is complete before entering the write transaction.
+function writeVerifiedJournal(
+  careerId: string, expectedRevision: number, baseline: unknown, journal: M1V32Journal,
+): Promise<M1V32Journal> {
   return transact('readwrite', (store, abort, setResult, setRequestError) => {
     const read = store.get(careerId);
     read.onerror = () => setRequestError(fail(isQuota(read.error) ?
@@ -230,11 +254,11 @@ export async function commitM1V32PersistedBatch(
         return;
       }
       let put:IDBRequest<IDBValidKey>;
-      try { put = store.put(proposed.journal, careerId); }
+      try { put = store.put(journal, careerId); }
       catch (error) { abort(fail(isQuota(error) ? 'QUOTA_EXCEEDED' : 'STORAGE_FAILED')); return; }
       put.onerror = () => setRequestError(fail(isQuota(put.error) ?
         'QUOTA_EXCEEDED' : 'STORAGE_FAILED'));
-      setResult(proposed.journal);
+      setResult(journal);
     };
   });
 }
@@ -262,10 +286,11 @@ export async function commitM1V76PersistedMedicallyGatedFixture(
   if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||
       expectedRevision>240)throw fail('DOMAIN_REJECTED','INVALID_APPLY_COMMAND');
 
+  const snapshot=snapshotPlainJson(request,16_000_000);
   const initial=await loadInitialCareer(careerId);
   const baseline=await readRawJournal(careerId);
   const proposed=commitM1V75MedicallyGatedFixture(
-    initial,baseline,request,expectedRevision);
+    initial,baseline,snapshot,expectedRevision);
   if(!proposed.ok){
     switch(proposed.error){
       case 'INVALID_JOURNAL':throw fail('CORRUPTED');
@@ -281,28 +306,5 @@ export async function commitM1V76PersistedMedicallyGatedFixture(
   }
   if(proposed.journal.careerId!==careerId)throw fail('CORRUPTED');
 
-  return transact('readwrite',(store,abort,setResult,setRequestError)=>{
-    const read=store.get(careerId);
-    read.onerror=()=>setRequestError(fail(isQuota(read.error)?
-      'QUOTA_EXCEEDED':'STORAGE_FAILED'));
-    read.onsuccess=()=>{
-      if(read.result===undefined){abort(fail('NOT_FOUND'));return;}
-      if(!isPlainJsonTree(read.result)){abort(fail('CORRUPTED'));return;}
-      if(!sameCanonicalValue(baseline,read.result)){
-        const changed:unknown=read.result;
-        const revision=changed!==null&&typeof changed==='object'&&
-          !Array.isArray(changed)&&Object.hasOwn(changed,'revision')?
-          (changed as Record<string,unknown>).revision:null;
-        abort(fail(Number.isSafeInteger(revision)&&
-          revision!==expectedRevision?'STALE_REVISION':'CORRUPTED'));
-        return;
-      }
-      let put:IDBRequest<IDBValidKey>;
-      try{put=store.put(proposed.journal,careerId);}
-      catch(error){abort(fail(isQuota(error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));return;}
-      put.onerror=()=>setRequestError(fail(isQuota(put.error)?
-        'QUOTA_EXCEEDED':'STORAGE_FAILED'));
-      setResult(proposed.journal);
-    };
-  });
+  return writeVerifiedJournal(careerId,expectedRevision,baseline,proposed.journal);
 }

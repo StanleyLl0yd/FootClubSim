@@ -147,3 +147,16 @@ test('forged command, altered saved event, and getter refuse without evaluation'
   no(run([{...command(0),outPlayerId:outs.away[0]}]),
     'SOURCE_MATCH_REJECTED');
 });
+
+test('oversized command streams reject before recursive source inspection', () => {
+  let visits = 0;
+  const commands = Array.from({length: 213}, () => ({}));
+  commands[0] = new Proxy({}, {
+    ownKeys(target) { visits++; return Reflect.ownKeys(target); },
+  });
+  assert.equal(run(commands).error, 'INVALID_SOURCE');
+  assert.equal(visits, 0);
+  const revoked = Proxy.revocable([], {});
+  revoked.revoke();
+  assert.equal(run(revoked.proxy).error, 'INVALID_SOURCE');
+});

@@ -248,3 +248,27 @@ test('v23 source rejects nonprimitive foul and collision times without coercion'
       undefined, false, [collision]), { ok: false, error: 'INVALID_SOURCE' });
   }
 });
+
+test('v23 and causal source bound request streams before inspecting entries', async () => {
+  let inspected = 0;
+  const entries = length => Array.from({length}, () => new Proxy({}, {
+    ownKeys() { inspected++; return []; },
+  }));
+  bad(run(645, entries(11)), 'INVALID_HALF_TIME_COMMANDS');
+  bad(run(645, [], entries(11)), 'INVALID_INPLAY_COMMANDS');
+  const { simulateM1V29CausalMedicalSource: causal } =
+    await import('../dist/core/m1-v23-temporary-treatment.js');
+  bad(causal(prematch(), policy, [], entries(11)), 'INVALID_INPLAY_COMMANDS');
+  const { simulateM1V23RefereeWithTreatment: source } =
+    await import('../dist/core/m1-v23-referee-treatment-source.js');
+  for (const [index, limit] of [[2,74], [3,36], [6,18], [10,18],
+    [11,1], [12,36], [14,1], [15,1]]) {
+    const trace = { subreason: null };
+    const args = [prematch(), policy, [], [], 0, 900, [], 20, trace,
+      false, [], [], [], false, [], []];
+    args[index] = entries(limit + 1);
+    bad(source(...args), index === 6 ? 'UNSUPPORTED_COMMAND' : 'INVALID_SOURCE');
+    assert.equal(trace.subreason, index === 6 ? 'FOUL_STOP_COUNT_OVER_18' : null);
+  }
+  assert.equal(inspected, 0);
+});

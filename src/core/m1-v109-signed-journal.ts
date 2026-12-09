@@ -1,7 +1,7 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {generateDoubleRoundRobin} from './fixtures.js';
 import {isStableId} from './identifiers.js';
-import {isPlainJsonTree} from './plain-json-tree.js';
+import {isArrayWithinLimit,snapshotPlainJson} from './plain-json-tree.js';
 import {startM1MatchResultJournal} from './m1-result-journal.js';
 import {verifyM1V107SignedV105Source} from './m1-v107-signed-v105-source.js';
 import type {InitialCareerSave} from './save.js';
@@ -12,7 +12,7 @@ const JOURNAL_KEYS=['schemaVersion','careerId','basePackId','basePackVersion',
   'selectedClubId','trustedKeyId','revision','entries'];
 const ENTRY_KEYS=['schemaVersion','context','envelope','source','result'];
 const CONTEXT_KEYS=['careerId','fixtureId','expectedRevision','challengeId'];
-const MAX_JOURNAL_BYTES=60_000_000;
+const MAX_JOURNAL_CODE_UNITS=60_000_000;
 type Accepted=Extract<M1V105Run,{ok:true}>;
 type Context=Readonly<{careerId:string;fixtureId:string;
   expectedRevision:number;challengeId:string}>;
@@ -36,7 +36,7 @@ export interface M1V109SignedJournal {
 export type M1V109Error='INVALID_INITIAL_CAREER'|'INVALID_JOURNAL'|
   'INVALID_KEY_ID'|'INVALID_ENTRY'|'WRONG_CAREER'|'STALE_REVISION'|
   'DUPLICATE_CHALLENGE'|'DUPLICATE_FIXTURE'|'UNKNOWN_FIXTURE'|
-  'UNTRUSTED_PACK'|'SIGNATURE_OR_SOURCE_REJECTED'|'REVISION_LIMIT';
+  'UNTRUSTED_PACK'|'SIGNATURE_OR_SOURCE_REJECTED'|'REVISION_LIMIT'|'JOURNAL_SIZE_LIMIT';
 export type M1V109Result=
   | Readonly<{ok:true;journal:M1V109SignedJournal}>
   | Readonly<{ok:false;error:M1V109Error}>;
@@ -48,14 +48,8 @@ const exact=(v:Record<string,unknown>,keys:readonly string[]):boolean=>
   keys.every(k=>Object.hasOwn(v,k));
 const initialValid=(v:unknown):v is InitialCareerSave=>
   startM1MatchResultJournal(v).ok;
-function snapshot(v:unknown):unknown|null{
-  if(!isPlainJsonTree(v))return null;
-  try{
-    const serialized=JSON.stringify(v);
-    return serialized.length<=MAX_JOURNAL_BYTES?
-      JSON.parse(serialized) as unknown:null;
-  }catch{return null;}
-}
+const snapshot=(v:unknown):unknown|null=>
+  snapshotPlainJson(v,MAX_JOURNAL_CODE_UNITS);
 const fixtureMap=(initial:InitialCareerSave)=>
   new Map(generateDoubleRoundRobin(initial.catalog.clubs.map(c=>c.id))
     .flatMap(r=>r.fixtures).map(f=>[f.id,f]));
@@ -99,6 +93,13 @@ async function validatePinnedM1V109SignedJournal(
   raw:unknown,
 ):Promise<M1V109Result>{
   if(!isStableId(trustedKeyId))return fail('INVALID_KEY_ID');
+  try{
+    if(!rec(raw))return fail('INVALID_JOURNAL');
+    const entries=Object.getOwnPropertyDescriptor(raw,'entries');
+    if(!entries?.enumerable||!Object.hasOwn(entries,'value')||
+        !isArrayWithinLimit(entries.value,240))
+      return fail('INVALID_JOURNAL');
+  }catch{return fail('INVALID_JOURNAL');}
   const copy=snapshot(raw);
   const journal=readJournal(initial,trustedKeyId,copy);
   if(!journal)return fail('INVALID_JOURNAL');
@@ -173,5 +174,9 @@ export async function appendM1V109SignedSource(
   if(!verified.ok)return fail('SIGNATURE_OR_SOURCE_REJECTED');
   const proposed={...journal,revision:journal.revision+1,
     entries:[...journal.entries,entry]};
+  try{
+    if(JSON.stringify(proposed).length>MAX_JOURNAL_CODE_UNITS)
+      return fail('JOURNAL_SIZE_LIMIT');
+  }catch{return fail('JOURNAL_SIZE_LIMIT');}
   return {ok:true,journal:proposed};
 }

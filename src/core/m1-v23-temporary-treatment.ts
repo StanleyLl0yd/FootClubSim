@@ -329,6 +329,16 @@ function simulateTreatmentCore(
   minuteReturnSource=false,singleKeeperInjurySource=false,
   headTraumaSource=false,
 ): M1V23CoachRun | M1V29CausalSourceRun {
+  try {
+    if (Array.isArray(halfTimeCommands) && halfTimeCommands.length > 10) {
+      return fail('INVALID_HALF_TIME_COMMANDS');
+    }
+    if (Array.isArray(inPlayCommands) && inPlayCommands.length > 10) {
+      return fail('INVALID_INPLAY_COMMANDS');
+    }
+  } catch {
+    return fail('INVALID_SOURCE');
+  }
   if (!isPlainJsonTree(prematch) || !isPlainJsonTree(policy) ||
       !isPlainJsonTree(halfTimeCommands) ||
       !isPlainJsonTree(inPlayCommands)) {

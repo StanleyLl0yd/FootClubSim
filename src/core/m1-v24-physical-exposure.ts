@@ -1,6 +1,6 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { M1_CLOCK_END_SECONDS, type M1PrematchInput } from './m1-clock.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isPlainJsonTree, snapshotPlainJson } from './plain-json-tree.js';
 import { simulateM1V29CausalMedical,
   type M1V29CausalMedicalRun } from './m1-v29-causal-medical.js';
 import { simulateM1V23TemporaryTreatment,
@@ -64,13 +64,24 @@ export function deriveM1V24PhysicalExposure(
   prematch: unknown, policy: unknown, halfTimeCommands: unknown = [],
   inPlayCommands: unknown = [],
 ): M1V24ExposureRun {
-  if (!isPlainJsonTree(prematch) || !isPlainJsonTree(policy) ||
+  try {
+    if ((Array.isArray(halfTimeCommands) && halfTimeCommands.length > 10) ||
+        (Array.isArray(inPlayCommands) && inPlayCommands.length > 10)) {
+      return fail('SOURCE_MATCH_REJECTED');
+    }
+  } catch {
+    return fail('INVALID_SOURCE');
+  }
+  if (!isPlainJsonTree(policy) ||
       !isPlainJsonTree(halfTimeCommands) ||
       !isPlainJsonTree(inPlayCommands)) return fail('INVALID_SOURCE');
+  const input = snapshotPlainJson(prematch, 10_000_000);
+  if (input === null) return fail(isPlainJsonTree(prematch) ?
+    'SOURCE_MATCH_REJECTED' : 'INVALID_SOURCE');
   const match = simulateM1V23TemporaryTreatment(
-    prematch, policy, halfTimeCommands, inPlayCommands);
+    input, policy, halfTimeCommands, inPlayCommands);
   if (!match.ok) return fail('SOURCE_MATCH_REJECTED');
-  return projectPhysicalExposure(prematch as M1PrematchInput, match);
+  return projectPhysicalExposure(input as M1PrematchInput, match);
 }
 
 /** Called only after the source simulator has replay-validated its own match. */
@@ -261,14 +272,26 @@ export function deriveM1V31CausalPhysicalExposure(
   prematch:unknown, policy:unknown, halfTimeCommands:unknown=[],
   inPlayCommands:unknown=[],
 ):M1V31CausalExposureRun {
-  if(!isPlainJsonTree(prematch)||!isPlainJsonTree(policy)||
+  try {
+    if (Array.isArray(halfTimeCommands) && halfTimeCommands.length > 10) {
+      return {ok:false,error:'INVALID_HALF_TIME_COMMANDS'};
+    }
+    if (Array.isArray(inPlayCommands) && inPlayCommands.length > 10) {
+      return {ok:false,error:'INVALID_INPLAY_COMMANDS'};
+    }
+  } catch {
+    return {ok:false,error:'INVALID_SOURCE'};
+  }
+  if(!isPlainJsonTree(policy)||
       !isPlainJsonTree(halfTimeCommands)||
       !isPlainJsonTree(inPlayCommands))return {ok:false,error:'INVALID_SOURCE'};
+  const input=snapshotPlainJson(prematch,10_000_000);
+  if(input===null)return {ok:false,error:'INVALID_SOURCE'};
   const source=simulateM1V29CausalMedical(
-    prematch,policy,halfTimeCommands,inPlayCommands);
+    input,policy,halfTimeCommands,inPlayCommands);
   if(!source.ok)return {ok:false,error:source.error};
   const projected=projectPhysicalExposure(
-    prematch as M1PrematchInput,source.source);
+    input as M1PrematchInput,source.source);
   if(!projected.ok)return projected;
   return {
     ok:true,schemaVersion:M1_V31_CAUSAL_EXPOSURE_SCHEMA,

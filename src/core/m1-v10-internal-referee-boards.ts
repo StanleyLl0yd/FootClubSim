@@ -1,5 +1,5 @@
 import { sameCanonicalValue } from './canonical-value.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isArrayWithinLimit, isPlainJsonTree } from './plain-json-tree.js';
 import { simulateM1V8MedicalPhases } from './m1-v8-medical-phases.js';
 import { simulateM1V9GoalRestartSubstitutions }
   from './m1-v9-goal-restart-referee.js';
@@ -86,6 +86,7 @@ export function simulateM1V10WithInternalGoalBoards(
   prematch: unknown, policy: unknown, plannedCommands: unknown = [],
   refereeDecisions: unknown = [], medicalActions: unknown = [],
 ): M1V10InternalRefereeResult {
+  if (!isArrayWithinLimit(plannedCommands, 212)) return fail('INVALID_SOURCE');
   const snap = snapshotAll([
     prematch, policy, plannedCommands, refereeDecisions, medicalActions,
   ]);

@@ -75,6 +75,13 @@ const isAction = (v: unknown): v is Record<string, unknown> =>
 export function simulateM1V20InternalReferee(
   prematch: unknown, policy: unknown, halfTimeCommands: unknown = [],
 ): M1V20InternalRefereeRun {
+  try {
+    if (Array.isArray(halfTimeCommands) && halfTimeCommands.length > 10) {
+      return fail('INVALID_HALF_TIME_COMMANDS');
+    }
+  } catch {
+    return fail('INVALID_SOURCE');
+  }
   if (!isPlainJsonTree(prematch) || !isPlainJsonTree(policy) ||
       !isPlainJsonTree(halfTimeCommands)) {
     return fail('INVALID_SOURCE');

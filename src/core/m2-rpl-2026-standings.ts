@@ -1,4 +1,5 @@
 import {isStableId} from './identifiers.js';
+import {hasExactDataKeys,isDenseDataArray} from './exact-data-shape.js';
 
 /**
  * Isolated, read-only Article 18 research adapter for the future M2 pack.
@@ -35,7 +36,7 @@ const fail=(error:Extract<M2RplStandingResult,{ok:false}>['error']):
   M2RplStandingResult=>({ok:false,error});
 function exactMap(value:unknown,ids:readonly string[],
   min:number,max:number,unique=false):Map<string,number>|null{
-  if(!record(value)||Object.keys(value).length!==ids.length)return null;
+  if(!record(value)||!hasExactDataKeys(value,ids))return null;
   const out=new Map<string,number>();
   for(const id of ids){
     const n=value[id];
@@ -62,11 +63,13 @@ const compare=(a:readonly number[],b:readonly number[])=>{
 export function deriveM2Rpl2026ResearchStandings(
   raw:unknown,
 ):M2RplStandingResult{
-  if(!record(raw)||(raw.phase!=='current'&&raw.phase!=='final')||
-     !Array.isArray(raw.clubIds)||raw.clubIds.length!==16||
+  if(!record(raw)||!hasExactDataKeys(raw,Object.keys(raw))||
+     !['phase','clubIds','played'].every(key=>Object.hasOwn(raw,key))||
+     (raw.phase!=='current'&&raw.phase!=='final')||
+     !isDenseDataArray(raw.clubIds,16)||raw.clubIds.length!==16||
      !raw.clubIds.every((x:unknown)=>typeof x==='string'&&isStableId(x))||
      new Set(raw.clubIds).size!==16||
-     !Array.isArray(raw.played)||raw.played.length>240)
+     !isDenseDataArray(raw.played,240))
     return fail('INVALID_INPUT');
   const input=raw as unknown as Input;
   const phase=input.phase;
@@ -81,7 +84,8 @@ export function deriveM2Rpl2026ResearchStandings(
   const byId=new Map(ids.map(id=>[id,empty(id)]));
   const knownFixtures=new Set<string>(),directed=new Set<string>();
   for(const candidate of input.played){
-    if(!record(candidate)||Object.keys(candidate).length!==5||
+    if(!record(candidate)||!hasExactDataKeys(candidate,
+         ['fixtureId','homeClubId','awayClubId','homeGoals','awayGoals'])||
        typeof candidate.fixtureId!=='string'||
        !isStableId(candidate.fixtureId)||
        typeof candidate.homeClubId!=='string'||

@@ -212,3 +212,16 @@ test('untrusted getter/cycle and bad prematch cannot construct player exposure',
   cyclic.own = cyclic;
   bad(simulate(cyclic,policy),'INVALID_SOURCE');
 });
+
+test('physical exposure uses the prematch snapshot consumed by source replay', () => {
+  const {seed, r} = anyAccepted();
+  let reads = 0;
+  const input = new Proxy(prematch(seed), {
+    get(target, key, receiver) {
+      if (key === 'fixture' && ++reads > 1) throw new Error('second read');
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  assert.deepEqual(simulate(input, policy), r);
+  assert.equal(reads, 1);
+});

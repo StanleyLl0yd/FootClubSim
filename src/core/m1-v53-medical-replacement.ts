@@ -1,5 +1,8 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { isPlainJsonTree } from './plain-json-tree.js';
+import { M1_CLOCK_MAX_EVENTS } from './m1-clock.js';
+import { M1_V6_MAX_COMMANDS } from './m1-phases-v6.js';
+import { M1_V7_MAX_DECISIONS } from './m1-v7-adjudications.js';
 import { simulateM1V53OffFieldSubstitutionSource,
   type M1V8Result, type M1V8Error }
   from './m1-v8-medical-phases.js';
@@ -45,17 +48,27 @@ export function simulateM1V53MedicalReplacement(
   prematch:unknown,policy:unknown,plannedCommands:unknown,
   trustedDecisions:unknown,medicalActions:unknown,
 ):M1V53MedicalReplacementResult {
+  try {
+    if (prematch === null || typeof prematch !== 'object' ||
+        Array.isArray(prematch) ||
+        policy === null || typeof policy !== 'object' ||
+        Array.isArray(policy) ||
+        !Array.isArray(plannedCommands) ||
+        !Array.isArray(trustedDecisions) ||
+        !Array.isArray(medicalActions)) {
+      return {ok:false,error:'INVALID_INPUT'};
+    }
+    // Match downstream limits before recursively inspecting source rows.
+    if (plannedCommands.length>M1_V6_MAX_COMMANDS ||
+        trustedDecisions.length>M1_V7_MAX_DECISIONS) {
+      return {ok:false,error:'SOURCE_MATCH_REJECTED',sourceError:'INVALID_MATCH_SOURCE'};
+    }
+    if (medicalActions.length>M1_CLOCK_MAX_EVENTS*2) {
+      return {ok:false,error:'SOURCE_MATCH_REJECTED',sourceError:'INVALID_MEDICAL_SCHEDULE'};
+    }
+  } catch { return {ok:false,error:'INVALID_INPUT'}; }
   if (![prematch,policy,plannedCommands,trustedDecisions,medicalActions]
-    .every(isPlainJsonTree) ||
-      prematch === null || typeof prematch !== 'object' ||
-      Array.isArray(prematch) ||
-      policy === null || typeof policy !== 'object' ||
-      Array.isArray(policy) ||
-      !Array.isArray(plannedCommands) ||
-      !Array.isArray(trustedDecisions) ||
-      !Array.isArray(medicalActions)) {
-    return {ok:false,error:'INVALID_INPUT'};
-  }
+    .every(isPlainJsonTree)) return {ok:false,error:'INVALID_INPUT'};
   const source=simulateM1V53OffFieldSubstitutionSource(
     prematch,policy,plannedCommands,trustedDecisions,medicalActions);
   if (!source.ok) {

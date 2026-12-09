@@ -1,4 +1,5 @@
 import {isStableId} from './identifiers.js';
+import {hasExactDataKeys,isDenseDataArray} from './exact-data-shape.js';
 
 /** Source-bounded 2026/27 Article 5.8/5.8.1 arithmetic checks only.
  * Caller-declared facts are NOT authenticated federation registrations. */
@@ -51,8 +52,7 @@ function validDate(v:unknown):v is string{
   return parsed.toISOString().slice(0,10)===v;
 }
 function isPlayer(value:unknown):value is M2RegistrationPlayer{
-  if(!rec(value)||Object.keys(value).length!==keys.length||
-     !keys.every(k=>Object.hasOwn(value,k))||
+  if(!rec(value)||!hasExactDataKeys(value,keys)||
      !isStableId(value.personId)||
      (value.list!=='3A'&&value.list!=='3B'&&value.list!=='3C')||
      (value.position!=='GK'&&value.position!=='outfield')||
@@ -71,7 +71,7 @@ function isPlayer(value:unknown):value is M2RegistrationPlayer{
   return true;
 }
 function players(raw:unknown):readonly M2RegistrationPlayer[]|null{
-  if(!Array.isArray(raw)||raw.length>105||!raw.every(isPlayer))return null;
+  if(!isDenseDataArray(raw,105)||!raw.every(isPlayer))return null;
   if(new Set(raw.map(p=>p.personId)).size!==raw.length)return null;
   return raw as readonly M2RegistrationPlayer[];
 }
@@ -81,8 +81,8 @@ function players(raw:unknown):readonly M2RegistrationPlayer[]|null{
 export function inspectM2Rpl2026RegistrationLimits(
   input:unknown,
 ):M2RegistrationLimitResult{
-  if(!rec(input)||Object.keys(input).length!==1||
-     !Object.hasOwn(input,'players'))return {ok:false,error:'INVALID_INPUT'};
+  if(!rec(input)||!hasExactDataKeys(input,['players']))
+    return {ok:false,error:'INVALID_INPUT'};
   const all=players(input.players);
   if(!all)return {ok:false,error:'INVALID_INPUT'};
   const a=all.filter(p=>p.list==='3A');
@@ -139,11 +139,10 @@ export function inspectM2Rpl2026RegistrationLimits(
 export function inspectM2Rpl2026OnFieldLimit(
   input:unknown,
 ):M2OnFieldResult{
-  if(!rec(input)||Object.keys(input).length!==2||
-     !Object.hasOwn(input,'players')||!Object.hasOwn(input,'starters'))
+  if(!rec(input)||!hasExactDataKeys(input,['players','starters']))
     return {ok:false,error:'INVALID_INPUT'};
   const all=players(input.players);
-  if(!all||!Array.isArray(input.starters)||input.starters.length!==11||
+  if(!all||!isDenseDataArray(input.starters,11)||input.starters.length!==11||
      !input.starters.every(isStableId)||
      new Set(input.starters).size!==11)
     return {ok:false,error:'INVALID_INPUT'};

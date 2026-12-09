@@ -144,3 +144,16 @@ test('no substitutions still reuses original v8 RNG and all goal timestamps', ()
     e.outcome === 'goal' && e.elapsedSeconds < 5399);
   assert.equal(selected.restartEvidence.length, goals.length);
 });
+
+test('oversized command streams reject before recursive source inspection', () => {
+  let visits = 0;
+  const commands = Array.from({length: 213}, () => ({}));
+  commands[0] = new Proxy({}, {
+    ownKeys(target) { visits++; return Reflect.ownKeys(target); },
+  });
+  assert.equal(run(commands, []).error, 'INVALID_COMMANDS');
+  assert.equal(visits, 0);
+  const revoked = Proxy.revocable([], {});
+  revoked.revoke();
+  assert.equal(run(revoked.proxy, []).error, 'INVALID_COMMANDS');
+});

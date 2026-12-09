@@ -153,3 +153,36 @@ test('strict JSON source boundary rejects cycles/getters without executing them'
   failed(apply(career, empty(), [cycle]), 'INVALID_APPLY_COMMAND');
   failed(start({...career, revision: 999}), 'INVALID_INITIAL_CAREER');
 });
+
+test('v32 rejects accessor command headers and non-data batch envelopes', () => {
+  const cmd = request(fixtures[0], 0);
+  const journal = empty();
+  let reads = 0;
+  const poison = {...cmd};
+  Object.defineProperty(poison, 'commandId', {
+    enumerable: true, get() {reads++; return cmd.commandId;},
+  });
+  failed(apply(career, journal, [poison]), 'INVALID_APPLY_COMMAND');
+  const batch = [cmd];
+  Object.defineProperty(batch, 0, {
+    enumerable: true, get() {reads++; return cmd;},
+  });
+  failed(apply(career, journal, batch), 'INVALID_BATCH');
+  const iterator = [cmd];
+  iterator[Symbol.iterator] = function* () {reads++; yield cmd;};
+  failed(apply(career, journal, iterator), 'INVALID_BATCH');
+  const history = Array(241).fill(null);
+  Object.defineProperty(history, 0, {
+    enumerable: true, get() {reads++; return null;},
+  });
+  failed(validate(career, {...journal, revision: 241, results: history}),
+    'INVALID_JOURNAL');
+  assert.equal(reads, 0);
+  const initial = {...career};
+  Object.defineProperty(initial, 'catalog', {
+    enumerable: true, get() {reads++; return catalog;},
+  });
+  failed(start(initial), 'INVALID_INITIAL_CAREER');
+  failed(validate(initial, journal), 'INVALID_INITIAL_CAREER');
+  assert.equal(reads, 0);
+});

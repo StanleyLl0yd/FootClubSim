@@ -63,3 +63,24 @@ export function isPlainJsonItemArray(value: unknown, maxItems: number):
     return false;
   }
 }
+
+/** Check a top-level collection budget before recursive inspection or copying. */
+export function isArrayWithinLimit(value: unknown, maxItems: number):
+  value is readonly unknown[] {
+  try {
+    return Array.isArray(value) && value.length <= maxItems;
+  } catch {
+    return false;
+  }
+}
+
+/** Clone a strict JSON tree within an encoded UTF-16 code-unit limit. */
+export function snapshotPlainJson(value: unknown, maxCodeUnits: number): unknown | null {
+  if (!isPlainJsonTree(value)) return null;
+  try {
+    const encoded = JSON.stringify(value);
+    return encoded.length <= maxCodeUnits ? JSON.parse(encoded) as unknown : null;
+  } catch {
+    return null;
+  }
+}

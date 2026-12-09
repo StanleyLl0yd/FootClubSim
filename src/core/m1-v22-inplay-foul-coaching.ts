@@ -8,8 +8,8 @@ import { simulateM1V22RefereeMedicalFoulCoaching,
   type M1V22RefereeRun } from './m1-v22-referee-foul-coaching-source.js';
 
 /**
- * Isolated v20: internally generated cards/withdrawals AND bounded,
- * source-validated halftime manager changes share one v17/v8 match.
+ * Isolated v22: internally generated cards/withdrawals and bounded
+ * halftime or generated-foul coaching share one source v8 match.
  * No caller-supplied referee rulings, arbitrary in-play stoppages or
  * save migration. Rates remain explicitly uncalibrated.
  */
@@ -80,6 +80,16 @@ export function simulateM1V22FoulStoppageCoaching(
   prematch: unknown, policy: unknown, halfTimeCommands: unknown = [],
   inPlayCommands: unknown = [],
 ): M1V22CoachRun {
+  try {
+    if (Array.isArray(halfTimeCommands) && halfTimeCommands.length > 10) {
+      return fail('INVALID_HALF_TIME_COMMANDS');
+    }
+    if (Array.isArray(inPlayCommands) && inPlayCommands.length > 10) {
+      return fail('INVALID_INPLAY_COMMANDS');
+    }
+  } catch {
+    return fail('INVALID_SOURCE');
+  }
   if (!isPlainJsonTree(prematch) || !isPlainJsonTree(policy) ||
       !isPlainJsonTree(halfTimeCommands) ||
       !isPlainJsonTree(inPlayCommands)) {

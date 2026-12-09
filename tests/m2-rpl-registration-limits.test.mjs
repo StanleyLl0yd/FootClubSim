@@ -96,3 +96,21 @@ test('list and position must be primitive valid enums',()=>{
       {ok:false,error:'INVALID_INPUT'});
   }
 });
+
+test('registration rejects sparse arrays and accessor-backed facts before counting',()=>{
+  const all=base(), sparse=[...all];
+  sparse.length++;
+  const invalid={ok:false,error:'INVALID_INPUT'};
+  assert.deepEqual(audit({players:sparse}),invalid);
+  const starters=[all[0],...all.slice(2,12)].map(r=>r.personId);
+  delete starters[0];
+  assert.deepEqual(field({players:all,starters}),invalid);
+  let accessed=false;
+  const row={...all[0]};
+  Object.defineProperty(row,'legionnaire',{enumerable:true,get(){accessed=true;return false;}});
+  assert.deepEqual(audit({players:[row,...all.slice(1)]}),invalid);
+  const input={players:all};
+  Object.defineProperty(input,'players',{enumerable:true,get(){accessed=true;return all;}});
+  assert.deepEqual(audit(input),invalid);
+  assert.equal(accessed,false);
+});

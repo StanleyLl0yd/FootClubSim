@@ -306,3 +306,18 @@ test('CAS detects corruption before stale revision and never commits invalid bat
     assert.deepEqual(entries.get(career.careerId), damaged);
   });
 });
+
+test('v26 persisted CAS rejects accessor requests without executing or writing', async () => {
+  await withStorage(async () => {
+    const before = await createM1V26PersistedJournal(career.careerId);
+    const cmd = matchRequest(fixtures[0], 0, 'hostile-cas');
+    let reads = 0;
+    Object.defineProperty(cmd, 'commandId', {
+      enumerable: true, get() { reads++; return 'hostile-cas'; },
+    });
+    await assert.rejects(commitM1V26PersistedBatch(career.careerId, 0, [cmd]),
+      { code: 'DOMAIN_REJECTED', domainError: 'INVALID_APPLY_COMMAND' });
+    assert.equal(reads, 0);
+    assert.deepEqual(await loadM1V26PersistedJournal(career.careerId), before);
+  });
+});

@@ -607,7 +607,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       unknown:rows.filter(row=>row.dataset.rosterStatus==='unknown').length,
       reasons:rows.filter(row=>row.dataset.rosterStatus==='blocked').every(row=>
         row.querySelectorAll('.season-roster-holds li').length>0),
-      summary:document.querySelector('.season-availability-summary').textContent.trim()};
+      summary:document.querySelector('.season-availability-summary').textContent.trim(),
+      dashboardUnavailable:document.querySelector('.club-inbox [data-unavailable]')?.dataset.unavailable??null};
   });
   const checkAvailability = async () => {
     const all=await availabilitySnapshot();
@@ -616,6 +617,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     assert.equal(all.clear+all.blocked,all.total);
     assert.ok(all.reasons,'Every blocked player must explain the restriction');
     assert.ok(all.summary.includes('Не смогут сыграть: '+all.blocked+'.'));
+    assert.equal(all.dashboardUnavailable,String(all.blocked),
+      'Dashboard and roster must share the same verified availability');
     await setValue('#season-roster-availability','blocked');
     const blocked=await availabilitySnapshot();
     assert.equal(blocked.total,all.blocked,'Blocked-only filter');

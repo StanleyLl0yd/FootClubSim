@@ -33,7 +33,7 @@ import {deriveM2PlayableStandings,type M2StandingZone,type M2PlayableStanding}
 import {planM1V188NextOwnMatch,resolveM1V188CalendarPolicy}
   from '../core/m1-v188-season-navigation.js';
 import type {M1PrematchInput} from '../core/m1-clock.js';
-import {inspectM1V188LeagueCalendar,prepareM1V188LeagueMatch,inspectM2StaffPrematch,
+import {inspectM1V188FictionalHolds,inspectM1V188LeagueCalendar,prepareM1V188LeagueMatch,inspectM2StaffPrematch,
   type M1V188Journal,type M1V188Proposal,type M1V188ManagedXI}
   from '../core/m1-v188-league-source-journal.js';
 import type {M1V105Run} from '../core/m1-v105-special-goal-chronology.js';
@@ -183,6 +183,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   // The loaded v188 journal is already source-validated by its store.
   // Readiness is a fictional per-fixture workload estimate, not medical
   // clearance and never a mutation of a persisted player attribute.
+  const availabilityInspection=useMemo(()=>journal?
+    inspectM1V188FictionalHolds(career,journal):null,[career,journal]);
   const readiness=useMemo(()=>journal?
     inspectM1V188ClubCondition(career,journal.entries,
       career.selectedClubId):null,[career,journal]);
@@ -840,6 +842,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     return {id:fixture.id,round:fixture.round,mine,theirs,
       outcome:mine>theirs?'win':mine===theirs?'draw':'loss'};
   });
+  const unavailableIds=new Set(availabilityInspection?.ok?
+    availabilityInspection.holds.filter(hold=>hold.clubId===career.selectedClubId&&
+      hold.remainingOwnFixtures!==0).map(hold=>hold.playerId):[]);
+  const dashboardUnavailable=ownNext&&journal&&xiClub&&availabilityInspection?.ok&&
+    availabilityInspection.journalRevision===journal.revision?
+    xiClub.registeredPlayerIds.filter(id=>unavailableIds.has(id)).length:null;
   const continueLabel=halfTime?'Матч приостановлен':
     preview?'Результат ожидает подтверждения':
     advancing?'Рассчитываются матчи других клубов':
@@ -971,9 +979,13 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         <section className="club-dashboard-card club-inbox" aria-label="События клуба">
           <h3>События клуба</h3>
           <p>{continueLabel}</p>
-          <p className="subtle">{ownNext?
-            'Тур '+ownNext.round+' · проверьте доступность футболистов и тактику.':
-            'Все матчи клуба сыграны.'}</p>
+          <p className="subtle" data-unavailable={dashboardUnavailable??undefined}>
+            {ownNext?dashboardUnavailable===null?
+              'Не удалось подтвердить ограничения состава.':
+              dashboardUnavailable===0?'Нет индивидуальных ограничений к ближайшему матчу.':
+              'Пропускают ближайший матч: '+dashboardUnavailable+'.':
+              'Все матчи клуба сыграны.'}
+          </p>
           <button type="button" className="secondary-button"
             onClick={()=>goToSection('squad')}>Проверить состав команды</button>
         </section>
@@ -1728,7 +1740,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         </section>
         </section>
         <M1ClubOverview career={career} journal={journal} fixtures={fixtures}
-          conditionById={readinessById}
+          conditionById={readinessById} inspection={availabilityInspection}
           scorerRows={scorers?.rows??null}/>
       </>}
     </div>

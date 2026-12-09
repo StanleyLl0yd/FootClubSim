@@ -1,8 +1,7 @@
-import {useMemo,useState} from 'react';
+import {useState} from 'react';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
-import {inspectM1V188FictionalHolds,type M1V188Journal,
-  type M1V188FictionalHold} from '../core/m1-v188-league-source-journal.js';
+import type {M1V188Journal,M1V188FictionalHold,M1V188HoldInspection} from '../core/m1-v188-league-source-journal.js';
 import type {Position} from '../core/model.js';
 import {m1V2PositionGroup} from '../core/m1-v2-formation-fit.js';
 import type {M1V188ScorerRow} from '../core/m1-v188-scorers.js';
@@ -30,20 +29,19 @@ const HOLD_LABELS:Readonly<Record<M1V188FictionalHold['reason'],string>>={
 };
 
 export function M1ClubOverview({
-  career,journal,fixtures,conditionById,scorerRows,
+  career,journal,fixtures,conditionById,scorerRows,inspection,
 }:{
   readonly career:InitialCareerSave;
   readonly journal:M1V188Journal;
   readonly fixtures:readonly Fixture[];
   readonly conditionById:ReadonlyMap<string,number>;
   readonly scorerRows:readonly M1V188ScorerRow[]|null;
+  readonly inspection:M1V188HoldInspection|null;
 }){
   const [rosterSearch,setRosterSearch]=useState('');
   const [rosterGroup,setRosterGroup]=useState('all');
   const [rosterSort,setRosterSort]=useState('default');
   const [rosterAvailability,setRosterAvailability]=useState('all');
-  const inspection=useMemo(()=>inspectM1V188FictionalHolds(career,journal),
-    [career,journal]);
   const team=career.catalog.clubs.find(
     club=>club.id===career.selectedClubId);
   if(!team||journal.careerId!==career.careerId||
@@ -56,10 +54,10 @@ export function M1ClubOverview({
     [club.id,club.displayName]));
   const nextOwn=fixtures.slice(journal.revision).find(f=>
     f.homeClubId===team.id||f.awayClubId===team.id);
-  const availabilityKnown=Boolean(nextOwn&&inspection.ok&&
+  const availabilityKnown=Boolean(nextOwn&&inspection?.ok&&
     inspection.journalRevision===journal.revision);
   const holdsById=new Map<string,M1V188FictionalHold[]>();
-  if(availabilityKnown&&inspection.ok){
+  if(availabilityKnown&&inspection?.ok){
     for(const hold of inspection.holds){
       if(hold.clubId!==team.id||hold.remainingOwnFixtures===0)continue;
       const existing=holdsById.get(hold.playerId)??[];

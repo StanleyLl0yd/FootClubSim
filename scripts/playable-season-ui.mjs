@@ -404,6 +404,9 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
 
   const started = Date.now();
   await waitPage('Создайте тренера, выберите клуб');
+  assert.equal(await evaluate('document.querySelector(".masthead .edition").textContent.trim()'),
+    'Игровая сборка · M2');
+  assert.equal(await evaluate('document.querySelector(".hero-features").children.length'),4);
   assert.equal(await evaluate('document.querySelector("#club-select").disabled'), true);
   assert.deepEqual(await run(() => ({
     selected:document.querySelector('.workspace-tabs [aria-selected="true"]')?.textContent.trim(),

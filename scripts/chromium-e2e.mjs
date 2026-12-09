@@ -938,11 +938,13 @@ async function run() {
         JSON.stringify(managerOverview).slice(0,400));
     const openingRosterScorers=await evaluate(`(() => {
       const rows=[...document.querySelectorAll('.season-squad tbody tr')];
-      return rows.length>0&&rows.every(row=>{
-        const cells=[...row.querySelectorAll('td')];
-        return cells.length===9&&cells[7]?.textContent.trim()==='0'&&
-          cells[8]?.textContent.trim()==='0';
-      });
+      const headers=[...document.querySelectorAll('.season-squad thead th')];
+      const goals=headers.findIndex(node=>node.title==='Голы в сыгранных матчах');
+      const penalties=headers.findIndex(node=>node.title==='Голы с пенальти');
+      return goals>=0&&penalties>=0&&goals!==penalties&&rows.length>0&&
+        rows.every(row=>row.cells.length===headers.length&&
+          row.cells[goals]?.textContent.trim()==='0'&&
+          row.cells[penalties]?.textContent.trim()==='0');
     })()`);
     if(!openingRosterScorers)
       throw new Error('Opening squad leaked future goals');
@@ -979,8 +981,10 @@ async function run() {
       input.dispatchEvent(new Event('input',{bubbles:true}));
     })()`);
     await until(async()=>evaluate(
-      "document.querySelector('.season-squad tbody td[colspan=\"10\"]')"+
-        "?.textContent.includes('не найдены')"),
+      "(() => { const table=document.querySelector('.season-squad'); "+
+        "const cell=table?.querySelector('tbody td[colspan]'); "+
+        "return !!cell&&cell.colSpan===table.querySelectorAll('thead th').length&&"+
+        "cell.textContent.includes('не найдены'); })()"),
     'empty squad search is explicit');
     await evaluate(`(() => {
       const input=document.querySelector('#season-roster-search');
@@ -1004,8 +1008,11 @@ async function run() {
     await until(async()=>evaluate(`(() => {
       const control=document.querySelector('#season-roster-sort');
       const rows=[...document.querySelectorAll('.season-squad tbody tr')];
-      return control?.value==='goals'&&rows.length===${rosterCount}&&
-        rows.every(row=>row.querySelectorAll('td')[7]?.textContent==='0');
+      const headers=[...document.querySelectorAll('.season-squad thead th')];
+      const goals=headers.findIndex(node=>node.title==='Голы в сыгранных матчах');
+      return goals>=0&&control?.value==='goals'&&rows.length===${rosterCount}&&
+        rows.every(row=>row.cells.length===headers.length&&
+          row.cells[goals]?.textContent.trim()==='0');
     })()`),'source-backed goal sort on unplayed season');
     await evaluate(`(() => {
       const control=document.querySelector('#season-roster-sort');

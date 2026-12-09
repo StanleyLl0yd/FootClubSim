@@ -52,8 +52,10 @@ export function parseFootbolnoCsv(source,expectedColumns,maxRows){
     if(row.length>32)throw Error('TOO_MANY_COLUMNS');
   }
   function pushRow(){
-    if(row.length===1&&row[0]===''&&rows.length===0)return;
-    if(row.length===0||row.every(x=>x===''))return;
+    if(row.length===0||row.every(x=>x==='')){
+      row.length=0;
+      return;
+    }
     rows.push(row.splice(0));
     if(rows.length>maxRows+1)throw Error('EXCESSIVE_CSV_ROWS');
   }

@@ -1,5 +1,7 @@
 # M1 P3 v75: same-revision source-gated precommit path
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 This is a new **opt-in in-process** higher-level entry point for
 the v63 modelled medical withdrawal gate plus v58 both-club source
 discipline check, followed by an atomic one-match v32 source-journal

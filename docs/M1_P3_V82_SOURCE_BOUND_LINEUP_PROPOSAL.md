@@ -1,5 +1,7 @@
 # M1 P3 v82: source-bound medical-hold lineup proposal
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 v63 denies any XI or bench that names a still-unresolved modelled
 permanent-withdrawal participant. In the v80 clickable M1 prototype,
 fixed default lineups therefore cannot advance once any named player

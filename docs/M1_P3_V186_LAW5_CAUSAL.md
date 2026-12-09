@@ -1,5 +1,7 @@
 # M1 P3-2: source-bound 2026/27 Law 5 physical-foul exception
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 This is **partial integrated playable-engine evidence**, not medical
 diagnosis, external referee authority, clinical clearance or full P3-2
 acceptance. The existing v184 match source is unchanged in its persisted

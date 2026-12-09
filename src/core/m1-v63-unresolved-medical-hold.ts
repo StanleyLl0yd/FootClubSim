@@ -1,12 +1,12 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {generateDoubleRoundRobin} from './fixtures.js';
-import {isPlainJsonTree} from './plain-json-tree.js';
+import {isPlainJsonTree,snapshotPlainJson} from './plain-json-tree.js';
 import {startM1Clock, type M1PrematchInput} from './m1-clock.js';
 import {validateM1V32ExposureJournal} from './m1-v32-causal-medical-journal.js';
 import {simulateM1V58TwoClubDisciplineGatedFixture,
   type M1V58TwoClubGatedFixtureRun}
   from './m1-v58-two-club-discipline-fixture.js';
-import type {InitialCareerSave} from './save.js';
+import {readM1JournalInitialCareer} from './m1-result-journal.js';
 
 /**
  * An unresolved, fully source-replayed *modelled withdrawal* is not a
@@ -70,13 +70,16 @@ export function simulateM1V63UnresolvedMedicalHoldFixture(
       !isPlainJsonTree(inPlayCommands)||
       !Array.isArray(halfTimeCommands)||
       !Array.isArray(inPlayCommands))return fail('INVALID_INPUT');
-  const checked=validateM1V32ExposureJournal(initial,journal);
+  const original=readM1JournalInitialCareer(initial);
+  if(!original)return fail('INVALID_INITIAL_OR_JOURNAL');
+  const checked=validateM1V32ExposureJournal(original,journal);
   if(!checked.ok)return fail('INVALID_INITIAL_OR_JOURNAL');
-  const prematchGate=startM1Clock(prematch);
+  const snapshot=snapshotPlainJson(prematch,10_000_000);
+  const prematchGate=startM1Clock(snapshot);
   if(!prematchGate.ok||
-      !sameCanonicalValue((initial as InitialCareerSave).catalog,
-        (prematch as M1PrematchInput).catalog))return fail('INVALID_PREMATCH');
-  const input=prematch as M1PrematchInput;
+      !sameCanonicalValue(original.catalog,
+        (snapshot as M1PrematchInput).catalog))return fail('INVALID_PREMATCH');
+  const input=snapshot as M1PrematchInput;
   const clubs=new Set([input.fixture.homeClubId,input.fixture.awayClubId]);
   const fixtures=generateDoubleRoundRobin(input.catalog.clubs.map(c=>c.id))
     .flatMap(x=>x.fixtures);
@@ -139,7 +142,7 @@ export function simulateM1V63UnresolvedMedicalHoldFixture(
   // Only now generate a match. The pre-existing v58 discipline gate still
   // checks both clubs' complete prior fixtures, sanctions and full replay.
   const result=simulateM1V58TwoClubDisciplineGatedFixture(
-    initial,journal,prematch,policy,halfTimeCommands,inPlayCommands);
+    original,checked.journal,input,policy,halfTimeCommands,inPlayCommands);
   if(!result.ok)return fail('DISCIPLINE_OR_MATCH_DENIED',{
     underlyingError:result.error,
   });

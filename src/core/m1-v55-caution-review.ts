@@ -4,7 +4,7 @@ import {isPlainJsonTree} from './plain-json-tree.js';
 import {validateM1V32ExposureJournal,
   type M1V32JournalError, type M1V32AppliedFixture}
   from './m1-v32-causal-medical-journal.js';
-import type {InitialCareerSave} from './save.js';
+import {readM1JournalInitialCareer} from './m1-result-journal.js';
 
 /**
  * In-game cards from replay-verified synthetic fixtures. Count yellow-card
@@ -79,10 +79,12 @@ const key=(club:string,player:string):string=>
 export function deriveM1V55CautionReview(
   initial:unknown,journal:unknown,
 ):M1V55CautionReviewRun {
-  const checked=validateM1V32ExposureJournal(initial,journal);
+  const original=readM1JournalInitialCareer(initial);
+  if(!original)return {ok:false,error:'INVALID_INITIAL_CAREER'};
+  const checked=validateM1V32ExposureJournal(original,journal);
   if(!checked.ok)return {ok:false,error:checked.error};
   const safe=checked.journal;
-  const catalog=(initial as InitialCareerSave).catalog;
+  const catalog=original.catalog;
   const fixtures=generateDoubleRoundRobin(
     catalog.clubs.map(c=>c.id)).flatMap(r=>r.fixtures);
   const byTeam=new Map<string,CautionFixture[]>();

@@ -1,10 +1,10 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { M1_CLOCK_END_SECONDS, M1_CLOCK_STEP_SECONDS } from './m1-clock.js';
 import { simulateM1V8MedicalPhases } from './m1-v8-medical-phases.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isArrayWithinLimit, isPlainJsonTree, snapshotPlainJson } from './plain-json-tree.js';
 
 /**
- * Isolated v17: goals, halftime, ordinary treatment and asserted
+ * Isolated v22: goals, halftime, ordinary treatment and asserted
  * referee/withdrawal events use ONE v8 shot/RNG/physical-roster replay.
  * Claimed origin strings are NOT authentication. Old saves stay unchanged.
  */
@@ -74,13 +74,6 @@ const record=(v:unknown):v is Record<string,unknown>=>
 const sorted=(v:Iterable<string>):string[]=>[...v].sort();
 const interval=(v:unknown,max:number):v is number=>
   typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=max;
-function clone(value:unknown,max:number):unknown|null{
-  if(!isPlainJsonTree(value))return null;
-  try{
-    const encoded=JSON.stringify(value);
-    return encoded.length<=max?JSON.parse(encoded) as unknown:null;
-  }catch{return null;}
-}
 type Side='home'|'away';
 interface Change {
   readonly side:Side;
@@ -111,11 +104,14 @@ export function simulateM1V22RefereeMedicalFoulCoaching(
       !interval(halfTimeWallSeconds,900)||
       !interval(foulPauseWallSeconds,120)||
       foulPauseWallSeconds===0)return fail('INVALID_INTERVAL');
-  const input=clone(prematch,10_000_000);
-  const control=clone(policy,128_000);
-  const raw=clone(commands,1_000_000);
-  const medical=clone(medicalActions,1_000_000);
-  const authorized=clone(foulStopSeconds,1024);
+  if(!isArrayWithinLimit(foulStopSeconds,18))return fail('UNSUPPORTED_COMMAND');
+  if(!isArrayWithinLimit(commands,74)||
+      !isArrayWithinLimit(medicalActions,36))return fail('INVALID_SOURCE');
+  const input=snapshotPlainJson(prematch,10_000_000);
+  const control=snapshotPlainJson(policy,128_000);
+  const raw=snapshotPlainJson(commands,1_000_000);
+  const medical=snapshotPlainJson(medicalActions,1_000_000);
+  const authorized=snapshotPlainJson(foulStopSeconds,1024);
   if(!Array.isArray(authorized)||authorized.length>18||
       authorized.some(x=>!clockStep(x))||
       new Set(authorized).size!==authorized.length){

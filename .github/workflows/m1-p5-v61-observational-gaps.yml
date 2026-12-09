@@ -35,15 +35,18 @@ jobs:
           set -euo pipefail
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
-          curl --fail --location --silent --show-error --max-time 60 \
+          curl --fail --location --silent --show-error \
+            --proto '=https' --proto-redir '=https' --max-time 60 \
             --max-filesize 2000000 --retry 2 \
             'https://footbolno.ru/data/league/235-matches.csv' \
             --output "$tmp/matches.csv"
-          curl --fail --location --silent --show-error --max-time 60 \
+          curl --fail --location --silent --show-error \
+            --proto '=https' --proto-redir '=https' --max-time 60 \
             --max-filesize 20000000 --retry 2 \
             'https://footbolno.ru/data/bundles/all-events.csv.gz' \
             --output "$tmp/events.csv.gz"
-          curl --fail --location --silent --show-error --max-time 60 \
+          curl --fail --location --silent --show-error \
+            --proto '=https' --proto-redir '=https' --max-time 60 \
             --max-filesize 131072 --retry 2 \
             'https://raw.githubusercontent.com/openfootball/europe/63df627f3c87ce71708f016522ea236cf74332c3/russia/2023-24_ru1.txt' \
             --output "$tmp/openfootball.txt"

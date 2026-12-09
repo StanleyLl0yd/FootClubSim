@@ -157,3 +157,17 @@ test('v109 pins the trusted M0 snapshot across asynchronous replay',async()=>{
   assert.equal(loaded.ok,true,JSON.stringify(loaded).slice(0,200));
   assert.deepEqual(loaded.journal,appended.journal);
 });
+
+test('v109 rejects oversized journal entries before recursive inspection',async()=>{
+  let inspected=false;
+  const entries=Array(241).fill(null);
+  entries[0]=new Proxy({}, {ownKeys(){inspected=true;return [];}});
+  const journal={...start(initial,'research-key').journal,entries,revision:241};
+  assert.deepEqual(await validate(initial,keys.publicKey,'research-key',journal),
+    {ok:false,error:'INVALID_JOURNAL'});
+  assert.equal(inspected,false);
+  Object.defineProperty(journal,'entries',{enumerable:true,get(){inspected=true;return [];}});
+  assert.deepEqual(await validate(initial,keys.publicKey,'research-key',journal),
+    {ok:false,error:'INVALID_JOURNAL'});
+  assert.equal(inspected,false);
+});

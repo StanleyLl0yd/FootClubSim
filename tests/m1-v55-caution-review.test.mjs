@@ -332,3 +332,24 @@ test('v56 forged journal and invalid prematch fail before any eligibility claim'
     {ok:false,error:'INVALID_INITIAL_OR_JOURNAL'});
   assert.equal(reads,0);
 });
+
+test('v55 and v56 never evaluate accessor initial or prematch fields',()=>{
+  const journal=accepted(start(career));
+  const p=prematch(schedule[0],1);
+  let reads=0;
+  const initial={...career};
+  Object.defineProperty(initial,'catalog',{
+    enumerable:true,get(){reads++;return catalog;},
+  });
+  assert.deepEqual(derive(initial,journal),
+    {ok:false,error:'INVALID_INITIAL_CAREER'});
+  assert.deepEqual(admit(initial,journal,p,teamId),
+    {ok:false,error:'INVALID_INITIAL_OR_JOURNAL'});
+  const hostile={...p};
+  Object.defineProperty(hostile,'fixture',{
+    enumerable:true,get(){reads++;return p.fixture;},
+  });
+  assert.deepEqual(admit(career,journal,hostile,teamId),
+    {ok:false,error:'INVALID_PREMATCH'});
+  assert.equal(reads,0);
+});

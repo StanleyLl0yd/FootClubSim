@@ -140,3 +140,16 @@ test('tampered event/clock/XI/source outcome cannot validate by replay',()=>{
     source(),policy,commands,900,malicious),false);
   assert.equal(calls,0);
 });
+
+test('oversized command streams reject before recursive source inspection', () => {
+  let visits = 0;
+  const commands = Array.from({length: 11}, () => ({}));
+  commands[0] = new Proxy({}, {
+    ownKeys(target) { visits++; return Reflect.ownKeys(target); },
+  });
+  assert.equal(run(commands).error, 'INVALID_SOURCE');
+  assert.equal(visits, 0);
+  const revoked = Proxy.revocable([], {});
+  revoked.revoke();
+  assert.equal(run(revoked.proxy).error, 'INVALID_SOURCE');
+});

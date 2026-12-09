@@ -1,5 +1,5 @@
 import { isStableId } from './identifiers.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isPlainJsonTree, snapshotPlainJson } from './plain-json-tree.js';
 import { validateM1V26ExposureJournal }
   from './m1-v26-exposure-journal.js';
 import { inspectM1V25GeneratedFoulLaw5Evidence,
@@ -8,7 +8,7 @@ import { inspectM1V25GeneratedFoulLaw5Evidence,
 import { inspectM1V27NamedSubstituteFoulEvidence,
   type M1V27Law5BenchResult }
   from './m1-v27-law5-named-substitute-evidence.js';
-import type { InitialCareerSave } from './save.js';
+import { readM1JournalInitialCareer } from './m1-result-journal.js';
 
 /**
  * v28 reads a fully replay-validated v26 career journal before inspecting
@@ -70,8 +70,11 @@ export function inspectM1V28JournalBoundLaw5Evidence(
       (expectedRevision as number) > 240 ||
       !isStableId(fixtureId) || !isStableId(incidentId) ||
       !isPlainJsonTree(claim)) return fail('INVALID_REVIEW_SCOPE');
+  const asserted = snapshotPlainJson(claim, 8192);
 
-  const validated = validateM1V26ExposureJournal(initial, journalCandidate);
+  const original = readM1JournalInitialCareer(initial);
+  if (!original) return fail('INVALID_INITIAL_CAREER');
+  const validated = validateM1V26ExposureJournal(original, journalCandidate);
   if (!validated.ok) {
     return fail(validated.error === 'INVALID_INITIAL_CAREER' ?
       'INVALID_INITIAL_CAREER' : 'INVALID_JOURNAL');
@@ -80,10 +83,9 @@ export function inspectM1V28JournalBoundLaw5Evidence(
   if (journal.revision !== expectedRevision) return fail('STALE_REVISION');
   const row = journal.results.find(r => r.fixtureId === fixtureId);
   if (!row) return fail('FIXTURE_NOT_FINALIZED');
-  const original = initial as InitialCareerSave;
   const prematch = {...row.source.prematch, catalog: original.catalog};
   const sourceArgs = [
-    prematch, row.source.policy, claim, incidentId,
+    prematch, row.source.policy, asserted, incidentId,
     row.source.halfTimeCommands, row.source.inPlayCommands,
   ] as const;
   const strict = inspectM1V25GeneratedFoulLaw5Evidence(...sourceArgs);

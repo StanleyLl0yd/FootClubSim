@@ -14,8 +14,8 @@ import {verifyM1V182UnifiedSourceClaim,
 import { generateDoubleRoundRobin } from './fixtures.js';
 import { isStableId } from './identifiers.js';
 import {deriveM1FixtureSeed} from './m1-fixture-seed.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
-import { startM1MatchResultJournal } from './m1-result-journal.js';
+import { isArrayWithinLimit, snapshotPlainJson } from './plain-json-tree.js';
+import { readM1JournalInitialCareer } from './m1-result-journal.js';
 import { simulateM1V105SpecialGoalChronology,
   type M1V105Run } from './m1-v105-special-goal-chronology.js';
 import type { InitialCareerSave } from './save.js';
@@ -78,8 +78,8 @@ export type M1V120Gate =
       browserIndexedDbCasCommitted:false;
       calibratedRealismAccepted:false}>;
 
-const MAX_JOURNAL_BYTES = 30_000_000;
-const MAX_SOURCE_BYTES = 500_000;
+const MAX_JOURNAL_CODE_UNITS = 30_000_000;
+const MAX_SOURCE_CODE_UNITS = 500_000;
 const JOURNAL_KEYS = ['schemaVersion','careerId','selectedClubId',
   'basePackId','basePackVersion','revision','entries'] as const;
 const ENTRY_KEYS = ['commandId','fixtureId','round','source','result'] as const;
@@ -94,16 +94,6 @@ const record = (v:unknown):v is Record<string,unknown> =>
 const exact = (v:Record<string,unknown>,keys:readonly string[]) =>
   Reflect.ownKeys(v).length===keys.length &&
     keys.every(k=>Object.hasOwn(v,k));
-function copy(v:unknown,maxBytes:number):unknown|null {
-  if (!isPlainJsonTree(v)) return null;
-  try {
-    const raw=JSON.stringify(v);
-    return raw.length<=maxBytes ? JSON.parse(raw) as unknown : null;
-  } catch { return null; }
-}
-function validatedInitial(v:unknown):v is InitialCareerSave {
-  return startM1MatchResultJournal(v).ok;
-}
 function controlledSchedule(initial:InitialCareerSave) {
   return generateDoubleRoundRobin(initial.catalog.clubs.map(c=>c.id))
     .flatMap(round=>round.fixtures)
@@ -135,6 +125,74 @@ function good(journal:M1V120Journal):M1V120Gate {
     sourceRefereeAuthenticated:false,
     browserIndexedDbCasCommitted:false,calibratedRealismAccepted:false};
 }
+/** Apply identical generated-source requirements on append and historical replay. */
+function sourceClaimValid(initial:InitialCareerSave,fixtureId:string,
+  commandId:string,source:M1V120Source):boolean {
+  const prematch=source.prematch;
+  if(commandId.startsWith('v122-ordinary-')&&
+      !canonicalOrdinarySeed(commandId,fixtureId,
+        prematch,initial.rngState,source.plannedCommands,
+        source.checkpointMedical,source.intraphaseMedical,
+        source.trustedDecisions))return false;
+  if(commandId.startsWith('v124-virtual-referee-')&&
+      (commandId!=='v124-virtual-referee-'+fixtureId||
+       source.checkpointMedical.length!==0||
+       source.intraphaseMedical.length!==0||
+       source.trustedDecisions.length!==0||
+       !verifyM1V124GeneratedSourceClaim(
+         prematch,source.policy,source.plannedCommands,
+         fixtureId,initial.rngState)))return false;
+  if(commandId.startsWith('v166-combined-')&&
+      (commandId!=='v166-combined-'+fixtureId||
+       source.checkpointMedical.length!==0||
+       source.intraphaseMedical.length!==0||
+       source.trustedDecisions.length!==0||
+       !verifyM1V166CombinedSourceClaim(prematch,source.policy,
+         source.plannedCommands,fixtureId,initial.selectedClubId,
+         initial.rngState)))return false;
+  if(commandId.startsWith('v180-ref-whistle-')&&
+      (commandId!=='v180-ref-whistle-'+fixtureId||
+       source.checkpointMedical.length!==0||
+       source.intraphaseMedical.length!==0||
+       source.trustedDecisions.length!==0||
+       !verifyM1V180RefereeStoppageSourceClaim(
+         prematch,source.policy,source.plannedCommands,
+         fixtureId,initial.selectedClubId,initial.rngState)))return false;
+  if(commandId.startsWith('v158-goal-multi-')&&
+      (commandId!=='v158-goal-multi-'+fixtureId||
+       source.checkpointMedical.length!==0||
+       source.intraphaseMedical.length!==0||
+       source.trustedDecisions.length!==0||
+       !verifyM1V158SourceClaim(prematch,source.policy,
+         source.plannedCommands,fixtureId,initial.selectedClubId,
+         initial.rngState)))
+    return false;
+  if(commandId.startsWith('v176-medical-')&&
+      (commandId!=='v176-medical-'+fixtureId||
+       source.intraphaseMedical.length!==0||
+       source.trustedDecisions.length!==0||
+       !verifyM1V176MedicalSourceClaim(
+         prematch,source.policy,source.plannedCommands,
+         source.checkpointMedical,fixtureId,initial.rngState)))
+    return false;
+  if(commandId.startsWith('v182-unified-')&&
+      (commandId!=='v182-unified-'+fixtureId||
+       source.intraphaseMedical.length!==0||
+       source.trustedDecisions.length!==0||
+       !verifyM1V182UnifiedSourceClaim(
+         prematch,source.policy,source.plannedCommands,
+         source.checkpointMedical,fixtureId,
+         initial.selectedClubId,initial.rngState)))return false;
+  if(commandId.startsWith('v184-causal-')&&
+      (commandId!=='v184-causal-'+fixtureId||
+       source.intraphaseMedical.length!==0||
+       source.trustedDecisions.length!==0||
+       !verifyM1V184CausalSourceClaim(
+         prematch,source.policy,source.plannedCommands,
+         source.checkpointMedical,fixtureId,
+         initial.selectedClubId,initial.rngState)))return false;
+  return true;
+}
 function replay(initial:InitialCareerSave,entry:M1V120Entry,
   scheduled:ReturnType<typeof controlledSchedule>[number]):boolean {
   if (!record(entry)||!exact(entry,ENTRY_KEYS) ||
@@ -151,75 +209,20 @@ function replay(initial:InitialCareerSave,entry:M1V120Entry,
   const source=entry.source;
   if (!sameCanonicalValue(source.prematch.fixture,scheduled)) return false;
   const prematch={...source.prematch,catalog:initial.catalog};
-  if(entry.commandId.startsWith('v122-ordinary-')&&
-      !canonicalOrdinarySeed(entry.commandId,scheduled.id,
-        prematch,initial.rngState,source.plannedCommands,
-        source.checkpointMedical,source.intraphaseMedical,
-        source.trustedDecisions))return false;
-  if(entry.commandId.startsWith('v124-virtual-referee-')&&
-      (entry.commandId!=='v124-virtual-referee-'+scheduled.id||
-       source.checkpointMedical.length!==0||
-       source.intraphaseMedical.length!==0||
-       source.trustedDecisions.length!==0||
-       !verifyM1V124GeneratedSourceClaim(
-         prematch,source.policy,source.plannedCommands,
-         scheduled.id,initial.rngState)))return false;
-  if(entry.commandId.startsWith('v166-combined-')&&
-      (entry.commandId!=='v166-combined-'+scheduled.id||
-       source.checkpointMedical.length!==0||
-       source.intraphaseMedical.length!==0||
-       source.trustedDecisions.length!==0||
-       !verifyM1V166CombinedSourceClaim(prematch,source.policy,
-         source.plannedCommands,scheduled.id,initial.selectedClubId,
-         initial.rngState)))return false;
-  if(entry.commandId.startsWith('v180-ref-whistle-')&&
-      (entry.commandId!=='v180-ref-whistle-'+scheduled.id||
-       source.checkpointMedical.length!==0||
-       source.intraphaseMedical.length!==0||
-       source.trustedDecisions.length!==0||
-       !verifyM1V180RefereeStoppageSourceClaim(
-         prematch,source.policy,source.plannedCommands,
-         scheduled.id,initial.selectedClubId,initial.rngState)))return false;
-  if(entry.commandId.startsWith('v158-goal-multi-')&&
-      (entry.commandId!=='v158-goal-multi-'+scheduled.id||
-       source.checkpointMedical.length!==0||
-       source.intraphaseMedical.length!==0||
-       source.trustedDecisions.length!==0||
-       !verifyM1V158SourceClaim(prematch,source.policy,
-         source.plannedCommands,scheduled.id,initial.selectedClubId,
-         initial.rngState)))
-    return false;
-  if(entry.commandId.startsWith('v176-medical-')&&
-      (entry.commandId!=='v176-medical-'+scheduled.id||
-       source.intraphaseMedical.length!==0||
-       source.trustedDecisions.length!==0||
-       !verifyM1V176MedicalSourceClaim(
-         prematch,source.policy,source.plannedCommands,
-         source.checkpointMedical,scheduled.id,initial.rngState)))
-    return false;
-  if(entry.commandId.startsWith('v182-unified-')&&
-      (entry.commandId!=='v182-unified-'+scheduled.id||
-       source.intraphaseMedical.length!==0||
-       source.trustedDecisions.length!==0||
-       !verifyM1V182UnifiedSourceClaim(
-         prematch,source.policy,source.plannedCommands,
-         source.checkpointMedical,scheduled.id,
-         initial.selectedClubId,initial.rngState)))return false;
-  if(entry.commandId.startsWith('v184-causal-')&&
-      (entry.commandId!=='v184-causal-'+scheduled.id||
-       source.intraphaseMedical.length!==0||
-       source.trustedDecisions.length!==0||
-       !verifyM1V184CausalSourceClaim(
-         prematch,source.policy,source.plannedCommands,
-         source.checkpointMedical,scheduled.id,
-         initial.selectedClubId,initial.rngState)))return false;
+  if(!sourceClaimValid(initial,scheduled.id,entry.commandId,{...source,prematch}))return false;
   const simulation=simulateM1V105SpecialGoalChronology(
     prematch,source.policy,source.plannedCommands,
     source.checkpointMedical,source.intraphaseMedical,source.trustedDecisions);
   return simulation.ok && sameCanonicalValue(simulation,entry.result);
 }
-function readJournal(initial:InitialCareerSave,unknown:unknown):M1V120Journal|null {
-  const snapshot=copy(unknown,MAX_JOURNAL_BYTES);
+function readJournal(initial:InitialCareerSave,candidate:unknown):M1V120Journal|null {
+  try {
+    if(!record(candidate))return null;
+    const entries=Object.getOwnPropertyDescriptor(candidate,'entries');
+    if(!entries?.enumerable||!Object.hasOwn(entries,'value')||
+        !isArrayWithinLimit(entries.value,30))return null;
+  }catch{return null;}
+  const snapshot=snapshotPlainJson(candidate,MAX_JOURNAL_CODE_UNITS);
   if (!record(snapshot)||!exact(snapshot,JOURNAL_KEYS)||
       snapshot.schemaVersion!==M1_V120_JOURNAL_SCHEMA ||
       snapshot.careerId!==initial.careerId ||
@@ -243,24 +246,27 @@ function readJournal(initial:InitialCareerSave,unknown:unknown):M1V120Journal|nu
 }
 /** Version 120 never reads, rewrites or interprets legacy v8 saved journals. */
 export function startM1V120Journal(initial:unknown):M1V120Gate {
-  if(!validatedInitial(initial))return fail('INVALID_INITIAL');
-  return good(baseJournal(initial));
+  const original=readM1JournalInitialCareer(initial);
+  if(!original)return fail('INVALID_INITIAL');
+  return good(baseJournal(original));
 }
 export function validateM1V120Journal(
   initial:unknown,journal:unknown,
 ):M1V120Gate {
-  if(!validatedInitial(initial))return fail('INVALID_INITIAL');
-  const checked=readJournal(initial,journal);
+  const original=readM1JournalInitialCareer(initial);
+  if(!original)return fail('INVALID_INITIAL');
+  const checked=readJournal(original,journal);
   return checked?good(checked):fail('INVALID_JOURNAL');
 }
 /** Full replay + source result identity, then pure revision-CAS journal proposal. */
 export function applyM1V120Source(
   initial:unknown,journal:unknown,untrustedRequest:unknown,
 ):M1V120Gate {
-  if(!validatedInitial(initial))return fail('INVALID_INITIAL');
-  const prior=readJournal(initial,journal);
+  const original=readM1JournalInitialCareer(initial);
+  if(!original)return fail('INVALID_INITIAL');
+  const prior=readJournal(original,journal);
   if(!prior)return fail('INVALID_JOURNAL');
-  const raw=copy(untrustedRequest,MAX_SOURCE_BYTES);
+  const raw=snapshotPlainJson(untrustedRequest,MAX_SOURCE_CODE_UNITS);
   if(!record(raw)||!exact(raw,APPLY_KEYS)||
       raw.schemaVersion!==120 ||
       !isStableId(raw.commandId) ||
@@ -275,80 +281,17 @@ export function applyM1V120Source(
   if(raw.expectedRevision!==prior.revision)return fail('STALE_REVISION');
   if(prior.entries.some(e=>e.commandId===raw.commandId))
     return fail('DUPLICATE_COMMAND');
-  const schedule=controlledSchedule(initial);
+  const schedule=controlledSchedule(original);
   const fixture=schedule[prior.revision];
   if(!fixture)return fail('SEASON_COMPLETE');
   if(!sameCanonicalValue(raw.prematch.fixture,fixture))
     return fail('WRONG_FIXTURE');
-  if(!sameCanonicalValue(raw.prematch.catalog,initial.catalog))
+  if(!sameCanonicalValue(raw.prematch.catalog,original.catalog))
     return fail('UNTRUSTED_CATALOG');
-  if((raw.commandId as string).startsWith('v122-ordinary-')&&
-      !canonicalOrdinarySeed(raw.commandId as string,fixture.id,
-        raw.prematch,initial.rngState,raw.plannedCommands,
-        raw.checkpointMedical,raw.intraphaseMedical,
-        raw.trustedDecisions))
-    return fail('SOURCE_REPLAY_REJECTED');
-  if((raw.commandId as string).startsWith('v124-virtual-referee-')&&
-      (raw.commandId!=='v124-virtual-referee-'+fixture.id||
-       raw.checkpointMedical.length!==0||
-       raw.intraphaseMedical.length!==0||
-       raw.trustedDecisions.length!==0||
-       !verifyM1V124GeneratedSourceClaim(
-         raw.prematch,raw.policy,raw.plannedCommands,
-         fixture.id,initial.rngState)))
-    return fail('SOURCE_REPLAY_REJECTED');
-  if((raw.commandId as string).startsWith('v166-combined-')&&
-      (raw.commandId!=='v166-combined-'+fixture.id||
-       raw.checkpointMedical.length!==0||
-       raw.intraphaseMedical.length!==0||
-       raw.trustedDecisions.length!==0||
-       !verifyM1V166CombinedSourceClaim(raw.prematch,raw.policy,
-         raw.plannedCommands,fixture.id,initial.selectedClubId,
-         initial.rngState)))
-    return fail('SOURCE_REPLAY_REJECTED');
-  if((raw.commandId as string).startsWith('v180-ref-whistle-')&&
-      (raw.commandId!=='v180-ref-whistle-'+fixture.id||
-       raw.checkpointMedical.length!==0||
-       raw.intraphaseMedical.length!==0||
-       raw.trustedDecisions.length!==0||
-       !verifyM1V180RefereeStoppageSourceClaim(
-         raw.prematch,raw.policy,raw.plannedCommands,
-         fixture.id,initial.selectedClubId,initial.rngState)))
-    return fail('SOURCE_REPLAY_REJECTED');
-  if((raw.commandId as string).startsWith('v158-goal-multi-')&&
-      (raw.commandId!=='v158-goal-multi-'+fixture.id||
-       raw.checkpointMedical.length!==0||
-       raw.intraphaseMedical.length!==0||
-       raw.trustedDecisions.length!==0||
-       !verifyM1V158SourceClaim(raw.prematch,raw.policy,
-         raw.plannedCommands,fixture.id,initial.selectedClubId,
-         initial.rngState)))
-    return fail('SOURCE_REPLAY_REJECTED');
-  if((raw.commandId as string).startsWith('v176-medical-')&&
-      (raw.commandId!=='v176-medical-'+fixture.id||
-       raw.intraphaseMedical.length!==0||
-       raw.trustedDecisions.length!==0||
-       !verifyM1V176MedicalSourceClaim(
-         raw.prematch,raw.policy,raw.plannedCommands,
-         raw.checkpointMedical,fixture.id,initial.rngState)))
-    return fail('SOURCE_REPLAY_REJECTED');
-  if((raw.commandId as string).startsWith('v182-unified-')&&
-      (raw.commandId!=='v182-unified-'+fixture.id||
-       raw.intraphaseMedical.length!==0||
-       raw.trustedDecisions.length!==0||
-       !verifyM1V182UnifiedSourceClaim(
-         raw.prematch,raw.policy,raw.plannedCommands,
-         raw.checkpointMedical,fixture.id,
-         initial.selectedClubId,initial.rngState)))
-    return fail('SOURCE_REPLAY_REJECTED');
-  if((raw.commandId as string).startsWith('v184-causal-')&&
-      (raw.commandId!=='v184-causal-'+fixture.id||
-       raw.intraphaseMedical.length!==0||
-       raw.trustedDecisions.length!==0||
-       !verifyM1V184CausalSourceClaim(
-         raw.prematch,raw.policy,raw.plannedCommands,
-         raw.checkpointMedical,fixture.id,
-         initial.selectedClubId,initial.rngState)))
+  const source:M1V120Source={prematch:raw.prematch,policy:raw.policy,
+    plannedCommands:raw.plannedCommands,checkpointMedical:raw.checkpointMedical,
+    intraphaseMedical:raw.intraphaseMedical,trustedDecisions:raw.trustedDecisions};
+  if(!sourceClaimValid(original,fixture.id,raw.commandId,source))
     return fail('SOURCE_REPLAY_REJECTED');
   const simulation=simulateM1V105SpecialGoalChronology(
     raw.prematch,raw.policy,raw.plannedCommands,
@@ -361,14 +304,10 @@ export function applyM1V120Source(
   const next:M1V120Journal={...prior,revision:prior.revision+1,
     entries:[...prior.entries,{commandId:raw.commandId as string,
       fixtureId:fixture.id,round:fixture.round,
-      source:{prematch:sourcePrematch,policy:raw.policy,
-        plannedCommands:raw.plannedCommands,
-        checkpointMedical:raw.checkpointMedical,
-        intraphaseMedical:raw.intraphaseMedical,
-        trustedDecisions:raw.trustedDecisions},
+      source:{...source,prematch:sourcePrematch},
       result:simulation}]};
   const serialized=JSON.stringify(next);
-  if(serialized.length>MAX_JOURNAL_BYTES)
+  if(serialized.length>MAX_JOURNAL_CODE_UNITS)
     return fail('JOURNAL_SIZE_LIMIT');
   return good(next);
 }

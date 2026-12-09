@@ -144,3 +144,15 @@ test('hostile JSON cannot provide substituted-in victim evidence', () => {
   error(run(seed, record, incident.id, [{...substitution[0],
     inPlayerId: 'not-a-roster-player'}]), 'SOURCE_MATCH_REJECTED');
 });
+
+test('v27 rejects accessor prematch without evaluating it', () => {
+  const {seed, incident, record} = sample();
+  const input = prematch(seed);
+  let reads = 0;
+  Object.defineProperty(input, 'fixture', {
+    enumerable: true, get() {reads++; return fixture;},
+  });
+  error(inspect(input, policy, record, incident.id, substitution),
+    'CLAIM_REJECTED');
+  assert.equal(reads, 0);
+});

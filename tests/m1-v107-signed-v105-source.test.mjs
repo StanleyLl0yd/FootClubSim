@@ -114,3 +114,29 @@ test('v107 replays an immutable signed snapshot across asynchronous verification
   assert.equal(actual.sourceSha256,
     createHash('sha256').update(JSON.stringify(source)).digest('hex'));
 });
+
+test('v107 pins claimed result at invocation, including initially forged results',async()=>{
+  const keys=await webcrypto.subtle.generateKey({name:'Ed25519'},true,
+    ['sign','verify']);
+  const envelope=await sign(keys.privateKey);
+  const candidate=structuredClone(result);
+  const pending=verify(keys.publicKey,context,envelope,source,candidate);
+  candidate.rngDraws=0;
+  assert.equal((await pending).ok,true);
+  const rejected=verify(keys.publicKey,context,envelope,source,candidate);
+  candidate.rngDraws=result.rngDraws;
+  assert.deepEqual(await rejected,{ok:false,error:'CLAIMED_RESULT_MISMATCH'});
+});
+test('v107 bounds source arrays before traversal and does not invoke accessors',async()=>{
+  let inspected=false;
+  const oversized=Array(25).fill(null);
+  oversized[0]=new Proxy({}, {ownKeys(){inspected=true;return [];}});
+  assert.deepEqual(await verify(null,context,null,
+    [prematch,policy,oversized,[],[],[]],result),{ok:false,error:'INVALID_SOURCE'});
+  assert.equal(inspected,false);
+  const malformed=[prematch,policy,[],[],[],[]];
+  Object.defineProperty(malformed,2,{enumerable:true,get(){inspected=true;return [];}});
+  assert.deepEqual(await verify(null,context,null,malformed,result),
+    {ok:false,error:'INVALID_SOURCE'});
+  assert.equal(inspected,false);
+});

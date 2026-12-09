@@ -78,16 +78,31 @@ export function simulateM1V21FoulStoppageChronology(
       (foulPauseWallSeconds as number) > 120) {
     return fail('INVALID_STOPPAGE_INTERVAL');
   }
+  try {
+    if (Array.isArray(halfTimeCommands) && halfTimeCommands.length > 10) {
+      return fail('SOURCE_MATCH_REJECTED');
+    }
+  } catch {
+    return fail('INVALID_SOURCE');
+  }
   if (!isPlainJsonTree(prematch) || !isPlainJsonTree(policy) ||
       !isPlainJsonTree(halfTimeCommands)) return fail('INVALID_SOURCE');
+  let input: unknown;
+  try {
+    const encoded = JSON.stringify(prematch);
+    if (encoded.length > 10_000_000) return fail('SOURCE_MATCH_REJECTED');
+    input = JSON.parse(encoded) as unknown;
+  } catch {
+    return fail('SOURCE_MATCH_REJECTED');
+  }
   const source = simulateM1V20InternalReferee(
-    prematch, policy, halfTimeCommands);
+    input, policy, halfTimeCommands);
   if (!source.ok) return fail('SOURCE_MATCH_REJECTED');
   const fixture = source.match.fixtureId;
   const homeId = source.match.events[0]?.teamId;
   // Kickoff's teamId is deliberately null. Identify sides using the
   // source-validated prematch instead of inferring them from event order.
-  const fixtureObject = (prematch as {fixture?: unknown}).fixture;
+  const fixtureObject = (input as {fixture?: unknown}).fixture;
   if (!fixtureObject || typeof fixtureObject !== 'object' ||
       Array.isArray(fixtureObject)) return fail('INVALID_SOURCE');
   const ids = fixtureObject as {id?: unknown;homeClubId?: unknown;

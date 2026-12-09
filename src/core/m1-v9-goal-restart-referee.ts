@@ -1,4 +1,4 @@
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isArrayWithinLimit, isPlainJsonTree } from './plain-json-tree.js';
 import { M1_CLOCK_END_SECONDS, M1_CLOCK_STEP_SECONDS } from './m1-clock.js';
 import {
   simulateM1V8WithTimedSubstitutionCoverage,
@@ -67,9 +67,8 @@ export function simulateM1V9GoalRestartSubstitutions(
   refereeDecisions: unknown, medicalActions: unknown,
   timedDepartureDossiers: unknown,
 ): M1V9GoalRestartAdmission {
-  if (!isPlainJsonTree(plannedCommands) ||
-      !Array.isArray(plannedCommands) ||
-      plannedCommands.length > MAX_COMMANDS) return fail('INVALID_COMMANDS');
+  if (!isArrayWithinLimit(plannedCommands, MAX_COMMANDS) ||
+      !isPlainJsonTree(plannedCommands)) return fail('INVALID_COMMANDS');
   const requested = new Set<number>();
   let normalSubstitutionCount = 0;
   for (const raw of plannedCommands) {

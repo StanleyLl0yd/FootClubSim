@@ -264,3 +264,45 @@ test('forged substitution participants cannot modify the match or source history
   assert.equal(JSON.stringify(initial), JSON.stringify(empty()));
   assert.equal(JSON.stringify(career), original);
 });
+
+test('valid XI needs no unused outfield reserve for ordinary or treatment play', () => {
+  const proposal = preview(empty(), 'ordinary');
+  const own = proposal.fixture.homeClubId === career.selectedClubId ?
+    proposal.request.prematch.homeLineup : proposal.request.prematch.awayLineup;
+  const restricted = {...catalog, clubs: catalog.clubs.map(club =>
+    club.id === career.selectedClubId ? {...club, registeredPlayerIds: [...own.starters]} : club)};
+  const initial = createInitialCareer(restricted, career.selectedClubId, 42, 'v113-eleven');
+  const journal = startM1V8MatchJournal(initial);
+  assert.equal(journal.ok, true);
+  for (const scenario of ['ordinary', 'temporary-treatment']) {
+    const actual = prepareM1V113PlayableMatch(initial, journal.journal, scenario);
+    assert.equal(actual?.ok, true, JSON.stringify(actual).slice(0, 350));
+    const lineup = actual.fixture.homeClubId === initial.selectedClubId ?
+      actual.request.prematch.homeLineup : actual.request.prematch.awayLineup;
+    assert.equal(lineup.starters.length, 11);
+    assert.deepEqual(lineup.bench, []);
+  }
+  assert.deepEqual(prepareM1V113PlayableMatch(initial, journal.journal, 'normal-substitution'),
+    {ok: false, error: 'NO_LEGAL_LINEUP'});
+});
+
+test('explicit goalkeeper substitution needs no unrelated outfield reserve', () => {
+  const proposal = preview(empty(), 'ordinary');
+  const own = proposal.fixture.homeClubId === career.selectedClubId ?
+    proposal.request.prematch.homeLineup : proposal.request.prematch.awayLineup;
+  const byId = new Map(catalog.players.map(player => [player.id, player]));
+  const outgoing = own.starters.find(id => byId.get(id)?.primaryPosition === 'GK');
+  const incoming = own.bench.find(id => byId.get(id)?.primaryPosition === 'GK');
+  assert.ok(outgoing && incoming);
+  const restricted = {...catalog, clubs: catalog.clubs.map(club =>
+    club.id === career.selectedClubId ? {...club, registeredPlayerIds: [...own.starters, incoming]} : club)};
+  const initial = createInitialCareer(restricted, career.selectedClubId, 42, 'v113-keeper-only');
+  const journal = startM1V8MatchJournal(initial);
+  assert.equal(journal.ok, true);
+  const actual = prepareM1V113PlayableMatch(initial, journal.journal, 'normal-substitution',
+    {outPlayerId: outgoing, inPlayerId: incoming});
+  assert.equal(actual?.ok, true, JSON.stringify(actual).slice(0, 350));
+  const command = actual.request.plannedCommands[0];
+  assert.equal(command.inPlayerId, incoming);
+  assert.equal(command.outPlayerId, outgoing);
+});

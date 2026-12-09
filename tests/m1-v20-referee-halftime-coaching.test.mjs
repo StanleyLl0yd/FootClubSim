@@ -150,3 +150,12 @@ test('coaching replay tampering, getters and cycles cannot forge accepted XI', (
   cyclic[0].self = cyclic;
   bad(run(8, cyclic), 'INVALID_SOURCE');
 });
+
+test('oversized halftime commands are rejected before inspecting entries', () => {
+  let inspected = 0;
+  const commands = Array.from({length: 11}, () => new Proxy({}, {
+    ownKeys() { inspected++; return []; },
+  }));
+  bad(run(645, commands), 'INVALID_HALF_TIME_COMMANDS');
+  assert.equal(inspected, 0);
+});

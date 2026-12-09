@@ -1,4 +1,5 @@
 import { isStableId } from './identifiers.js';
+import { snapshotPlainJson } from './plain-json-tree.js';
 import { inspectM1MedicalExceptionClaim,
   type M1MedicalExceptionClaim, type M1MedicalExceptionError }
   from './m1-medical-exceptions.js';
@@ -59,7 +60,9 @@ export function inspectM1V25GeneratedFoulLaw5Evidence(
   prematch: unknown, policy: unknown, claim: unknown, incidentId: unknown,
   halfTimeCommands: unknown = [], inPlayCommands: unknown = [],
 ): M1V25Law5FoulInspection {
-  const inspected = inspectM1MedicalExceptionClaim(prematch, claim);
+  const input = snapshotPlainJson(prematch, 10_000_000);
+  const asserted = snapshotPlainJson(claim, 8192) as M1MedicalExceptionClaim;
+  const inspected = inspectM1MedicalExceptionClaim(input, asserted);
   if (!inspected.ok) return fail('CLAIM_REJECTED', inspected.error);
   if (inspected.exceptionKind !== 'opponent-cautioned-or-sent-off') {
     return fail('UNSUPPORTED_EXCEPTION');
@@ -67,9 +70,8 @@ export function inspectM1V25GeneratedFoulLaw5Evidence(
   if (!isStableId(incidentId)) return fail('INVALID_INCIDENT_ID');
 
   const source = simulateM1V23TemporaryTreatment(
-    prematch, policy, halfTimeCommands, inPlayCommands);
+    input, policy, halfTimeCommands, inPlayCommands);
   if (!source.ok) return fail('SOURCE_MATCH_REJECTED');
-  const asserted = claim as M1MedicalExceptionClaim;
   const incident = source.generatedIncidents.find(e => e.id === incidentId);
   if (!incident || incident.sanction === 'injury-withdrawal') {
     return fail('UNKNOWN_GENERATED_FOUL');
@@ -108,9 +110,9 @@ export function inspectM1V25GeneratedFoulLaw5Evidence(
   }
 
   const fixture = source.match.fixtureId;
-  const input = prematch as { fixture: {
-    homeClubId: string; awayClubId: string } };
-  const victimSide = asserted.teamId === input.fixture.homeClubId ?
+  const fixtureInput = (input as { fixture: {
+    homeClubId: string; awayClubId: string } }).fixture;
+  const victimSide = asserted.teamId === fixtureInput.homeClubId ?
     'home' : 'away';
   const offenderSide = victimSide === 'home' ? 'away' : 'home';
   if (!whistle.onField[victimSide].includes(asserted.playerId) ||

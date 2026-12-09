@@ -741,3 +741,35 @@ test('v120 callback quota failure preserves the dense journal and permits retry'
     assert.equal((await commitM1V120PersistedSource(dense.careerId, 0, next.request)).revision, 1);
   });
 });
+
+
+test('v32 and v76 bind call-time input before asynchronous storage reads', async () => {
+  for (const commit of [
+    (id, request) => commitM1V32PersistedBatch(id, 0, [request]),
+    (id, request) => commitM1V76PersistedMedicallyGatedFixture(id, 0, request),
+  ]) {
+    await withStorage(async () => {
+      await createM1V32PersistedJournal(career.careerId);
+      const request = matchRequest(fixtures[0], 0, 'call-time-original');
+      const pending = commit(career.careerId, request);
+      request.commandId = 'mutated-after-call';
+      request.result.fixtureId = 'mutated-fixture';
+      const result = await pending;
+      assert.equal(result.results[0].commandId, 'call-time-original');
+      assert.deepEqual(await loadM1V32PersistedJournal(career.careerId), result);
+    });
+    await withStorage(async () => {
+      const empty = await createM1V32PersistedJournal(career.careerId);
+      const request = matchRequest(fixtures[0], 0, 'getter-request');
+      let reads = 0;
+      Object.defineProperty(request, 'commandId', {
+        configurable: true, enumerable: true, get() { reads++; return 'getter-request'; },
+      });
+      const pending = commit(career.careerId, request);
+      Object.defineProperty(request, 'commandId', { value: 'later-valid', enumerable: true });
+      await assert.rejects(pending, { code: 'DOMAIN_REJECTED', domainError: 'INVALID_APPLY_COMMAND' });
+      assert.equal(reads, 0);
+      assert.deepEqual(await loadM1V32PersistedJournal(career.careerId), empty);
+    });
+  }
+});

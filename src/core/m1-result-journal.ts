@@ -76,7 +76,7 @@ const rec = (value: unknown): value is Record<string, unknown> =>
 const int = (value: unknown, min: number, max: number): value is number =>
   Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
 
-function trustedInitial(candidate: unknown): InitialCareerSave | null {
+export function readM1JournalInitialCareer(candidate: unknown): InitialCareerSave | null {
   if (!isPlainJsonTree(candidate)) return null;
   const canonical = readInitialCareer(candidate);
   // A valid M0 snapshot need not represent a schedulable competition.
@@ -159,7 +159,7 @@ function readJournal(candidate: unknown, original: InitialCareerSave):
 export function validateM1MatchResultJournal(
   initialCareer: unknown, journalCandidate: unknown,
 ): M1MatchJournalResult {
-  const original = trustedInitial(initialCareer);
+  const original = readM1JournalInitialCareer(initialCareer);
   if (!original) return fail('INVALID_INITIAL_CAREER');
   const validated = readJournal(journalCandidate, original);
   return validated ? { ok: true, journal: validated } : fail('INVALID_JOURNAL');
@@ -167,7 +167,7 @@ export function validateM1MatchResultJournal(
 
 /** Initialize a distinct M1 prototype journal without migrating M0 bytes. */
 export function startM1MatchResultJournal(initialCareer: unknown): M1MatchJournalResult {
-  const original = trustedInitial(initialCareer);
+  const original = readM1JournalInitialCareer(initialCareer);
   if (!original) return fail('INVALID_INITIAL_CAREER');
   return { ok: true, journal: {
     schemaVersion: M1_RESULT_JOURNAL_SCHEMA_VERSION,
@@ -185,7 +185,7 @@ export function startM1MatchResultJournal(initialCareer: unknown): M1MatchJourna
 export function applyM1MatchResult(
   initialCareer: unknown, journalCandidate: unknown, candidate: unknown,
 ): M1MatchJournalResult {
-  const original = trustedInitial(initialCareer);
+  const original = readM1JournalInitialCareer(initialCareer);
   if (!original) return fail('INVALID_INITIAL_CAREER');
   const current = readJournal(journalCandidate, original);
   if (!current) return fail('INVALID_JOURNAL');

@@ -7,11 +7,11 @@ import {simulateM1V103IntraphaseMedical,type M1V103Event}
   from './m1-v103-intraphase-medical.js';
 import {M1_V99_SECONDS_PER_SLOT}
   from './m1-v99-intraphase-shots.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isArrayWithinLimit, isPlainJsonTree, snapshotPlainJson } from './plain-json-tree.js';
 
 /**
- * Isolated v17: goals, halftime, ordinary treatment and asserted
- * referee/withdrawal events use ONE v8 shot/RNG/physical-roster replay.
+ * Isolated v23: goals, halftime, treatment and asserted referee events
+ * use source-derived physical-roster replay (v8 or opt-in dense shots).
  * Claimed origin strings are NOT authentication. Old saves stay unchanged.
  */
 export const M1_V23_REFEREE_SCHEMA = 1 as const;
@@ -93,13 +93,8 @@ const record=(v:unknown):v is Record<string,unknown>=>
 const sorted=(v:Iterable<string>):string[]=>[...v].sort();
 const interval=(v:unknown,max:number):v is number=>
   typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=max;
-function clone(value:unknown,max:number):unknown|null{
-  if(!isPlainJsonTree(value))return null;
-  try{
-    const encoded=JSON.stringify(value);
-    return encoded.length<=max?JSON.parse(encoded) as unknown:null;
-  }catch{return null;}
-}
+const cloneRows=(value:unknown,maxItems:number,maxCodeUnits:number):unknown|null=>
+  isArrayWithinLimit(value,maxItems)?snapshotPlainJson(value,maxCodeUnits):null;
 type Side='home'|'away';
 interface SyntheticCollision {
   elapsedSeconds:number;teamId:string;
@@ -171,16 +166,16 @@ function simulateRefereeWithTreatment(
       !interval(halfTimeWallSeconds,900)||
       !interval(foulPauseWallSeconds,120)||
       foulPauseWallSeconds===0)return fail('INVALID_INTERVAL');
-  const input=clone(prematch,10_000_000);
-  const control=clone(policy,128_000);
-  const raw=clone(commands,1_000_000);
-  const medical=clone(medicalActions,1_000_000);
-  const authorized=clone(foulStopSeconds,1024);
-  const collisionClaims=clone(collisionSource,2048);
-  const independentClaims=clone(independentCollisionSource,1024);
-  const keeperClaims=clone(singleKeeperInjurySource,1024);
-  const headClaims=clone(suspectedHeadTraumaSource,1024);
-  const intraphase=clone(intraphaseMedical,1_000_000);
+  const input=snapshotPlainJson(prematch,10_000_000);
+  const control=snapshotPlainJson(policy,128_000);
+  const raw=cloneRows(commands,74,1_000_000);
+  const medical=cloneRows(medicalActions,36,1_000_000);
+  const authorized=cloneRows(foulStopSeconds,18,1024);
+  const collisionClaims=cloneRows(collisionSource,18,2048);
+  const independentClaims=cloneRows(independentCollisionSource,1,1024);
+  const keeperClaims=cloneRows(singleKeeperInjurySource,1,1024);
+  const headClaims=cloneRows(suspectedHeadTraumaSource,1,1024);
+  const intraphase=cloneRows(intraphaseMedical,36,1_000_000);
   if(!Array.isArray(intraphase)||intraphase.length>36||
       intraphase.length>0&&!useDenseShotSource)
     return fail('INVALID_SOURCE');

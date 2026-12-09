@@ -1,7 +1,7 @@
 import { sameCanonicalValue } from './canonical-value.js';
 import { M1_CLOCK_END_SECONDS } from './m1-clock.js';
 import { simulateM1V10WithInternalGoalBoards } from './m1-v10-internal-referee-boards.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { isArrayWithinLimit, isPlainJsonTree, snapshotPlainJson } from './plain-json-tree.js';
 
 /**
  * M1-P3 versioned research adapter: one auditable event stream owns
@@ -64,16 +64,6 @@ const record = (v: unknown): v is Record<string, unknown> =>
 const validPause = (v: unknown): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 120;
 const sorted = (it: Iterable<string>): string[] => [...it].sort();
-function cloneSource(value: unknown, maximum: number): unknown | null {
-  if (!isPlainJsonTree(value)) return null;
-  try {
-    const encoded = JSON.stringify(value);
-    if (encoded.length > maximum) return null;
-    return JSON.parse(encoded) as unknown;
-  } catch {
-    return null;
-  }
-}
 type Board = Extract<ReturnType<typeof simulateM1V10WithInternalGoalBoards>,
   {ok:true}>['boardGroups'][number];
 type Action = Readonly<{
@@ -93,9 +83,10 @@ export function simulateM1V12GoalBoardRoster(
   pauseWallSeconds: unknown = 0,
 ): M1V12RosterRun {
   if (!validPause(pauseWallSeconds)) return fail('INVALID_PAUSE');
-  const input = cloneSource(prematch, 10_000_000);
-  const control = cloneSource(policy, 128_000);
-  const cmds = cloneSource(plannedCommands, 2_000_000);
+  if (!isArrayWithinLimit(plannedCommands, 212)) return fail('INVALID_SOURCE');
+  const input = snapshotPlainJson(prematch, 10_000_000);
+  const control = snapshotPlainJson(policy, 128_000);
+  const cmds = snapshotPlainJson(plannedCommands, 2_000_000);
   if (!record(input) || !record(input.fixture) ||
       !record(input.homeLineup) || !record(input.awayLineup) ||
       !Array.isArray(input.homeLineup.starters) ||

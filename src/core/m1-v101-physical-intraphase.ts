@@ -1,10 +1,11 @@
 import {sameCanonicalValue} from './canonical-value.js';
-import {isPlainJsonTree} from './plain-json-tree.js';
+import {isArrayWithinLimit,isPlainJsonTree} from './plain-json-tree.js';
 import {startM1PlayerControl,advanceM1PlayerControl,
   submitM1PlayerInstruction,submitM1TeamTacticsWithPlayerControl}
   from './m1-player-control.js';
 import {computeM1V5PhaseShot,M1_V5_DRAWS_PER_PHASE,
   type M1V5Shot} from './m1-phases-v5.js';
+import {M1_V6_MAX_COMMANDS} from './m1-phases-v6.js';
 import {M1_CLOCK_MAX_EVENTS,M1_CLOCK_STEP_SECONDS,
   type M1PrematchInput} from './m1-clock.js';
 import {simulateM1V8MedicalPhases,type M1V8Event}
@@ -53,6 +54,15 @@ export function simulateM1V101PhysicalIntraphase(
   prematch:unknown,policy:unknown,plannedCommands:unknown=[],
   medicalActions:unknown=[],intraphaseReturns:unknown=[],
 ):M1V101Run{
+  try{
+    if(!Array.isArray(plannedCommands)||!Array.isArray(medicalActions)||
+        !Array.isArray(intraphaseReturns))
+      return {ok:false,error:'INVALID_INPUT'};
+    if(!isArrayWithinLimit(plannedCommands,M1_V6_MAX_COMMANDS)||
+        !isArrayWithinLimit(medicalActions,M1_CLOCK_MAX_EVENTS*2)||
+        !isArrayWithinLimit(intraphaseReturns,36))
+      return {ok:false,error:'SOURCE_REJECTED'};
+  }catch{return {ok:false,error:'INVALID_INPUT'};}
   if(![prematch,policy,plannedCommands,medicalActions,
       intraphaseReturns].every(isPlainJsonTree)||
       !Array.isArray(plannedCommands)||!Array.isArray(medicalActions)||

@@ -1,6 +1,6 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {isStableId} from './identifiers.js';
-import {isPlainJsonTree} from './plain-json-tree.js';
+import {isArrayWithinLimit,isPlainJsonTree} from './plain-json-tree.js';
 import {simulateM1V105SpecialGoalChronology,
   type M1V105Run} from './m1-v105-special-goal-chronology.js';
 
@@ -82,13 +82,15 @@ export async function verifyM1V107SignedV105Source(
   signedEnvelope:unknown,source:unknown,claimedResult:unknown,
 ):Promise<M1V107Verification>{
   if(!contextValid(trustedContext))return fail('INVALID_CONTEXT');
-  if(!isPlainJsonTree(source)||!Array.isArray(source)||
-      source.length!==6||!source.every(isPlainJsonTree)||
-      !Array.isArray(source[2])||!Array.isArray(source[3])||
-      !Array.isArray(source[4])||!Array.isArray(source[5])||
-      source[2].length>24||source[3].length>36||
-      source[4].length>36||source[5].length>18)
-    return fail('INVALID_SOURCE');
+  try{
+    if(!Array.isArray(source)||source.length!==6||
+        ![24,36,36,18].every((limit,index)=>{
+          const field=Object.getOwnPropertyDescriptor(source,index+2);
+          return field?.enumerable&&Object.hasOwn(field,'value')&&
+            isArrayWithinLimit(field.value,limit);
+        })||!isPlainJsonTree(source))
+      return fail('INVALID_SOURCE');
+  }catch{return fail('INVALID_SOURCE');}
   const envelope=parseEnvelope(signedEnvelope);
   if(!envelope)return fail('INVALID_ENVELOPE');
   if(CONTEXT.some(k=>envelope.payload[k]!==trustedContext[k]))
@@ -108,6 +110,11 @@ export async function verifyM1V107SignedV105Source(
   if(!rec(prematch)||!rec(prematch.fixture)||
       prematch.fixture.id!==envelope.payload.fixtureId)
     return fail('SCOPE_MISMATCH');
+  let claimedSnapshot:unknown=null;
+  try{
+    if(isPlainJsonTree(claimedResult))
+      claimedSnapshot=JSON.parse(JSON.stringify(claimedResult)) as unknown;
+  }catch{/* Preserve signature/source failure precedence. */}
   try{
     const digest=await crypto.subtle.digest('SHA-256',bytes);
     const hex=Array.from(new Uint8Array(digest),
@@ -120,8 +127,7 @@ export async function verifyM1V107SignedV105Source(
       sourceSnapshot[0],sourceSnapshot[1],sourceSnapshot[2],
       sourceSnapshot[3],sourceSnapshot[4],sourceSnapshot[5]);
     if(!result.ok)return fail('V105_SOURCE_REJECTED');
-    if(!isPlainJsonTree(claimedResult)||
-        !sameCanonicalValue(result,claimedResult))
+    if(!sameCanonicalValue(result,claimedSnapshot))
       return fail('CLAIMED_RESULT_MISMATCH');
     return {ok:true,schemaVersion:107,
       status:'EXTERNALLY_SIGNED_V105_SOURCE_REPLAY_GATED',

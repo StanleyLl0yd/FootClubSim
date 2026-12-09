@@ -1,5 +1,5 @@
 import { isStableId } from './identifiers.js';
-import { isPlainJsonTree } from './plain-json-tree.js';
+import { snapshotPlainJson } from './plain-json-tree.js';
 import { inspectM1V25GeneratedFoulLaw5Evidence }
   from './m1-v25-law5-generated-foul-evidence.js';
 import { simulateM1V23TemporaryTreatment }
@@ -58,7 +58,7 @@ type Input = Readonly<{
 function namedBenchClaim(
   prematch: Input, candidate: unknown,
 ): candidate is M1MedicalExceptionClaim {
-  if (!isPlainJsonTree(candidate) || !record(candidate) ||
+  if (!record(candidate) ||
       Object.keys(candidate).length !== fields.length ||
       fields.some(k => !Object.hasOwn(candidate, k)) ||
       candidate.schemaVersion !== 1 ||
@@ -95,19 +95,20 @@ export function inspectM1V27NamedSubstituteFoulEvidence(
   prematch: unknown, policy: unknown, claim: unknown, incidentId: unknown,
   halfTimeCommands: unknown = [], inPlayCommands: unknown = [],
 ): M1V27Law5BenchResult {
+  const snapshot = snapshotPlainJson(prematch, 10_000_000);
+  const asserted = snapshotPlainJson(claim, 8192);
   const strict = inspectM1V25GeneratedFoulLaw5Evidence(
-    prematch, policy, claim, incidentId, halfTimeCommands, inPlayCommands);
+    snapshot, policy, asserted, incidentId, halfTimeCommands, inPlayCommands);
   // The existing v25 initial-XI contract stays untouched. This v27
   // experiment applies ONLY when its history gate rejects a named entrant.
   if (strict.ok || strict.error !== 'CLAIM_REJECTED' ||
       strict.claimError !== 'UNSUPPORTED_PLAYER_HISTORY' ||
-      !record(prematch) ||
-      !namedBenchClaim(prematch as unknown as Input, claim) ||
+      !record(snapshot) ||
+      !namedBenchClaim(snapshot as unknown as Input, asserted) ||
       !isStableId(incidentId)) return fail('CLAIM_REJECTED');
-  const input = prematch as unknown as Input;
-  const asserted = claim;
+  const input = snapshot as unknown as Input;
   const source = simulateM1V23TemporaryTreatment(
-    prematch, policy, halfTimeCommands, inPlayCommands);
+    snapshot, policy, halfTimeCommands, inPlayCommands);
   if (!source.ok) return fail('SOURCE_MATCH_REJECTED');
   const incident = source.generatedIncidents.find(i => i.id === incidentId);
   if (!incident || incident.sanction === 'injury-withdrawal') {

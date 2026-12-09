@@ -201,3 +201,25 @@ test('tampered whistle, wall clock, XI, alleged restart approval fail replay', (
   }
   assert.equal(verify(prematch(99), policy, [], 20, output), false);
 });
+
+test('chronology consumes the same prematch snapshot as its source', () => {
+  let reads = 0;
+  const input = new Proxy(prematch(), {
+    get(target, key, receiver) {
+      if (key === 'fixture' && ++reads > 1) throw new Error('second read');
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const result = ok(simulate(input, policy, [], 20));
+  assert.equal(reads, 1);
+  assert.deepEqual(result, ok(run()));
+});
+
+test('oversized coaching requests fail before inspecting command entries', () => {
+  let inspected = 0;
+  const commands = Array.from({length: 11}, () => new Proxy({}, {
+    ownKeys() { inspected++; return []; },
+  }));
+  bad(run(645, commands), 'SOURCE_MATCH_REJECTED');
+  assert.equal(inspected, 0);
+});

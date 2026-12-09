@@ -143,15 +143,18 @@ export function prepareM1V113PlayableMatch(
   const treatmentPlayer = outfield[0], substitutedPlayer = outfield[1];
   const replacement = ownLineup.bench.find(id =>
     players.get(id)?.primaryPosition !== 'GK');
-  if (!treatmentPlayer || !substitutedPlayer || !replacement) {
+  const treatmentScenario = scenario === 'temporary-treatment' || scenario === 'combined';
+  if ((treatmentScenario && !treatmentPlayer) ||
+      (substituteScenario && substitution === undefined && (!substitutedPlayer || !replacement))) {
     return { ok: false, error: 'NO_LEGAL_LINEUP' };
   }
 
   const selectedOut = substitution?.outPlayerId ?? substitutedPlayer;
   const selectedIn = substitution?.inPlayerId ?? replacement;
-  const keeperOut = players.get(selectedOut)?.primaryPosition === 'GK';
-  const keeperIn = players.get(selectedIn)?.primaryPosition === 'GK';
-  if (substituteScenario && (!ownLineup.starters.includes(selectedOut) ||
+  const keeperOut = selectedOut !== undefined && players.get(selectedOut)?.primaryPosition === 'GK';
+  const keeperIn = selectedIn !== undefined && players.get(selectedIn)?.primaryPosition === 'GK';
+  if (substituteScenario && (!selectedOut || !selectedIn ||
+      !ownLineup.starters.includes(selectedOut) ||
       !ownLineup.bench.includes(selectedIn) || keeperOut !== keeperIn ||
       (scenario === 'combined' && selectedOut === treatmentPlayer))) {
     return { ok: false, error: 'INVALID_SUBSTITUTION_SELECTION' };
@@ -159,7 +162,7 @@ export function prepareM1V113PlayableMatch(
 
   const plannedCommands: unknown[] = [];
   const medicalActions: unknown[] = [];
-  if (scenario === 'temporary-treatment' || scenario === 'combined') {
+  if (treatmentScenario) {
     medicalActions.push({
       schemaVersion: 1, id: 'v113-exit-' + fixture.id,
       fixtureId: fixture.id, teamId: initial.selectedClubId,
@@ -175,7 +178,7 @@ export function prepareM1V113PlayableMatch(
       refereeSignalId: 'v113-virtual-referee-' + fixture.id,
     });
   }
-  if (scenario === 'normal-substitution' || scenario === 'combined') {
+  if (substituteScenario) {
     const elapsedSeconds = substitution?.elapsedSeconds ?? M1_CLOCK_STEP_SECONDS;
     plannedCommands.push({
       schemaVersion: 1, commandId: 'v113-sub-' + fixture.id,

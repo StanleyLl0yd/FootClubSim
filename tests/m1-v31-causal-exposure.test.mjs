@@ -131,3 +131,18 @@ test('v31 rejects forged exposure, decision, authority and malformed source',()=
   assert.equal(derive(poisonedInput,policy).error,'INVALID_SOURCE');
   assert.equal(accesses,0);
 });
+
+test('causal physical projection shares the source prematch snapshot',()=>{
+  const sample=Array.from({length:16},(_,i)=>({seed:i+1,
+    result:derive(prematch(fixtures[0],i+1),policy)})).find(x=>x.result.ok);
+  assert.ok(sample);
+  let reads=0;
+  const input=new Proxy(prematch(fixtures[0],sample.seed),{
+    get(target,key,receiver){
+      if(key==='fixture'&&++reads>1)throw new Error('second read');
+      return Reflect.get(target,key,receiver);
+    },
+  });
+  assert.deepEqual(derive(input,policy),sample.result);
+  assert.equal(reads,1);
+});

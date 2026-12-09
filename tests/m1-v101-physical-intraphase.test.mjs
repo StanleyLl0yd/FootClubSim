@@ -152,3 +152,21 @@ test('v101 rejects unverified clocks, forged event histories and illegal medical
   assert.equal(simulate(input,policy,[],[{...departure,extra:1}]).ok,false);
   assert.equal(simulate(null,policy).ok,false);
 });
+
+test('oversized command collections are rejected before recursive inspection',()=>{
+  for(const [index,limit] of [[0,212],[1,36],[2,36]]){
+    let inspected=false;
+    const oversized=Array(limit+1).fill(null);
+    oversized[0]=new Proxy({}, {ownKeys(){inspected=true;return [];}});
+    const args=[[],[],[]];
+    args[index]=oversized;
+    assert.deepEqual(simulate(input,policy,...args),{ok:false,
+      error:'SOURCE_REJECTED'});
+    assert.equal(inspected,false);
+  }
+  let accessed=false;
+  const commands=[];
+  Object.defineProperty(commands,0,{enumerable:true,get(){accessed=true;return {};}});
+  assert.equal(simulate(input,policy,commands).ok,false);
+  assert.equal(accessed,false);
+});

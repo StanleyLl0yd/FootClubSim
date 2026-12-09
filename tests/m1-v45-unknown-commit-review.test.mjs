@@ -125,3 +125,20 @@ test('v45 detects exact multi-command atomic batch without unsafe retry',()=>{
   assert.equal(found.commandCount,2);
   assert.equal(found.automaticRetryAllowed,false);
 });
+
+test('v45 rejects non-data and oversized request envelopes before replay',()=>{
+  let reads=0;
+  const malformed=claim([firstSource]);
+  Object.defineProperty(malformed,'requests',{
+    enumerable:true,get(){reads++;return [firstSource];},
+  });
+  assert.equal(reviewM1V45PotentialCAS(career,start.journal,malformed)
+    .error,'INVALID_CLAIM');
+  const batch=Array(17).fill(firstSource);
+  Object.defineProperty(batch,0,{
+    enumerable:true,get(){reads++;return firstSource;},
+  });
+  assert.equal(reviewM1V45PotentialCAS(career,start.journal,claim(batch))
+    .error,'INVALID_CLAIM');
+  assert.equal(reads,0);
+});

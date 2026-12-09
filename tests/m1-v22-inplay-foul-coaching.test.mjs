@@ -178,3 +178,18 @@ test('v22 source rejects nonprimitive authorized foul times', async () => {
       { ok: false, error: 'UNSUPPORTED_COMMAND' });
   }
 });
+
+test('oversized coaching and source streams fail before entry inspection', async () => {
+  let inspected = 0;
+  const entries = length => Array.from({length}, () => new Proxy({}, {
+    ownKeys() { inspected++; return []; },
+  }));
+  bad(run(645, entries(11)), 'INVALID_HALF_TIME_COMMANDS');
+  bad(run(645, [], entries(11)), 'INVALID_INPLAY_COMMANDS');
+  const { simulateM1V22RefereeMedicalFoulCoaching: source } =
+    await import('../dist/core/m1-v22-referee-foul-coaching-source.js');
+  bad(source(prematch(), policy, entries(75)), 'INVALID_SOURCE');
+  bad(source(prematch(), policy, [], entries(37)), 'INVALID_SOURCE');
+  bad(source(prematch(), policy, [], [], 0, 900, entries(19)), 'UNSUPPORTED_COMMAND');
+  assert.equal(inspected, 0);
+});

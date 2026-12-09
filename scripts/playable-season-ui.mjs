@@ -117,6 +117,9 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   // New single-user preview careers must truly use the new source across
   // every fixture. The accepted speculative decisions are validated inside
   // both the source result and the full downloaded career archive.
+  assert.equal(journal.disciplinePolicyVersion,3,'New career must pin automatic discipline');
+  assert.ok(journal.entries.every(entry=>entry.source.disciplinePolicyVersion===3),
+    'Every fixture must keep the original discipline rules');
   assert.ok(journal.entries.every(entry=>
     entry.source.specialGoalSourceVersion===2),
   'New career silently fell back to pre-special-goal source');
@@ -174,10 +177,43 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   let ownWithPauseSubstitution = 0;
   let ownWithRememberedPlan = 0;
   let lastOwn=null;
+  const cautionCount=new Map(),blockedThrough=new Map();
+  let automaticBans=0,servedBans=0;
   for (const entry of journal.entries) {
     const fixture = entry.source.prematch.fixture;
     const home = clubs.get(fixture.homeClubId);
     const away = clubs.get(fixture.awayClubId);
+    // Independent automatic-sanction oracle on the actual committed schedule.
+    for(const [club,lineup] of [[home,entry.source.prematch.homeLineup],
+      [away,entry.source.prematch.awayLineup]]){
+      const registered=initial.catalog.clubs.find(c=>c.id===club.id).registeredPlayerIds;
+      for(const id of registered){
+        if((blockedThrough.get(id)??0)<=club.played)continue;
+        servedBans++;
+        assert.ok(!lineup.starters.includes(id)&&!lineup.bench.includes(id),
+          'Automatic ban must exclude both XI and bench');
+      }
+    }
+    const warnings=new Map(),reds=new Map();
+    for(const command of entry.source.plannedCommands){
+      if(command.kind==='caution')warnings.set(command.playerId,
+        {teamId:command.teamId,count:(warnings.get(command.playerId)?.count??0)+1});
+      if(command.kind==='direct-red')reds.set(command.playerId,command.teamId);
+    }
+    for(const id of new Set([...warnings.keys(),...reds.keys()])){
+      const warning=warnings.get(id);
+      let bans=Number(reds.has(id))+Number(warning?.count===2);
+      if(warning?.count===1){
+        const count=(cautionCount.get(id)??0)+1;
+        cautionCount.set(id,count);
+        if(count%4===0)bans++;
+      }
+      if(bans){
+        const club=clubs.get(warning?.teamId??reds.get(id));
+        blockedThrough.set(id,Math.max(club.played+1,blockedThrough.get(id)??0)+bans);
+        automaticBans+=bans;
+      }
+    }
     const hg = entry.result.report.home.goals;
     const ag = entry.result.report.away.goals;
     results.push({home:home.id,away:away.id,hg,ag});
@@ -259,6 +295,7 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
     }
     if (entry.round === 30) finalRound.push([home.name + ' — ' + away.name, hg + ' : ' + ag]);
   }
+  assert.ok(automaticBans>0&&servedBans>0,'Need actual automatic sanction and service witnesses');
   assert.equal(calendar.length, OWN);
   assert.equal(ownWithTactics, OWN,'Manual and subsequently advised mentality must persist');
   assert.equal(ownWithFormation,OWN,'Manual and subsequently advised formation must persist');

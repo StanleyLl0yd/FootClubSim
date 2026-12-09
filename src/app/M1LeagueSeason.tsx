@@ -99,7 +99,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       selection,saved.revision===0?
         2:saved.entries[0]?.source.specialGoalSourceVersion,coaching,
       saved.revision===0?
-        2:saved.entries[0]?.source.fixtureCalendarPolicyVersion);
+        2:saved.entries[0]?.source.fixtureCalendarPolicyVersion,
+      saved.revision===0?3:saved.disciplinePolicyVersion);
   const [preview,setPreview]=useState<Ready|null>(null);
   const [halfTime,setHalfTime]=useState<Ready|null>(null);
   const [pauseMinute,setPauseMinute]=useState(45);
@@ -916,6 +917,14 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       Прогресс сохраняется в браузере. Составы вымышленные; таблица учитывает
       реализованные критерии статьи 18, но полный регламент ещё не реализован.
     </p>
+    {journal&&<p className="subtle" data-discipline-policy={
+      (halfTime?.request??preview?.request)?.disciplinePolicyVersion===3||
+      journal.disciplinePolicyVersion===3||journal.revision===0&&!halfTime&&!preview?3:2}>
+      {(halfTime?.request??preview?.request)?.disciplinePolicyVersion===3||
+        journal.disciplinePolicyVersion===3||journal.revision===0&&!halfTime&&!preview?
+        'Автоматические дисквалификации: правила РФС (ст. 15–17). Дополнительные решения КДК не моделируются.':
+        'В этой ранее начатой карьере действуют прежние условные дисквалификации.'}
+    </p>}
     {!journal?
       <button type="button" disabled={busy||disabled}
         onClick={()=>void connect()}>Начать или продолжить сезон</button>:

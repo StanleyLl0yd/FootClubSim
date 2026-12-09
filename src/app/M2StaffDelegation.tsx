@@ -11,13 +11,14 @@ export function M2StaffDelegation({career,authority,disabled,onChange}:{
 }){
   const staff=m2PreviewStaff(career);
   if(!staff.length)return null;
-  const labels={lineup:'Стартовый состав и скамейка',tactics:'Схема и тактика до матча'};
+  const labels={lineup:'Стартовый состав',tactics:'Схема и тактика до матча'};
   return <details className="season-club-details">
     <summary>Обязанности тренерского штаба</summary>
     <p className="subtle">Сотрудники вымышленные. Назначения сохраняются в
       карьере и применяются к следующему матчу. Вы можете вернуть любую
-      обязанность себе; замены и указания во время матча остаются вашими.</p>
-    <div className="season-tactics-grid">
+      обязанность себе; остальные допущенные игроки попадают на скамейку.
+      Замены и указания во время матча остаются вашими.</p>
+    <div className="staff-delegation-grid">
       {(['lineup','tactics'] as const).map((area:M2DelegationArea)=>
         <label key={area} htmlFor={'staff-'+area}>{labels[area]}
           <select id={'staff-'+area} value={authority[area]??''}

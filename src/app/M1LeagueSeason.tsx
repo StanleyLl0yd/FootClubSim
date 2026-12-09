@@ -1233,6 +1233,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         {halfTime&&halfTimeScore&&<section className="season-preview"
           aria-label="Пауза матча">
           <h3>Пауза · {pauseMinute}′</h3>
+          {halfTime.request.managedXI?.authority&&
+            <M2StaffDecisionSummary career={career} choice={halfTime.request.managedXI}/>}
           <p className="season-preview-score season-report-score">
             <LigaClubLabel clubId={halfTime.fixture.homeClubId}
               name={clubs.get(halfTime.fixture.homeClubId)??halfTime.fixture.homeClubId}/>

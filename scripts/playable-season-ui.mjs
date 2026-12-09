@@ -549,6 +549,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   // Regression: launch directly after career creation without manual save.
   // The app must commit the initial snapshot, and must not replace it on retry.
   let current = await openSeason(0);
+  assert.equal(await evaluate('document.querySelector("[data-discipline-policy]").dataset.disciplinePolicy'),'3',
+    'New career must display the automatic discipline policy');
   await waitFor(() => run(id => [...document.querySelector('#career-saved-select').options]
     .some(option => option.value === id && option.textContent.includes('Лига приколов')),
   careerId), 'automatically saved career appears in stored selector');

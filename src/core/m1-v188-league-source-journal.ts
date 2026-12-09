@@ -289,20 +289,19 @@ function addHolds(holds:Hold[],incidents:readonly Incident[],
   if(version===3){
     const affected=new Map<string,{clubId:string;playerId:string}>(
       [...reds,...cautions]);
-    for(const [key,person] of affected){
-      const ownHolds=holds.filter(h=>h.clubId===person.clubId&&
-        h.playerId===person.playerId);
+    for(const [key,{clubId,playerId}] of affected){
+      const ownHolds=holds.filter(h=>h.clubId===clubId&&h.playerId===playerId);
       const prior=ownHolds.filter(h=>h.reason==='simple-caution-history').length;
       const completed=schedule.slice(0,index+1)
-        .filter(fixture=>belongs(fixture,person.clubId)).length;
+        .filter(fixture=>belongs(fixture,clubId)).length;
       const queuedThrough=ownHolds.reduce((end,h)=>h.serveAfterOwnFixtures===undefined?
         end:Math.max(end,h.serveAfterOwnFixtures+1),0);
       const plan=deriveM2AutomaticDiscipline(prior,cautions.get(key)?.count??0,
         reds.has(key),completed,queuedThrough);
       if(!plan)return false;
-      if(plan.countedCaution)holds.push({...person,
+      if(plan.countedCaution)holds.push({clubId,playerId,
         sourceIndex:index,missedGames:0,reason:'simple-caution-history'});
-      for(const ban of plan.bans)holds.push({...person,
+      for(const ban of plan.bans)holds.push({clubId,playerId,
         sourceIndex:index,missedGames:1,reason:ban.reason,
         serveAfterOwnFixtures:ban.serveAfterOwnFixtures});
     }
@@ -602,8 +601,8 @@ function verifyEntry(i:InitialCareerSave,e:M1V188Entry,
       sameCanonicalValue(result,e.result)&&
       replayedPhysicalClock(input,result,manager)?replay:null;
   };
-  // Version 2 is minted only from the dense physical source. Never
-  // validate a v2 entry by laundering an older v8 chronology through
+  // Versions 2 and 3 require the dense physical source. Never validate
+  // a versioned entry by laundering an older v8 chronology through
   // the historical read-only fallback.
   const replay=sourceAttempt(true)??
     (allowLegacy&&!versionedDiscipline(e.source.disciplinePolicyVersion)?

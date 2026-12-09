@@ -190,6 +190,8 @@ export function recoverM1V188PauseDraft(
       journal.entries[0]?.source.specialGoalSourceVersion,
       journal.entries[0]?.source.fixtureCalendarPolicyVersion]];
   const witness=draft.prematchWitness.sourceVersions;
+  if(journal.disciplinePolicyVersion===3&&
+      (!record(witness)||witness.discipline!==3))return null;
   const discipline=journal.revision>0?journal.disciplinePolicyVersion:
     record(witness)&&witness.discipline===3?3:undefined;
   for(const [medical,goal,calendar] of models){

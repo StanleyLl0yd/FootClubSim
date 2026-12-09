@@ -154,6 +154,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   // A recovered first-fixture pause may predate the current calendar.
   const pendingCalendar=halfTime?halfTime.request.fixtureCalendarPolicyVersion:
     preview?preview.request.fixtureCalendarPolicyVersion:2;
+  const activeDiscipline=(halfTime??preview)?
+    (halfTime??preview)?.request.disciplinePolicyVersion:
+    journal?.revision===0?3:journal?.disciplinePolicyVersion;
   const calendarVersion=resolveM1V188CalendarPolicy(journal,pendingCalendar);
   const calendar=useMemo(()=>inspectM1V188LeagueCalendar(
     career,undefined,calendarVersion),[career,calendarVersion]);
@@ -917,11 +920,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       Прогресс сохраняется в браузере. Составы вымышленные; таблица учитывает
       реализованные критерии статьи 18, но полный регламент ещё не реализован.
     </p>
-    {journal&&<p className="subtle" data-discipline-policy={
-      (halfTime?.request??preview?.request)?.disciplinePolicyVersion===3||
-      journal.disciplinePolicyVersion===3||journal.revision===0&&!halfTime&&!preview?3:2}>
-      {(halfTime?.request??preview?.request)?.disciplinePolicyVersion===3||
-        journal.disciplinePolicyVersion===3||journal.revision===0&&!halfTime&&!preview?
+    {journal&&<p className="subtle" data-discipline-policy={activeDiscipline===3?3:2}>
+      {activeDiscipline===3?
         'Автоматические дисквалификации: правила РФС (ст. 15–17). Дополнительные решения КДК не моделируются.':
         'В этой ранее начатой карьере действуют прежние условные дисквалификации.'}
     </p>}

@@ -62,7 +62,13 @@ async function transact<T>(mode:IDBTransactionMode,
     });
   }finally{db.close();}
 }
-/** Reject older pauses or conflicting same-minute snapshots, even when
+/** Order only parsed advisory drafts. A changed assignment invalidates
+ * the older uncommitted preparation, even at the same match revision. */
+const authorityRevision=(draft:M1V188PauseDraft)=>draft.managedXI?.authority?.revision??0;
+const compare=(a:M1V188PauseDraft,b:M1V188PauseDraft)=>
+  a.expectedRevision-b.expectedRevision||
+  authorityRevision(a)-authorityRevision(b)||a.pauseMinute-b.pauseMinute;
+/** Reject older pauses or conflicting same-position snapshots, even when
  * a second tab tries to overwrite them. Compare+write is one IDB tx.
  */
 export async function saveM1V188PauseDraft(
@@ -83,13 +89,10 @@ export async function saveM1V188PauseDraft(
           rawPrior.schemaVersion!==M1_V188_PAUSE_DRAFT_SCHEMA){
         abort('CORRUPTED_DRAFT');return;
       }
-      if(prior&&(prior.expectedRevision>draft.expectedRevision||
-          prior.expectedRevision===draft.expectedRevision&&
-          prior.pauseMinute>draft.pauseMinute)){
+      if(prior&&compare(prior,draft)>0){
         abort('STALE_DRAFT');return;
       }
-      if(prior&&prior.expectedRevision===draft.expectedRevision&&
-          prior.pauseMinute===draft.pauseMinute){
+      if(prior&&compare(prior,draft)===0){
         // Idempotent retry is safe; conflicting same-minute writes are not.
         if(JSON.stringify(prior)!==JSON.stringify(draft)){
           abort('STALE_DRAFT');return;
@@ -116,9 +119,11 @@ export async function loadM1V188PauseDraft(
  * revision or minute that another tab saved concurrently.
  */
 export async function clearM1V188PauseDraft(
-  careerId:string,revision:number,minute:number=85):Promise<void>{
+  careerId:string,revision:number,minute:number=85,
+  assignmentRevision:number=0):Promise<void>{
   if(!isStableId(careerId)||!Number.isSafeInteger(revision)||
-      !Number.isSafeInteger(minute))throw fail('INVALID_DRAFT');
+      !Number.isSafeInteger(minute)||!Number.isSafeInteger(assignmentRevision)||
+      assignmentRevision<0||assignmentRevision>1_000_000)throw fail('INVALID_DRAFT');
   await transact('readwrite',(store,done,abort)=>{
     const req=store.get(careerId);
     req.onsuccess=()=>{
@@ -126,7 +131,8 @@ export async function clearM1V188PauseDraft(
       const prior=parseM1V188PauseDraft(req.result);
       if(!prior){abort('CORRUPTED_DRAFT');return;}
       if(prior.expectedRevision>revision||
-          prior.expectedRevision===revision&&prior.pauseMinute>minute){
+          prior.expectedRevision===revision&&(authorityRevision(prior)>assignmentRevision||
+            authorityRevision(prior)===assignmentRevision&&prior.pauseMinute>minute)){
         done(true);return;
       }
       try{

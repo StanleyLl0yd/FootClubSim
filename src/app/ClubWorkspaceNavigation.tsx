@@ -1,9 +1,9 @@
 /** In-page management navigation: no remount, no second authoritative
  * career, no future feature tabs. Sections remain mounted while navigating. */
-export type ClubWorkspaceSection='home'|'match'|'reports'|'league'|'calendar'|'squad';
+export type ClubWorkspaceSection='home'|'match'|'reports'|'league'|'calendar'|'squad'|'staff';
 const LABELS:Readonly<Record<ClubWorkspaceSection,string>>={
   home:'Главная',match:'Тактика и матч',reports:'Матч-центр',
-  league:'Турниры',calendar:'Календарь клуба',squad:'Состав',
+  league:'Турниры',calendar:'Календарь клуба',squad:'Состав',staff:'Персонал',
 };
 
 export function focusClubSection(section:ClubWorkspaceSection):boolean{
@@ -14,13 +14,14 @@ export function focusClubSection(section:ClubWorkspaceSection):boolean{
   target.focus({preventScroll:true});
   return true;
 }
-export function ClubWorkspaceNavigation({selected,opened,hasReport,onSelect}:{
+export function ClubWorkspaceNavigation({selected,opened,hasReport,hasStaff,onSelect}:{
   readonly selected:ClubWorkspaceSection;readonly opened:boolean;
-  readonly hasReport:boolean;
+  readonly hasReport:boolean;readonly hasStaff:boolean;
   readonly onSelect:(section:ClubWorkspaceSection)=>void;
 }){
   const sections:ClubWorkspaceSection[]=opened?
-    ['home','squad','match','calendar','league',...(hasReport?['reports' as const]:[])]:[];
+    ['home','squad','match',...(hasStaff?['staff' as const]:[]),
+      'calendar','league',...(hasReport?['reports' as const]:[])]:[];
   return <aside className="club-workspace-sidebar" aria-label="Панель клуба">
     <div className="club-sidebar-brand">
       <span aria-hidden="true" className="club-sidebar-mark"/>

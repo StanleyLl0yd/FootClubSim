@@ -5,7 +5,7 @@ import {suggestM1V2FormationXI} from './m1-v2-lineup-advisor.js';
 import type {M1PrematchInput} from './m1-clock.js';
 import type {M1V188ManagedXI} from './m1-v188-league-source-journal.js';
 import type {InitialCareerSave} from './save.js';
-import {validateTacticalPlan,type TacticalPlan} from './tactics.js';
+import {validateTacticalPlan} from './tactics.js';
 import {validateLineup} from './validation.js';
 
 export type M2DelegationArea='lineup'|'tactics';

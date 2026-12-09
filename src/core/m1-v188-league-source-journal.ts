@@ -493,6 +493,7 @@ function verifyEntry(i:InitialCareerSave,e:M1V188Entry,
     baseline,i.selectedClubId,choice):null;
   if(!input||!baseline)return false;
   if(choice&&Object.hasOwn(choice,'authority')){
+    if(e.source.conditionPolicyVersion!==2)return false;
     const checked=deriveM2DelegatedXI(i,baseline,condition,choice.authority,choice);
     if(!checked||!sameCanonicalValue(checked,choice))return false;
   }

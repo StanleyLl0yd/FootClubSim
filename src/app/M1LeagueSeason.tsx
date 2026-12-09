@@ -1,5 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {M1ClubOverview} from './M1ClubOverview.js';
+import {M2StaffDelegation,M2StaffDecisionSummary} from './M2StaffDelegation.js';
+import {defaultM2Delegation,type M2DelegationAssignment}
+  from '../core/m2-staff-delegation.js';
 import {deriveM1V188ScorerStandings}
   from '../core/m1-v188-scorers.js';
 import {deriveM1V188PrematchBrief,type M1V188RecentResult}
@@ -40,7 +43,8 @@ import type {InitialCareerSave} from '../core/save.js';
 import {CareerStorageError,loadInitialCareer,saveNewInitialCareer}
   from '../browser/initial-career-store.js';
 import {createM1V188PersistedLeague,loadM1V188PersistedLeague,
-  commitM1V188PersistedLeagueMatch,M1V188StorageError}
+  commitM1V188PersistedLeagueMatch,changeM2PersistedLeagueDelegation,
+  M1V188StorageError}
   from '../browser/m1-v188-league-store.js';
 
 type Ready=Extract<M1V188Proposal,{ok:true}>;
@@ -71,6 +75,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   readonly onCareerStored:()=>void;
 }){
   const [journal,setJournal]=useState<M1V188Journal|null>(null);
+  const authority=journal?.delegation??defaultM2Delegation();
+  const delegatedLineup=authority.lineup!==null;
+  const delegatedTactics=authority.tactics!==null;
   // New careers start on medical v5 and special-goal source 2.
   // Medical policy upgrades are monotonic: use the most recently verified
   // fixture. Goal source and calendar stay pinned to the first fixture.
@@ -409,6 +416,30 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     }finally{setBusy(false);}
   }
 
+  async function assignStaff(assignment:M2DelegationAssignment):Promise<void>{
+    if(busy||disabled||advancing||!journal||preview||halfTime||
+        journal.revision===240)return;
+    setBusy(true);
+    try{
+      const updated=await changeM2PersistedLeagueDelegation(
+        career.careerId,journal.revision,authority.revision,assignment);
+      setJournal(updated);
+      setXiSetup(null);setStarterIds([]);setManagerSetup(null);
+      setCoachEnabled(false);setFocusEnabled(false);setForceAutoXI(false);
+      setStatus('Обязанности сохранены. Новые назначения действуют со следующего матча.');
+    }catch(error){
+      try{
+        const reloaded=await loadM1V188PersistedLeague(career.careerId);
+        setJournal(reloaded);setXiSetup(null);setManagerSetup(null);
+        setStatus('Назначение не подтверждено: '+errorText(error)+
+          '. Показано актуальное сохранение.');
+      }catch(reloadError){
+        setJournal(null);setStatus('Назначение не подтверждено: '+
+          errorText(error)+'. Проверка сохранения: '+errorText(reloadError));
+      }
+    }finally{setBusy(false);}
+  }
+
   function calculate(changes:readonly HalfTimeChange[]=[]):void{
     if(busy||disabled||!journal||preview||halfTime||!xiLegal)return;
     try{
@@ -604,8 +635,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     const remembered=!forceAutoXI?
       deriveM1V188RememberedXI(career,journal,prematch):null;
     setXiSetup(prepared);
-    setStarterIds([...(remembered?.starters??own.starters)]);
-    const tactics=remembered?.tactics??(
+    setStarterIds([...(delegatedLineup?own.starters:
+      remembered?.starters??own.starters)]);
+    const tactics=(!delegatedTactics?remembered?.tactics:undefined)??(
       prematch.fixture.homeClubId===career.selectedClubId?
         prematch.homeTactics:prematch.awayTactics);
     setXiFormation(tactics.formation);
@@ -624,7 +656,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       'Выберите 11 игроков для ближайшего матча своего клуба.');
   }
   function autoChooseXI(usePreparation=false):void{
-    if(busy||disabled||!xiSetup||!xiBase||preview)return;
+    if(busy||disabled||!xiSetup||!xiBase||preview||delegatedLineup)return;
     const skill=career.managerProfile?.skills.matchPreparation;
     if(usePreparation&&(skill===undefined||
         xiAvailable.some(id=>!readinessById.has(id)))){
@@ -776,7 +808,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     </div>
     <p className="subtle">
       Игровая предварительная версия: пока используется синтетический состав
-      клубов. Таблица условная, без официальных критериев равенства очков.
+      клубов. Таблица использует реализованные критерии статьи 18; полная
+      проверка регламента и дополнительный матч при равенстве ещё впереди.
       Прогресс сохраняется локально после подтверждения каждого матча.
     </p>
     {!journal?
@@ -808,6 +841,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               чемпиона нужен дополнительный матч или турнир.
               Этот этап пока не реализован.</p>
           </section>}
+        <M2StaffDelegation career={career} authority={authority}
+          disabled={busy||disabled||advancing||!!preview||!!halfTime||
+            journal.revision===240} onChange={assignment=>void assignStaff(assignment)}/>
         <div className="season-scoreboard">
           <div>
             <span className="subtle">Ваш следующий матч</span>
@@ -948,9 +984,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         {xiSetup&&ownNextNow&&!preview&&!halfTime&&<fieldset
           className="season-substitution" disabled={busy||disabled}>
           <legend>Стартовый состав · {starterIds.length} из 11</legend>
-          <p className="subtle">Выберите 11 игроков, включая ровно
-            одного вратаря. Дисквалифицированные и недоступные
-            футболисты исключены.</p>
+          <p className="subtle">{delegatedLineup?
+            'Стартовый состав выбирает назначенный сотрудник при расчёте. Здесь показан предварительный XI; изменение вашей схемы может повлиять на выбор.':
+            'Выберите 11 игроков, включая ровно одного вратаря.'}
+            {' '}Дисквалифицированные и недоступные футболисты исключены.</p>
           <div className="season-xi-advice">
             <label htmlFor="season-xi-filter">Показать
               <select id="season-xi-filter" value={xiFilter}
@@ -964,9 +1001,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               </select>
             </label>
             <button type="button" className="secondary-button"
+              disabled={delegatedLineup}
               onClick={()=>autoChooseXI()}>Подобрать XI под схему</button>
             {career.managerProfile&&<button type="button" className="secondary-button"
-              disabled={xiAvailable.some(id=>!readinessById.has(id))}
+              disabled={delegatedLineup||xiAvailable.some(id=>!readinessById.has(id))}
               onClick={()=>autoChooseXI(true)}>Подобрать с учётом готовности</button>}
             <p aria-live="polite" className="subtle">
               {xiFit?
@@ -988,6 +1026,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             <div className="season-xi-grid">
             {xiVisible.map(id=><label key={id}>
               <input type="checkbox" value={id} checked={xiPlayers.has(id)}
+                disabled={delegatedLineup}
                 onChange={event=>{
                   setStarterIds(current=>event.target.checked?
                     current.length<11?[...current,id]:current:
@@ -1035,7 +1074,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             aria-label="Быстрые установки тактики на матч">
             {TACTIC_PRESETS.map(preset=>
               <button key={preset.id} type="button"
-                className="secondary-button"
+                className="secondary-button" disabled={delegatedTactics}
                 aria-pressed={xiMentality===preset.mentality&&
                   xiPressing===preset.pressing&&xiTempo===preset.tempo}
                 onClick={()=>{
@@ -1045,12 +1084,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   setManagerSetup(null);
                 }}>{preset.label}</button>)}
           </div>
-          <p className="subtle">Быстрая установка меняет только настрой,
-            прессинг и темп. Схему и футболистов выбирает тренер,
-            все параметры затем можно изменить вручную.</p>
+          <p className="subtle">{delegatedTactics?
+            'Предматчевую схему и тактику выбирает назначенный сотрудник. Указания по ходу матча остаются под вашим контролем.':
+            'Быстрая установка меняет только настрой, прессинг и темп. Параметры можно изменить вручную.'}</p>
           <div className="season-tactics-grid">
             <label>Настрой
-              <select value={xiMentality}
+              <select value={xiMentality} disabled={delegatedTactics}
                 onChange={event=>setXiMentality(Number(event.target.value))}>
                 <option value={-2}>Осторожный</option>
                 <option value={-1}>Сдержанный</option>
@@ -1060,7 +1099,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               </select>
             </label>
             <label htmlFor="season-formation">Схема
-              <select id="season-formation" value={xiFormation}
+              <select id="season-formation" value={xiFormation} disabled={delegatedTactics}
                 onChange={event=>{
                   setXiFormation(event.target.value);
                   setManagerSetup(null);
@@ -1071,12 +1110,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             </label>
             <label>Прессинг · {xiPressing}
               <input id="season-pressing" type="range" min="0" max="100" step="10"
-                value={xiPressing}
+                value={xiPressing} disabled={delegatedTactics}
                 onChange={event=>setXiPressing(Number(event.target.value))}/>
             </label>
             <label>Темп · {xiTempo}
               <input id="season-tempo" type="range" min="0" max="100" step="10"
-                value={xiTempo}
+                value={xiTempo} disabled={delegatedTactics}
                 onChange={event=>setXiTempo(Number(event.target.value))}/>
             </label>
           </div>
@@ -1340,9 +1379,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             В створ {previewResult.report.home.shotsOnTarget} :{' '}
             {previewResult.report.away.shotsOnTarget}.
           </p>
-          {preview.request.managedXI&&
-            <p className="subtle">Стартовый состав и тактика выбраны тренером
-              и включены в проверяемый расчёт.</p>}
+          {preview.request.managedXI?.authority?
+            <M2StaffDecisionSummary career={career} choice={preview.request.managedXI}/>:
+            preview.request.managedXI&&
+              <p className="subtle">Стартовый состав и тактика выбраны тренером
+                и включены в проверяемый расчёт.</p>}
           {preview.request.inMatchOrdersVersion===1&&
             <p className="subtle">Изменение тактики и индивидуальное указание
               включены в проверяемый протокол по ходу матча.</p>}
@@ -1380,6 +1421,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               </select>
             </label>
           </div>
+          {selectedReport.entry.source.managedXI?.authority&&
+            <M2StaffDecisionSummary career={career}
+              choice={selectedReport.entry.source.managedXI}/>}
           <M1MatchReport entry={selectedReport.entry}
             catalog={career.catalog}/>
         </section>}

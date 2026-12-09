@@ -1,0 +1,58 @@
+import {m2PreviewStaff,type M2Delegation,
+  type M2DelegationArea,type M2DelegationAssignment}
+  from '../core/m2-staff-delegation.js';
+import type {InitialCareerSave} from '../core/save.js';
+import type {M1V188ManagedXI} from '../core/m1-v188-league-source-journal.js';
+
+export function M2StaffDelegation({career,authority,disabled,onChange}:{
+  readonly career:InitialCareerSave;readonly authority:M2Delegation;
+  readonly disabled:boolean;
+  readonly onChange:(value:M2DelegationAssignment)=>void;
+}){
+  const staff=m2PreviewStaff(career);
+  if(!staff.length)return null;
+  const labels={lineup:'Стартовый состав и скамейка',tactics:'Схема и тактика до матча'};
+  return <details className="season-club-details">
+    <summary>Обязанности тренерского штаба</summary>
+    <p className="subtle">Сотрудники вымышленные. Назначения сохраняются в
+      карьере и применяются к следующему матчу. Вы можете вернуть любую
+      обязанность себе; замены и указания во время матча остаются вашими.</p>
+    <div className="season-tactics-grid">
+      {(['lineup','tactics'] as const).map((area:M2DelegationArea)=>
+        <label key={area} htmlFor={'staff-'+area}>{labels[area]}
+          <select id={'staff-'+area} value={authority[area]??''}
+            disabled={disabled}
+            onChange={event=>onChange({lineup:authority.lineup,
+              tactics:authority.tactics,[area]:event.target.value||null})}>
+            <option value="">Вы (тренер)</option>
+            {staff.filter(person=>person.areas.includes(area)).map(person=>
+              <option key={person.id} value={person.id}>
+                {person.name} — {person.role} ({area==='lineup'?
+                  person.preparation:person.tactics}/20)
+              </option>)}
+          </select>
+        </label>)}
+    </div>
+    <p className="subtle">Обновление обязанностей: {authority.revision}.
+      Навыки сотрудников определяют подбор по готовности и выбор установок.</p>
+  </details>;
+}
+export function M2StaffDecisionSummary({career,choice}:{
+  readonly career:InitialCareerSave;readonly choice:M1V188ManagedXI;
+}){
+  const authority=choice.authority;
+  if(!authority)return null;
+  const staff=m2PreviewStaff(career);
+  const actor=(id:string|null)=>id===null?'Вы (тренер)':
+    staff.find(person=>person.id===id)?.name??'Неизвестный сотрудник';
+  const names=new Map(career.catalog.players.map(p=>[p.id,p.displayName]));
+  return <details className="season-club-details">
+    <summary>Решения штаба · состав: {actor(authority.lineup)}
+      {' · '}тактика: {actor(authority.tactics)}</summary>
+    <p>Схема {choice.tactics.formation} · настрой {choice.tactics.mentality}
+      {' · '}прессинг {choice.tactics.pressing} · темп {choice.tactics.tempo}</p>
+    <p>Стартовые игроки: {choice.starters.map(id=>names.get(id)??id).join(', ')}.</p>
+    <p className="subtle">Версия назначения {authority.revision}; решения
+      входят в проверяемый протокол матча.</p>
+  </details>;
+}

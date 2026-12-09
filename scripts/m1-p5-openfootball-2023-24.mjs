@@ -5,7 +5,7 @@
  * Never overwrite, mirror, bundle or relicense the original data.
  */
 import { createHash } from 'node:crypto';
-import { open } from 'node:fs/promises';
+import { readBoundedLocalFile } from './read-bounded-local-file.mjs';
 import { pathToFileURL } from 'node:url';
 import { inspectOpenFootballRplSeason } from './m1-p5-openfootball-rpl.mjs';
 
@@ -92,17 +92,8 @@ async function main(args) {
     throw Error('Usage: node scripts/m1-p5-openfootball-2023-24.mjs --file=LOCAL_SOURCE.txt');
   }
   const path = args[0].slice('--file='.length);
-  const handle = await open(path, 'r');
-  let bytes;
-  try {
-    const stat = await handle.stat();
-    if (!stat.isFile() || stat.size < 100 || stat.size > SOURCE_LIMIT) {
-      throw Error('Invalid source file size');
-    }
-    bytes = await handle.readFile();
-  } finally {
-    await handle.close();
-  }
+  const bytes = await readBoundedLocalFile(path, 100, SOURCE_LIMIT,
+    'Invalid source file size');
   process.stdout.write(JSON.stringify(inspectPinned2023RplTrainingCandidate(bytes),
     null, 2) + '\n');
 }

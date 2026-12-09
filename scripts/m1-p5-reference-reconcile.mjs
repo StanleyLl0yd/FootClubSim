@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Offline comparison of anonymized observations; never a realism or rights gate. */
-import { open } from 'node:fs/promises';
+import { readBoundedLocalFile } from './read-bounded-local-file.mjs';
 import { pathToFileURL } from 'node:url';
 import { wilson } from './m1-p5-reference-candidate.mjs';
 
@@ -279,16 +279,7 @@ export function reconcileRplPublishedAggregates(candidate, published) {
 
 async function readBoundedJson(path, maxBytes) {
   if (!path) throw Error('Missing local JSON path');
-  const handle = await open(path, 'r');
-  let bytes;
-  try {
-    const stat = await handle.stat();
-    if (!stat.isFile() || stat.size < 2 || stat.size > maxBytes) {
-      throw Error('Invalid local JSON file size');
-    }
-    bytes = await handle.readFile();
-  } finally { await handle.close(); }
-  if (bytes.length > maxBytes) throw Error('Oversized local JSON');
+  const bytes = await readBoundedLocalFile(path, 2, maxBytes, 'Invalid local JSON file size');
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
 }
 

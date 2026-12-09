@@ -4,7 +4,8 @@
  * Never imports raw third-party teams into game packs or approves calibration.
  */
 import { createHash } from 'node:crypto';
-import { open, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { readBoundedLocalFile } from './read-bounded-local-file.mjs';
 import { pathToFileURL } from 'node:url';
 
 export const OPENFOOTBALL_RPL_2024_25 = Object.freeze({
@@ -158,17 +159,8 @@ async function main(args) {
     throw Error('Usage: node scripts/m1-p5-openfootball-rpl.mjs --file=PINNED_LOCAL.txt');
   }
   const file = args[0].slice('--file='.length);
-  const handle = await open(file, 'r');
-  let bytes;
-  try {
-    const stat = await handle.stat();
-    if (!stat.isFile() || stat.size < 100 || stat.size > MAX_SOURCE_BYTES) {
-      throw Error('Invalid source file size');
-    }
-    bytes = await handle.readFile();
-  } finally {
-    await handle.close();
-  }
+  const bytes = await readBoundedLocalFile(file, 100, MAX_SOURCE_BYTES,
+    'Invalid source file size');
   const published = JSON.parse(await readFile(
     new URL('../data/rpl-2024-25-published-aggregate-research.json', import.meta.url), 'utf8'));
   process.stdout.write(JSON.stringify(inspectPinnedOpenFootballRpl(bytes,

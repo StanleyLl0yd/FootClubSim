@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Offline publisher manifest observation, never a source-rights clearance. */
 import { createHash } from 'node:crypto';
-import { open } from 'node:fs/promises';
+import { readBoundedLocalFile } from './read-bounded-local-file.mjs';
 import { pathToFileURL } from 'node:url';
 
 const MAX_BYTES = 64 * 1024;
@@ -77,15 +77,7 @@ async function main(args) {
   }
   const file = args[0].slice('--file='.length);
   if (!file) throw Error('Empty manifest path');
-  const handle = await open(file, 'r');
-  let bytes;
-  try {
-    const stat = await handle.stat();
-    if (!stat.isFile() || stat.size < 2 || stat.size > MAX_BYTES) {
-      throw Error('Invalid manifest size');
-    }
-    bytes = await handle.readFile();
-  } finally { await handle.close(); }
+  const bytes = await readBoundedLocalFile(file, 2, MAX_BYTES, 'Invalid manifest size');
   const report = inspectRplSourceManifest(bytes,
     args[1].slice('--sha256='.length));
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');

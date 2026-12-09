@@ -1,5 +1,7 @@
 # M1 P3/P5 v122 — source-replayed sequential dense ordinary fixtures
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 Builds the next **real 100-second v105 simulated fixture** from the same
 immutable M0 club list, 30-round controlled-club schedule, competition
 rules, legal physical starting XIs, tactics and a fixture-derived

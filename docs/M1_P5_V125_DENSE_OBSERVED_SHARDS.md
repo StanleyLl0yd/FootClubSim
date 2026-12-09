@@ -1,5 +1,7 @@
 # M1 P5 v125 — observed 100-second playable-source pilot
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This opt-in eight-shard workflow runs the real v123 driver against the
 separate source-replayed schema-120 playable career, after the v122
 sequential match implementation and v123 statistical instrument are merged.

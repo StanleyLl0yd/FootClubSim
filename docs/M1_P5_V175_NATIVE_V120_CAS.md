@@ -1,5 +1,7 @@
 # M1 P5-4 — native browser v120 source/CAS regression
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This added native-browser smoke runs the **actual** isolated v120 persistence
 entrypoint in Chrome, Edge, Linux Chromium and macOS Safari, not an IndexedDB
 stub. It verifies canonical v166 fictional referee/manager source persisted

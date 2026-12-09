@@ -1,5 +1,7 @@
 # M0 initial-career save prototype
 
+**Historical M0 record.** This describes the initial-career prototype, not the current playable career or its persistence contract. See [ROADMAP](../ROADMAP.md), [ADR-0012](adr/0012-owner-approved-architecture-evolution.md) and the separate [storage release gate #155](https://github.com/StanleyLl0yd/FootClubSim/issues/155) for the current preview compatibility policy and remaining release requirements.
+
 This is a **headless initial-career format**, not a playable career. The format and validation live in `src/core/save.ts`, without React, filesystem, IndexedDB or server dependencies. A **separate preliminary browser IndexedDB adapter** already exists in `src/browser/initial-career-store.ts`; it stores only add-once initial snapshots.
 
 ## Boundary and semantics

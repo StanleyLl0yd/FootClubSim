@@ -1,5 +1,7 @@
 # M1 P5 v106 - immutable joint candidate observations
 
+**Historical development record.** The measurements, source versions and acceptance requirements below belong to this experiment. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved functional scope and remaining M1 exit/release gates.
+
 This is a provenance and regression slice for [PR #382](https://github.com/StanleyLl0yd/FootClubSim/pull/382), not another model change. The exact [16-shard successful workflow run #40954498398](https://github.com/StanleyLl0yd/FootClubSim/actions/runs/40954498398), source HEAD `183cc7c24ee96de2a9879027cf8e0209d642f624`, emitted all 16 original group-specific records. Their **actual** job IDs, outcome totals and SHA-256 result digests are frozen in `data/m1-p5-v106-v104-shard-evidence.json` (one 15-fixture group and eight paired fixture-specific seeds per group). No shard result is invented or fitted from aggregate equations.
 
 The independent `scripts/m1-p5-v106-frozen-joint-evidence.mjs` verifies group coverage 0..15, 16 unique source job IDs, counter conservation for all three candidates, per-group original v102 baseline counts, 1,920 matches per candidate, exact aggregate rows, immutable research parameters, original event-source SHA and external reference fields. Its optional group replay regenerates the source version's result counts **and** SHA-256 digests, rejecting drift.

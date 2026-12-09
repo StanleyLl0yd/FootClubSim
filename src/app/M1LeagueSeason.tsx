@@ -618,10 +618,18 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       'Восстановлены состав и тактика прошлого матча. Проверьте доступность игроков.':
       'Выберите 11 игроков для ближайшего матча своего клуба.');
   }
-  function autoChooseXI():void{
+  function autoChooseXI(usePreparation=false):void{
     if(busy||disabled||!xiSetup||!xiBase||preview)return;
+    const skill=career.managerProfile?.skills.matchPreparation;
+    if(usePreparation&&(skill===undefined||
+        xiAvailable.some(id=>!readinessById.has(id)))){
+      setStatus('Данные подготовки к матчу недоступны.');
+      return;
+    }
     const suggested=suggestM1V2FormationXI(
-      xiFormation,xiAvailable,playersById,starterIds);
+      xiFormation,xiAvailable,playersById,starterIds,
+      usePreparation&&skill!==undefined?
+        {matchPreparation:skill,conditionById:readinessById}:undefined);
     if(!suggested){
       setStatus('Нет доступного законного состава для выбранной схемы. '+
         'Проверьте вратаря и лимит легионеров.');
@@ -631,7 +639,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     setManagerSetup(null);
     setStatus('Подобраны 11 доступных футболистов под схему '+xiFormation+
       '. Совпадение линий с амплуа: '+
-      Math.round(suggested.fit.fit*100)+'%. Проверьте состав перед матчем.');
+      Math.round(suggested.fit.fit*100)+'%.'+
+      (usePreparation?' Учтена готовность игроков и навык подготовки '+skill+'/20.':'')+
+      ' Проверьте состав перед матчем.');
   }
   function clearXI():void{
     setXiSetup(null);setStarterIds([]);setManagerSetup(null);
@@ -960,7 +970,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               </select>
             </label>
             <button type="button" className="secondary-button"
-              onClick={autoChooseXI}>Подобрать XI под схему</button>
+              onClick={()=>autoChooseXI()}>Подобрать XI под схему</button>
+            {career.managerProfile&&<button type="button" className="secondary-button"
+              disabled={xiAvailable.some(id=>!readinessById.has(id))}
+              onClick={()=>autoChooseXI(true)}>Подобрать с учётом готовности</button>}
             <p aria-live="polite" className="subtle">
               {xiFit?
                 'Совпадение линий с амплуа: '+
@@ -970,6 +983,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                     ' · амплуа подходят выбранным линиям'):
                 'Выберите 11 игроков, чтобы увидеть соответствие схеме.'}
               {' '}Это не вероятность победы и не назначение точных ролей.
+              {career.managerProfile&&<>
+                {' '}Подготовка к матчам ({career.managerProfile.skills.matchPreparation}/20):
+                чем выше навык, тем больше учитывается усталость при подборе
+                состава с учётом готовности. Выбор можно изменить вручную.
+              </>}
             </p>
           </div>
           <div className="season-xi-layout">

@@ -156,8 +156,10 @@ function verifyArchive(json, careerId, snapshot) {
   const clubs = new Map(initial.catalog.clubs.map(club => [club.id, {
     id: club.id, name: club.displayName, played: 0,won: 0,drawn: 0,lost: 0,
     goals: 0, conceded: 0, difference: 0, points: 0,
+    awayWins:0,awayGoals:0,discipline:0,
   }]));
   const calendar = [];
+  const results = [];
   const finalRound = [];
   let ownWithTactics = 0;
   let ownWithFormation = 0;
@@ -172,6 +174,17 @@ function verifyArchive(json, careerId, snapshot) {
     const away = clubs.get(fixture.awayClubId);
     const hg = entry.result.report.home.goals;
     const ag = entry.result.report.away.goals;
+    results.push({home:home.id,away:away.id,hg,ag});
+    away.awayGoals+=ag;
+    if(ag>hg)away.awayWins++;
+    for(const event of entry.result.events){
+      if(event.type!=='source'||event.source.type!=='physical-transition'||
+          event.source.source.type!=='availability')continue;
+      const record=event.source.source.source.entry;
+      const value=record.effect==='yellow'?1:
+        record.effect==='straight-red'?3:record.effect==='second-yellow-red'?2:0;
+      if(value)clubs.get(record.action.teamId).discipline+=value;
+    }
     home.played++;
     away.played++;
     home.goals += hg;
@@ -229,13 +242,43 @@ function verifyArchive(json, careerId, snapshot) {
   assert.equal(finalRound.length, 8);
   assert.equal(clubs.size, 16);
   assert.ok([...clubs.values()].every(row => row.played === OWN));
-  const table = [...clubs.values()].sort((a, b) =>
-    b.points - a.points || b.difference - a.difference || b.goals - a.goals ||
-    a.id.localeCompare(b.id)).map((row, index) => [
-    String(index + 1), row.name, String(row.played),String(row.won),
-    String(row.drawn),String(row.lost),String(row.goals),
-    String(row.conceded),
-    (row.difference > 0 ? '+' : '') + row.difference, String(row.points),
+  // Independently reconstruct Article 18 final ranking from the archive.
+  // All equal-point clubs have completed both mutual fixtures at revision 240.
+  const tiedPoints=new Map();
+  for(const row of clubs.values()){
+    const group=tiedPoints.get(row.points)??[];
+    group.push(row);tiedPoints.set(row.points,group);
+  }
+  const ranking=[];
+  const compare=(a,b)=>a.reduce((d,value,i)=>d||b[i]-value,0);
+  for(const points of [...tiedPoints.keys()].sort((a,b)=>b-a)){
+    const group=tiedPoints.get(points),ids=new Set(group.map(row=>row.id));
+    const metrics=row=>{
+      let p=0,w=0,gf=0,ga=0;
+      for(const match of results){
+        if(!ids.has(match.home)||!ids.has(match.away))continue;
+        if(match.home!==row.id&&match.away!==row.id)continue;
+        const own=match.home===row.id?match.hg:match.ag;
+        const other=match.home===row.id?match.ag:match.hg;
+        gf+=own;ga+=other;w+=Number(own>other);
+        p+=own>other?3:Number(own===other);
+      }
+      return [p,w,gf-ga,gf,row.won,row.difference,row.goals,
+        row.awayWins,row.awayGoals,-row.discipline];
+    };
+    group.sort((a,b)=>compare(metrics(a),metrics(b))||a.id.localeCompare(b.id));
+    for(let i=0;i<group.length;){
+      let end=i+1;
+      while(end<group.length&&compare(metrics(group[i]),metrics(group[end]))===0)end++;
+      const position=ranking.length+1,unresolved=end-i>1;
+      for(const row of group.slice(i,end))ranking.push({row,position,unresolved});
+      i=end;
+    }
+  }
+  const table=ranking.map(({row,position,unresolved})=>[
+    String(position)+(unresolved?'*':''),row.name,String(row.played),String(row.won),
+    String(row.drawn),String(row.lost),String(row.goals),String(row.conceded),
+    (row.difference>0?'+':'')+row.difference,String(row.points),String(row.discipline),
   ]);
   assert.deepEqual(snapshot.table, table);
   assert.deepEqual(snapshot.own, calendar);
@@ -286,25 +329,12 @@ function verifyArchive(json, careerId, snapshot) {
         text.includes(players.get(event.source.playerId))),
       'Scorer name missing from match timeline');
   }
-  const ranked=[...clubs.values()].sort((a,b)=>
-    b.points-a.points||b.difference-a.difference||
-    b.goals-a.goals||a.id.localeCompare(b.id));
-  const leader=ranked[0],runner=ranked[1];
-  const winsPoints=leader.points>runner.points;
-  const provisionalWinner=leader.points===runner.points&&(
-    leader.difference>runner.difference||
-    leader.difference===runner.difference&&leader.goals>runner.goals);
-  if(leader.id===clubId&&winsPoints){
-    assert.ok(snapshot.title?.includes('чемпион'),'No title celebration');
-  }else if(leader.id===clubId&&provisionalWinner){
-    assert.ok(snapshot.title?.includes('первый в «Лиге приколов»'),
-      'Goal-difference or goals-scored winner must be congratulated');
-    assert.ok(snapshot.title?.includes('предварительной таблице'),
-      'Tie-break must not be advertised as official RPL champion');
-  }else if(leader.id===clubId){
-    assert.ok(snapshot.title?.includes(
-      'Первое место в предварительной таблице'),
-    'Unresolved all-equal tie must not invent official champion');
+  const managed=ranking.find(value=>value.row.id===clubId);
+  if(managed.position===1&&!managed.unresolved){
+    assert.ok(snapshot.title?.includes('чемпион'),'No resolved title celebration');
+  }else if(managed.position===1){
+    assert.ok(snapshot.title?.includes('Равенство лидеров'),
+      'Unresolved final tie must not invent a champion');
   }else assert.equal(snapshot.title,null);
 }
 

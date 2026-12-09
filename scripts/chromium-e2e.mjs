@@ -281,8 +281,9 @@ async function run() {
       return;
     }
     const body = await waitText('Начните свою карьеру');
-    assert.match(body,/Игровая сборка · M2/u);
-    assert.doesNotMatch(body,/Версия 0\.0\.0/u);
+    if (!body.includes('Игровая сборка · M2') || body.includes('Версия 0.0.0')) {
+      throw new Error('Public preview identification is outdated');
+    }
     for (const text of ['Календарь', 'Сохранения', '368', '240']) {
       if (!body.includes(text)) throw new Error('Missing M0 UI text: ' + text);
     }

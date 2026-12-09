@@ -22,6 +22,12 @@ import {exportM1V188FullCareerBackup,restoreM1V188FullCareerBackup,
 const CAREER_ID = 'm0-ui-initial-career';
 const WELCOME_MESSAGE = 'Создайте тренера, выберите клуб и начните сезон.';
 type PackMode='liga'|'demo';
+type ClubTheme='dark'|'light';
+const THEME_KEY='footclubsim:workspace-theme';
+function loadClubTheme():ClubTheme{
+  try{return localStorage.getItem(THEME_KEY)==='light'?'light':'dark';}
+  catch{return 'dark';}
+}
 
 function errorMessage(error: unknown): string {
   if (error instanceof M1V188FullBackupError) {
@@ -40,6 +46,12 @@ export function App() {
   const ligaCatalog=useMemo(()=>createLigaPrikolovPreviewCatalog(2026),[]);
   const [mode,setMode]=useState<PackMode>('liga');
   const [activeTab,setActiveTab]=useState<'setup'|'season'>('setup');
+  const [clubTheme,setClubTheme]=useState<ClubTheme>(loadClubTheme);
+  function changeClubTheme(value:ClubTheme):void{
+    setClubTheme(value);
+    // Display preference only: failures must never block career storage.
+    try{localStorage.setItem(THEME_KEY,value);}catch{/* Session-only preference. */}
+  }
   const setupTabRef=useRef<HTMLButtonElement>(null);
   const seasonTabRef=useRef<HTMLButtonElement>(null);
   const catalog=mode==='liga'?ligaCatalog:legacyCatalog;
@@ -339,7 +351,7 @@ export function App() {
   }
 
   return (
-    <main className="shell">
+    <main className={career?'shell has-career':'shell'} data-club-theme={clubTheme}>
       <header className="masthead">
         <div className="brand"><span className="brand-mark" aria-hidden="true">FC</span>
           <span>FootClubSim</span></div>
@@ -348,8 +360,16 @@ export function App() {
             {mode==='liga'&&LIGA_PRIKOLOV_IDENTITIES.filter(identity=>
               identity.id===career.selectedClubId).map(identity=>
               <ClubBadge key={identity.id} club={identity} size={30}/>)}
-            <strong>{club.displayName}</strong>
+            <strong>{club.displayName} · Сезон 1</strong>
           </span>}
+          {career&&<label className="workspace-theme">
+            Оформление игры
+            <select id="club-theme" value={clubTheme}
+              onChange={event=>changeClubTheme(event.target.value==='light'?'light':'dark')}>
+              <option value="dark">Тёмное</option>
+              <option value="light">Светлое</option>
+            </select>
+          </label>}
           <span className="edition">Игровая сборка · M2</span>
         </div>
       </header>

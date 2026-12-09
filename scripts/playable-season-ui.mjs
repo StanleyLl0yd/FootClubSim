@@ -50,6 +50,7 @@ function finalSnapshot() {
     zones: [...document.querySelectorAll('.season-columns .season-table tbody tr td[data-zone]')]
       .map(cell=>cell.dataset.zone),
     ownZone:document.querySelector('.season-standing-summary')?.dataset.zone,
+    form:[...document.querySelectorAll('.club-form-token')].map(node=>node.textContent.trim()),
     own: rows('.season-own-calendar li', ':scope > span, :scope > strong'),
     finalRound: rows('.season-fixtures li', ':scope > span, :scope > strong'),
     lastOwnScoreboard: text(document.querySelector(
@@ -296,6 +297,10 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI) {
   assert.deepEqual(snapshot.zones,zones,'Sporting zones must respect all tied places');
   assert.equal(snapshot.ownZone,zones[ranking.findIndex(value=>value.row.id===clubId)]);
   assert.deepEqual(snapshot.own, calendar);
+  assert.deepEqual(snapshot.form,calendar.slice(-5).map(row=>{
+    const [mine,theirs]=row[2].split(' : ').map(Number);
+    return mine>theirs?'В':mine===theirs?'Н':'П';
+  }),'Dashboard form must match the last five archived club results');
   assert.deepEqual(snapshot.finalRound, finalRound);
   assert.equal(snapshot.tableBadges,16,
     'The standings must use all approved fictional club badges');
@@ -490,6 +495,49 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   careerId), 'automatically saved career appears in stored selector');
   await click('Сохранить в браузере');
   await waitPage('Эта карьера уже сохранена в браузере. Данные не перезаписывались.');
+  // Theme changes are presentation only, including after reload. Use
+  // explicit selections rather than assuming a pristine browser preference.
+  await setValue('#club-theme','dark');
+  const themeSnapshot=()=>run(()=>{
+    const panel=document.querySelector('.club-workspace');
+    const style=getComputedStyle(panel);
+    return {selected:document.querySelector('#club-theme').value,
+      scheme:style.colorScheme,background:style.backgroundColor,
+      text:style.color};
+  });
+  const darkTheme=await themeSnapshot();
+  assert.equal(darkTheme.scheme,'dark');
+  await setValue('#club-theme','light');
+  await waitFor(async()=>(await themeSnapshot()).scheme==='light','light game theme');
+  const lightTheme=await themeSnapshot();
+  assert.notEqual(lightTheme.background,darkTheme.background);
+  assert.notEqual(lightTheme.text,darkTheme.text);
+  assert.equal((await state()).revision,current.revision,'Theme changed the journal');
+  const navState=await run(()=>{
+    const nav=document.querySelector('[aria-label="Управление клубом"]');
+    const links=[...nav.querySelectorAll('a')];
+    return {labels:links.map(link=>link.textContent.trim()),
+      targets:links.every(link=>document.getElementById(link.getAttribute('href').slice(1))),
+      active:nav.querySelector('[aria-current="location"]').textContent.trim()};
+  });
+  assert.deepEqual(navState,{labels:['Главная','Состав','Тактика и матч',
+    'Календарь клуба','Турниры'],targets:true,active:'Главная'});
+  assert.equal(await run(()=>{
+    document.querySelector('[aria-label="Управление клубом"] a[href="#club-squad"]').click();
+    return document.querySelector('#club-squad').open&&document.activeElement.id==='club-squad';
+  }),true,'Squad navigation must open and focus the real roster');
+  assert.equal(await run(()=>{
+    document.querySelector('[aria-label="Управление клубом"] a[href="#club-home"]').click();
+    return document.activeElement.id==='club-home';
+  }),true);
+  assert.equal(await run(()=>{
+    document.querySelector('.club-continue button').click();
+    return document.activeElement.id==='club-match';
+  }),true,'Continue must reach preparation without committing a match');
+  assert.equal((await state()).revision,current.revision,'Workspace navigation advanced the journal');
+  assert.equal(await evaluate('document.querySelectorAll(".club-form-token").length'),0);
+  assert.equal(await evaluate('document.querySelector(".club-inbox").textContent.includes("Бюджет")'),false);
+
   const availabilitySnapshot = () => run(() => {
     const table=document.querySelector('.season-squad');
     const rows=[...table.querySelectorAll('tbody tr[data-roster-status]')];
@@ -499,7 +547,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       unknown:rows.filter(row=>row.dataset.rosterStatus==='unknown').length,
       reasons:rows.filter(row=>row.dataset.rosterStatus==='blocked').every(row=>
         row.querySelectorAll('.season-roster-holds li').length>0),
-      summary:document.querySelector('.season-availability-summary').textContent.trim()};
+      summary:document.querySelector('.season-availability-summary').textContent.trim(),
+      dashboardUnavailable:document.querySelector('.club-inbox [data-unavailable]')?.dataset.unavailable??null};
   });
   const checkAvailability = async () => {
     const all=await availabilitySnapshot();
@@ -508,6 +557,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     assert.equal(all.clear+all.blocked,all.total);
     assert.ok(all.reasons,'Every blocked player must explain the restriction');
     assert.ok(all.summary.includes('Не смогут сыграть: '+all.blocked+'.'));
+    assert.equal(all.dashboardUnavailable,String(all.blocked),
+      'Dashboard and roster must share the same verified availability');
     await setValue('#season-roster-availability','blocked');
     const blocked=await availabilitySnapshot();
     assert.equal(blocked.total,all.blocked,'Blocked-only filter');
@@ -616,6 +667,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           await setValue('#career-saved-select',careerId);
           await click('Восстановить из браузера');
           await waitPage('Стартовая карьера восстановлена');
+          assert.equal(await evaluate('document.querySelector("#club-theme").value'),'light',
+            'Visual preference should survive mid-match browser reload');
           await seasonClick('Начать или продолжить сезон');
           await waitSeason(value=>value.revision===before.revision&&
             value.status.startsWith('Восстановлена пауза матча'),

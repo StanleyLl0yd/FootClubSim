@@ -1,5 +1,7 @@
 # M1 P3: generated referee plus legally admitted half-time coaching (v20)
 
+**Historical implementation record.** The status, requirements and evidence below describe this development stage, not the current milestone decision. See the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) and [ROADMAP](../ROADMAP.md) for the later owner-approved scope, accepted functional gates and remaining M1 exit/release obligations.
+
 **20 October 2026. Isolated headless experiment; not full rules acceptance
 and not a career-save migration.**
 

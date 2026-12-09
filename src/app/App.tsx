@@ -343,7 +343,15 @@ export function App() {
       <header className="masthead">
         <div className="brand"><span className="brand-mark" aria-hidden="true">FC</span>
           <span>FootClubSim</span></div>
-        <span className="edition">Версия 0.0.0 · игровой прототип</span>
+        <div className="workspace-context">
+          {career&&<span className="workspace-club">
+            {mode==='liga'&&LIGA_PRIKOLOV_IDENTITIES.filter(identity=>
+              identity.id===career.selectedClubId).map(identity=>
+              <ClubBadge key={identity.id} club={identity} size={30}/>)}
+            <strong>{club.displayName}</strong>
+          </span>}
+          <span className="edition">Игровая сборка · M2</span>
+        </div>
       </header>
 
       <nav className="workspace-tabs" role="tablist" aria-label="Разделы карьеры">
@@ -406,11 +414,17 @@ export function App() {
         hidden={activeTab!=='setup'}>
       <section className="hero" aria-labelledby="welcome">
         <p className="eyebrow">Футбольный клуб под вашим руководством</p>
-        <h1 id="welcome">Начните свою карьеру</h1>
-        <p>Создайте тренера, выберите клуб и проведите первый сезон: матчи, результаты, турнирная таблица и сохранение прогресса. Пока это игровая пробная версия на вымышленных командах и составах.</p>
+        <h1 id="welcome">{career?'Управление клубом':'Начните свою карьеру'}</h1>
+        <p>{career?
+          'Ваш тренер, выбранный клуб и настройки карьеры. Вернитесь в раздел «Сезон», чтобы подготовиться к следующему матчу.':
+          'Создайте тренера, выберите клуб и проведите сезон «Лиги приколов». Управляйте составом и тактикой, вмешивайтесь в матчи и боритесь за место в чемпионате.'}</p>
+        {!career&&<div className="hero-features" aria-label="Возможности игры">
+          <span>Состав и тактика</span><span>Интерактивные матчи</span>
+          <span>Турнирная таблица</span><span>Локальные карьеры</span>
+        </div>}
       </section>
 
-      <section className="metrics" aria-label="Тестовая лига">
+      <section className="metrics" aria-label="Чемпионат">
         <div><strong>{catalog.clubs.length}</strong><span>клубов</span></div>
         <div><strong>{catalog.players.length}</strong><span>футболистов</span></div>
         <div><strong>{rounds.length}</strong><span>туров</span></div>
@@ -420,8 +434,8 @@ export function App() {
       <details className="panel identities-details">
         <summary>Клубы «Лиги приколов» · утверждённые эмблемы</summary>
         <p className="subtle">{mode==='liga'?
-          'Утверждённые оригинальные названия и эмблемы команд пробного сезона. Составы пока полностью синтетические.':
-          'Предпросмотр будущей «Лиги приколов»: демонстрационная M0-карьера использует отдельные клубы.'}</p>
+          'Шестнадцать вымышленных клубов с оригинальными эмблемами. Футболисты пока вымышленные, не реальные заявки РПЛ.':
+          'Эмблемы основной игровой лиги. Учебная карьера использует отдельный набор команд.'}</p>
         <div className="club-identity-grid">
           {LIGA_PRIKOLOV_IDENTITIES.map(entry => <div className="club-identity" key={entry.id}>
             <ClubBadge club={entry} size={58} />
@@ -445,11 +459,11 @@ export function App() {
           <select id="pack-select" ref={packSelect} value={mode} disabled={working || !manager}
             onChange={event=>switchPack(event.target.value as PackMode)}>
             <option value="liga">Лига приколов · оригинальные клубы</option>
-            <option value="demo">Технический деморежим M0</option>
+            <option value="demo">Учебная лига (совместимость)</option>
           </select>
           <p className="subtle">{mode==='liga'?
-            'Утверждённые вымышленные клубы; футболисты и характеристики полностью синтетические. Это ещё не подтверждённые составы РПЛ.':
-            'Старый синтетический набор сохраняется для совместимости и тестов.'}</p>
+            'Основная игровая лига. Имена и характеристики футболистов пока вымышленные.':
+            'Отдельный учебный набор для ранее созданных карьер.'}</p>
           <label htmlFor="club-select">Выберите команду</label>
           <select id="club-select" value={selectedClubId} disabled={working || !manager}
             onChange={event => {
@@ -467,7 +481,7 @@ export function App() {
               <ClubBadge key={identity.id} club={identity} size={66} />)}
             <strong>{club.displayName}</strong>
           </div>}
-          <p className="subtle">В заявке: {club.registeredPlayerIds.length} игроков. Все имена и характеристики созданы генератором.</p>
+          <p className="subtle">В составе: {club.registeredPlayerIds.length} футболистов.</p>
           <div className="button-stack">
             {career ? <button type="button" onClick={startNewCareer} disabled={working}>
               Новая карьера
@@ -483,7 +497,7 @@ export function App() {
           {career && <div className="career-info">
             <strong>Активная карьера</strong>
             <span>Клуб: {catalog.clubs.find(entry => entry.id === career.selectedClubId)?.displayName}</span>
-            <span>Ревизия {career.revision} · схема сохранения {career.saveSchemaVersion}</span>
+            <span className="subtle career-technical">Ревизия {career.revision} · формат сохранения {career.saveSchemaVersion} (начальные данные)</span>
             {career.managerProfile && <SavedManagerProfile profile={career.managerProfile} />}
           </div>}
         </section>
@@ -512,7 +526,7 @@ export function App() {
           void refreshStoredCareers();
         }} />}
       {career && <details className="panel technical-tests">
-        <summary>Технические сценарии движка (для разработчиков)</summary>
+        <summary>Для разработчиков · проверочные сценарии</summary>
         <p className="subtle">Два отдельных старых журнала для регрессионных проверок. Они не изменяют сезон выше.</p>
         <M1Playtest key={'v8:'+career.careerId} career={career} disabled={working} />
         <M1DensePlaytest key={'v120:'+career.careerId} career={career} disabled={working} />
@@ -524,7 +538,14 @@ export function App() {
 
       <p className="status" role="status" aria-live="polite">{fixtureErrors.length ?
         'Календарь некорректен: ' + fixtureErrors[0]!.code : message}</p>
-      <footer>Пока это первый пробный сезон: трансферы и финансы ещё впереди. Результаты матчей сохраняются в браузере. Полный архив включает весь сезон; обычный JSON только стартовые данные.</footer>
+      <footer className="preview-footer">
+        <strong>FootClubSim · игровая сборка M2</strong>
+        <p>Доступен один сезон: состав, тактика, замены, результаты и таблица.
+          Трансферы, финансы и многолетняя карьера ещё в разработке.
+          Футболисты вымышленные; правила РПЛ реализованы частично.</p>
+        <p>Карьеры сохраняются в этом браузере. Для переноса и резервной копии
+          используйте полный архив в разделе «Сохранения и архивы».</p>
+      </footer>
     </main>
   );
 }

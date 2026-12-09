@@ -987,7 +987,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           <div className="season-xi-layout">
             <div className="season-xi-grid">
             {xiVisible.map(id=><label key={id}>
-              <input type="checkbox" checked={xiPlayers.has(id)}
+              <input type="checkbox" value={id} checked={xiPlayers.has(id)}
                 onChange={event=>{
                   setStarterIds(current=>event.target.checked?
                     current.length<11?[...current,id]:current:

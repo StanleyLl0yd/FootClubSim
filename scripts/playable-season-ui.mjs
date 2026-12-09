@@ -92,7 +92,7 @@ function managerWizardSnapshot() {
   };
 }
 
-function verifyArchive(json, careerId, snapshot) {
+function verifyArchive(json, careerId, snapshot, expectedPreparationXI) {
   const envelope = JSON.parse(json);
   const initial = JSON.parse(JSON.parse(envelope.initialPayload).payload);
   const journal = JSON.parse(envelope.journalPayload);
@@ -204,6 +204,11 @@ function verifyArchive(json, careerId, snapshot) {
         atHome ? 'Дома: ' + away.name : 'В гостях: ' + home.name,
         (atHome ? hg + ' : ' + ag : ag + ' : ' + hg)]);
       lastOwn=entry;
+      if(calendar.length===2){
+        assert.ok(entry.source.managedXI,'Preparation choice must be canonical');
+        assert.deepEqual([...entry.source.managedXI.starters].sort(),expectedPreparationXI,
+          'Readiness-aware XI must survive pause, reload, commit and export');
+      }
       if (entry.source.managedXI?.tactics.mentality === 1) ownWithTactics++;
       if(entry.source.managedXI?.tactics.pressing===70&&
          entry.source.managedXI?.tactics.tempo===80)ownWithRememberedPlan++;
@@ -507,6 +512,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   let pausedAt = null;
   let tacticalFixture = false;
   let rememberedVerified=false;
+  let expectedPreparationXI=null;
 
   while (current.revision < TOTAL) {
     const before = current;
@@ -576,6 +582,9 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           assert.deepEqual(prepared,restored,
             'Preparation advice must not modify formation or tactical settings');
           assert.match((await state()).status,/Учтена готовность игроков и навык подготовки 10\/20/u);
+          expectedPreparationXI=await run(()=>[...document.querySelectorAll(
+            '.season-xi-grid input:checked')].map(input=>input.value).sort());
+          assert.equal(new Set(expectedPreparationXI).size,11);
           rememberedVerified=true;
         }
         if(useInteractivePauses){
@@ -718,7 +727,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const expectedName = 'footclubsim-' + careerId + '-full-career.json';
   const archive = await download({ click, waitPage, filename: expectedName });
   assert.equal(archive.filename, expectedName);
-  verifyArchive(archive.json, careerId, before);
+  assert.ok(expectedPreparationXI,'Readiness-aware XI was not selected');
+  verifyArchive(archive.json, careerId, before, expectedPreparationXI);
 
   // The separate OS-selected verification control must verify the actual
   // downloaded file (Chrome/Edge) or a Safari WebDriver File fixture without

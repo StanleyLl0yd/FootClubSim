@@ -96,7 +96,7 @@ function managerWizardSnapshot() {
   };
 }
 
-function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expectedStaffId, expectedAdvicePlan) {
+function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expectedStaffId, expectedAdvicePlan, expectedPauseAdvice) {
   const envelope = JSON.parse(json);
   const initial = JSON.parse(JSON.parse(envelope.initialPayload).payload);
   const journal = JSON.parse(envelope.journalPayload);
@@ -248,6 +248,12 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
         const actual = entry.source.plannedCommands.filter(c=>c.kind==='set-tactics');
         assert.deepEqual(actual.map(c=>c.elapsedSeconds),[2700,3600],
           'Paused match must retain both verified in-play tactical changes');
+        assert.equal(actual[0].plan.formation,'3-4-3');
+        assert.equal(actual[0].plan.mentality,2);
+        assert.equal(actual[1].plan.formation,expectedPauseAdvice.formation);
+        assert.equal(actual[1].plan.mentality,expectedPauseAdvice.mentality);
+        assert.equal(actual[1].plan.pressing,expectedPauseAdvice.pressing);
+        assert.equal(actual[1].plan.tempo,expectedPauseAdvice.tempo);
         ownWithCoachOrders++;
       }
     }
@@ -668,6 +674,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   let rememberedVerified=false;
   let expectedPreparationXI=null;
   let expectedAdvicePlan=null;
+  let expectedPauseAdvice=null;
 
   while (current.revision < TOTAL) {
     const before = current;
@@ -847,10 +854,26 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           assert.equal(await run(()=>document.querySelector(
             'section[aria-label="Пауза матча"] h3')?.textContent.trim()),
           'Пауза · 60′');
-          await enableCoach();
-          await setValue(
-            'section[aria-label="Пауза матча"] .season-tactics-grid label:nth-child(2) select',
-            '-2');
+          const advice=await run(()=>{
+            const card=document.querySelector('[aria-label="Совет во время матча"]');
+            return {values:JSON.parse(card.dataset.pauseAdvice),text:card.textContent};
+          });
+          assert.equal(advice.values.skill,10);
+          assert.match(advice.text,/Реакция по ходу матча · 10\/20/u);
+          assert.equal(advice.values.elapsedSeconds,3600);
+          await seasonClick('Применить совет во время матча');
+          const pausePlan=await run(()=>{
+            const grid=document.querySelector('section[aria-label="Пауза матча"] .season-tactics-grid');
+            return {formation:grid.querySelector('label:nth-child(1) select').value,
+              mentality:Number(grid.querySelector('label:nth-child(2) select').value),
+              pressing:Number(grid.querySelector('label:nth-child(3) input').value),
+              tempo:Number(grid.querySelector('label:nth-child(4) input').value)};
+          });
+          assert.deepEqual(pausePlan,{formation:'3-4-3',mentality:advice.values.mentality,
+            pressing:advice.values.pressing,tempo:advice.values.tempo});
+          assert.equal((await state()).revision,before.revision,
+            'Pause advice must not commit a fixture');
+          expectedPauseAdvice=pausePlan;
           await seasonClick('До финального свистка');
         }else await seasonClick('Рассчитать матч');
       }
@@ -930,8 +953,9 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(archive.filename, expectedName);
   assert.ok(expectedPreparationXI,'Readiness-aware XI was not selected');
   assert.ok(expectedAdvicePlan,'Tactical advice was not applied');
+  assert.ok(expectedPauseAdvice,'In-match advice was not applied');
   verifyArchive(archive.json, careerId, before, expectedPreparationXI, initialStaff.coach,
-    expectedAdvicePlan);
+    expectedAdvicePlan,expectedPauseAdvice);
 
   // The separate OS-selected verification control must verify the actual
   // downloaded file (Chrome/Edge) or a Safari WebDriver File fixture without

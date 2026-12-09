@@ -128,7 +128,32 @@ the suggestion. The adviser is not available while either pre-match
 area is delegated, so it cannot silently override an employee. The
 ordinary validated managed-XI command persists the chosen tactic; no
 new save fields, hidden player attributes, match simulation or bonus.
-The remaining ten manager skills await meaningful effects in M2/M3+.
+The remaining ten manager skills awaited meaningful effects after this slice.
+
+## M2 in-match adaptation advice — proposed implementation (2026-12-09)
+
+The optional pause adviser uses only the replay-derived score and shot
+counts from the already played prefix. Orient differences to the human
+club, independent of home/away. The integer shot threshold is
+`7 - floor(inGameAdaptation / 4)` for skill 1–20. From 30 minutes it can
+recognize a shot imbalance; from 60 minutes the current score can prompt
+a response even without a large shot gap. A two-goal deficit prompts
+chasing at any allowed pause. When trailing, chase if the deficit is at
+least two, it is late, or the opponent leads in shots by the threshold.
+When ahead, protect if late or under sustained shot pressure. When tied,
+suggest containment under that pressure or attack with a qualifying
+positive shot gap. Otherwise suggest balance. Existing 30/50/70
+pressing/tempo and -1/0/1 mentality presets are used; formation and other
+orders are untouched. This is a deterministic management heuristic,
+not calibrated match odds or a promise of improved results.
+
+Only explicit player application changes the editable coaching controls;
+continuation uses the existing actor-bound tactical command and immutable
+prefix verification. Pre-match staff delegation does not transfer in-match
+authority. No extra simulation, future-event inspection, save format,
+engine multiplier or automatic substitution is introduced. Nine remaining
+manager skills await their associated game systems. Future formal
+acceptance remains gated by actual tests and M2 exit.
 
 ## Approved starting allocation
 

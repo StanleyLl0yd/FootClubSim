@@ -1,7 +1,8 @@
-import {useState} from 'react';
+import {useMemo,useState} from 'react';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
-import type {M1V188Journal} from '../core/m1-v188-league-source-journal.js';
+import {inspectM1V188FictionalHolds,type M1V188Journal,
+  type M1V188FictionalHold} from '../core/m1-v188-league-source-journal.js';
 import type {Position} from '../core/model.js';
 import {m1V2PositionGroup} from '../core/m1-v2-formation-fit.js';
 import type {M1V188ScorerRow} from '../core/m1-v188-scorers.js';
@@ -19,6 +20,15 @@ const squadGroup=(position:Position)=>{
     group==='advanced'||group==='strikers'?'ATT':'MID';
 };
 
+const HOLD_LABELS:Readonly<Record<M1V188FictionalHold['reason'],string>>={
+  'straight-red':'Красная карточка',
+  'second-yellow':'Вторая жёлтая карточка',
+  'four-cautions':'Накопление жёлтых карточек',
+  'fictional-injury':'Травма',
+  'unresolved-head-trauma':'Травма без подтверждённого возврата',
+  'simple-caution-history':'Предупреждение',
+};
+
 export function M1ClubOverview({
   career,journal,fixtures,conditionById,scorerRows,
 }:{
@@ -31,6 +41,9 @@ export function M1ClubOverview({
   const [rosterSearch,setRosterSearch]=useState('');
   const [rosterGroup,setRosterGroup]=useState('all');
   const [rosterSort,setRosterSort]=useState('default');
+  const [rosterAvailability,setRosterAvailability]=useState('all');
+  const inspection=useMemo(()=>inspectM1V188FictionalHolds(career,journal),
+    [career,journal]);
   const team=career.catalog.clubs.find(
     club=>club.id===career.selectedClubId);
   if(!team||journal.careerId!==career.careerId||
@@ -41,6 +54,20 @@ export function M1ClubOverview({
     [row.playerId,row]));
   const nameByClub=new Map(career.catalog.clubs.map(club=>
     [club.id,club.displayName]));
+  const nextOwn=fixtures.slice(journal.revision).find(f=>
+    f.homeClubId===team.id||f.awayClubId===team.id);
+  const availabilityKnown=Boolean(nextOwn&&inspection.ok&&
+    inspection.journalRevision===journal.revision);
+  const holdsById=new Map<string,M1V188FictionalHold[]>();
+  if(availabilityKnown&&inspection.ok){
+    for(const hold of inspection.holds){
+      if(hold.clubId!==team.id||hold.remainingOwnFixtures===0)continue;
+      const existing=holdsById.get(hold.playerId)??[];
+      existing.push(hold);
+      holdsById.set(hold.playerId,existing);
+    }
+  }
+  const unavailable=team.registeredPlayerIds.filter(id=>holdsById.has(id)).length;
   const played=new Map(journal.entries.map(entry=>
     [entry.fixtureId,entry]));
   const ownFixtures=fixtures.filter(f=>
@@ -60,7 +87,9 @@ export function M1ClubOverview({
   const query=rosterSearch.trim().toLocaleLowerCase('ru');
   const visibleRoster=team.registeredPlayerIds.filter(id=>{
     const player=playerById.get(id);
-    return player&&(rosterGroup==='all'||
+    return player&&(!availabilityKnown||rosterAvailability==='all'||
+      (rosterAvailability==='blocked')===holdsById.has(id))&&
+      (rosterGroup==='all'||
       squadGroup(player.primaryPosition)===rosterGroup)&&
       (!query||player.displayName.toLocaleLowerCase('ru').includes(query));
   });
@@ -77,6 +106,14 @@ export function M1ClubOverview({
           r.outcome==='draw'?'Н':'П').join(' · '):'пока нет'}
       </span>
     </div>
+    <p className="subtle season-availability-summary">
+      {availabilityKnown&&nextOwn?
+        <>Тур {nextOwn.round}: без индивидуальных ограничений {' '}
+          {team.registeredPlayerIds.length-unavailable} из {team.registeredPlayerIds.length}.
+          Не смогут сыграть: {unavailable}.</>:
+        nextOwn?'Не удалось подтвердить ограничения состава.':
+          'Следующего матча клуба нет.'}
+    </p>
     <details className="season-club-details">
       <summary>Все матчи вашего клуба · 30 туров</summary>
       <ol className="season-own-calendar">
@@ -115,6 +152,16 @@ export function M1ClubOverview({
             <option value="ATT">Нападающие</option>
           </select>
         </label>
+        <label htmlFor="season-roster-availability">Доступность
+          <select id="season-roster-availability"
+            value={availabilityKnown?rosterAvailability:'all'}
+            disabled={!availabilityKnown}
+            onChange={event=>setRosterAvailability(event.target.value)}>
+            <option value="all">Все</option>
+            <option value="clear">Без индивидуальных ограничений</option>
+            <option value="blocked">Пропускают матч</option>
+          </select>
+        </label>
         <label htmlFor="season-roster-sort">Сортировка
           <select id="season-roster-sort" value={rosterSort}
             onChange={event=>setRosterSort(event.target.value)}>
@@ -132,11 +179,16 @@ export function M1ClubOverview({
             Синтетические характеристики. Готовность — условная
             игровая нагрузка к следующему матчу, не медицинский допуск.
             Голы и пенальти — только из завершённых матчей;
-            автоголы не записываются бомбардиру.
+            автоголы не записываются бомбардиру. Ограничения — из
+            игрового журнала к следующему матчу клуба; это не официальный
+            медицинский допуск или регламент РПЛ. Легионер — статус для
+            игрового лимита, а не указание гражданства.
           </caption>
           <thead><tr>
             <th scope="col">Футболист</th>
             <th scope="col" title="Амплуа">Поз.</th>
+            <th scope="col" title="Игровые ограничения к следующему матчу">Доступность</th>
+            <th scope="col" title="Статус для игрового лимита">Легионер</th>
             <th scope="col" title="Игровая готовность к следующему матчу">Гот.</th>
             <th scope="col" title="Короткий пас">Пас</th>
             <th scope="col" title="Завершение атак">Удар</th>
@@ -149,9 +201,21 @@ export function M1ClubOverview({
           <tbody>{visibleRoster.map(id=>{
             const player=playerById.get(id);
             const condition=conditionById.get(id);
-            return player?<tr key={player.id}>
+            const holds=holdsById.get(id)??[];
+            const availability=!availabilityKnown?'unknown':
+              holds.length?'blocked':'clear';
+            return player?<tr key={player.id} data-roster-status={availability}>
               <th scope="row">{player.displayName}</th>
               <td>{POSITION_LABELS[player.primaryPosition]}</td>
+              <td className={holds.length?'season-form-loss':undefined}>
+                {!availabilityKnown?'—':holds.length?
+                  <ul className="season-roster-holds">{holds.map((hold,index)=>
+                    <li key={hold.sourceFixtureId+'-'+hold.reason+'-'+index}>
+                      {HOLD_LABELS[hold.reason]}: {hold.remainingOwnFixtures===null?
+                        'срок не определён':hold.remainingOwnFixtures+' матч.'}
+                    </li>)}</ul>:'Без ограничений'}
+              </td>
+              <td>{player.foreignerForCompetition?'Да':'Нет'}</td>
               <td title="Игровая готовность к следующему матчу">
                 {condition===undefined?'—':condition+'%'}
               </td>
@@ -167,7 +231,7 @@ export function M1ClubOverview({
                 (scorerById.get(id)?.penaltyGoals??0)}</td>
             </tr>:null;
           })}
-            {!visibleRoster.length&&<tr><td colSpan={10}>
+            {!visibleRoster.length&&<tr><td colSpan={12}>
               По заданным условиям футболисты не найдены.
             </td></tr>}
           </tbody>

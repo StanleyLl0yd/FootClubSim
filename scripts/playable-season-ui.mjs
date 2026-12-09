@@ -96,7 +96,7 @@ function managerWizardSnapshot() {
   };
 }
 
-function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expectedStaffId) {
+function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expectedStaffId, expectedAdvicePlan) {
   const envelope = JSON.parse(json);
   const initial = JSON.parse(JSON.parse(envelope.initialPayload).payload);
   const journal = JSON.parse(envelope.journalPayload);
@@ -214,6 +214,10 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
         assert.ok(entry.source.managedXI,'Preparation choice must be canonical');
         assert.deepEqual([...entry.source.managedXI.starters].sort(),expectedPreparationXI,
           'Readiness-aware XI must survive pause, reload, commit and export');
+      }
+      if(calendar.length===4){
+        assert.deepEqual(entry.source.managedXI.tactics,expectedAdvicePlan,
+          'Applied tactical advice must survive the canonical match and archive');
       }
       if(calendar.length===3){
         assert.deepEqual(entry.source.managedXI.authority,
@@ -661,6 +665,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   let tacticalFixture = false;
   let rememberedVerified=false;
   let expectedPreparationXI=null;
+  let expectedAdvicePlan=null;
 
   while (current.revision < TOTAL) {
     const before = current;
@@ -686,6 +691,30 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         assert.equal(await evaluate('document.querySelector("#season-formation").disabled'),false);
       }else if(before.own===3){
         await assignStaff('lineup','');
+        await seasonClick('Настроить стартовый состав');
+        const advised=await run(()=>{
+          const card=document.querySelector('[aria-label="Тактический совет"]');
+          return {plan:JSON.parse(card.dataset.advicePlan),
+            text:card.textContent,
+            starters:[...document.querySelectorAll('.season-xi-grid input:checked')]
+              .map(input=>input.value).sort()};
+        });
+        assert.match(advised.text,/мышление 15\/20/u);
+        await seasonClick('Применить тактический совет');
+        const applied=await run(()=>({
+          formation:document.querySelector('#season-formation').value,
+          mentality:Number(document.querySelector('.season-tactics-grid select').value),
+          pressing:Number(document.querySelector('#season-pressing').value),
+          tempo:Number(document.querySelector('#season-tempo').value),
+          starters:[...document.querySelectorAll('.season-xi-grid input:checked')]
+            .map(input=>input.value).sort(),
+        }));
+        assert.deepEqual(applied,{formation:advised.plan.formation,
+          mentality:advised.plan.mentality,pressing:advised.plan.pressing,
+          tempo:advised.plan.tempo,starters:advised.starters});
+        assert.equal((await state()).revision,before.revision,
+          'Advice must not commit a fixture');
+        expectedAdvicePlan=advised.plan;
       }
       if (useHalfTime) {
         await seasonClick('Настроить стартовый состав');
@@ -887,7 +916,9 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const archive = await download({ click, waitPage, filename: expectedName });
   assert.equal(archive.filename, expectedName);
   assert.ok(expectedPreparationXI,'Readiness-aware XI was not selected');
-  verifyArchive(archive.json, careerId, before, expectedPreparationXI, initialStaff.coach);
+  assert.ok(expectedAdvicePlan,'Tactical advice was not applied');
+  verifyArchive(archive.json, careerId, before, expectedPreparationXI, initialStaff.coach,
+    expectedAdvicePlan);
 
   // The separate OS-selected verification control must verify the actual
   // downloaded file (Chrome/Edge) or a Safari WebDriver File fixture without

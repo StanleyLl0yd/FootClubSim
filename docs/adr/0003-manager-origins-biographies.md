@@ -105,9 +105,30 @@ is introduced.
 
 This is a deterministic engineering heuristic for an advisory decision,
 not an externally calibrated performance formula or formal acceptance of
-all manager skills. The other eleven skills have no new effects in this
-slice. M2/M3+ effects and remaining decision/authority requirements stay open.
+all manager skills. The other eleven skills had no new effects in this
+initial preparation slice. M2/M3+ effects and remaining decision/authority requirements stay open.
 The committed choice, not a mutable recommendation, determines gameplay.
+
+## M2 tactical advice — subsequent implementation (2026-12-09)
+
+The optional human-manager tactical adviser uses the selected legal XI,
+current fixture-step readiness, the existing v2 formation-fit arithmetic
+and at most five committed results for each club. It retains the user's
+formation on equal fit and never selects different players. With fewer
+than three results for either club it preserves the user's intensity and
+mentality, recommending only formation fit. Otherwise it compares recent
+goal difference per match, in thousandths, against an explicit threshold
+`2000 - 75 * tacticalKnowledge` (skill 1–20); a larger positive or negative
+difference suggests attack or restraint, otherwise balance. Pressing and
+tempo use the existing 30/50/70 presets, with 30 when mean XI readiness
+is below 75. Other tactical parameters are retained. The advice is an
+explainable engineering heuristic, not a calibrated forecast or proof of
+superior results. Display the evidence and require the player to apply
+the suggestion. The adviser is not available while either pre-match
+area is delegated, so it cannot silently override an employee. The
+ordinary validated managed-XI command persists the chosen tactic; no
+new save fields, hidden player attributes, match simulation or bonus.
+The remaining ten manager skills await meaningful effects in M2/M3+.
 
 ## Approved starting allocation
 

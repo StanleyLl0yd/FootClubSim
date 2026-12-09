@@ -501,17 +501,24 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const themeSnapshot=()=>run(()=>{
     const panel=document.querySelector('.club-workspace');
     const style=getComputedStyle(panel);
+    const select=getComputedStyle(document.querySelector('#season-calendar-round'));
     return {selected:document.querySelector('#club-theme').value,
       scheme:style.colorScheme,background:style.backgroundColor,
-      text:style.color};
+      text:style.color,inputBackground:select.backgroundColor,
+      inputText:select.color};
   });
   const darkTheme=await themeSnapshot();
   assert.equal(darkTheme.scheme,'dark');
+  assert.equal(darkTheme.inputBackground,'rgb(27, 42, 57)',
+    'Legacy select styling must not override the dark palette');
+  assert.equal(darkTheme.inputText,darkTheme.text);
   await setValue('#club-theme','light');
   await waitFor(async()=>(await themeSnapshot()).scheme==='light','light game theme');
   const lightTheme=await themeSnapshot();
   assert.notEqual(lightTheme.background,darkTheme.background);
   assert.notEqual(lightTheme.text,darkTheme.text);
+  assert.equal(lightTheme.inputBackground,'rgb(255, 255, 255)');
+  assert.equal(lightTheme.inputText,lightTheme.text);
   assert.equal((await state()).revision,current.revision,'Theme changed the journal');
   const navState=await run(()=>{
     const nav=document.querySelector('[aria-label="Управление клубом"]');

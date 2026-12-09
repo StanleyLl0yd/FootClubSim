@@ -170,9 +170,12 @@
 .club-workspace .season-form-win, .club-workspace .my-club-fixture { color: var(--club-win); }
 .club-workspace .season-form-draw { color: var(--club-draw); }
 .club-workspace .season-form-loss { color: var(--club-loss); }
-.club-workspace select, .club-workspace input[type="search"] {
+/* The base stylesheet is loaded after this component's stylesheet.
+ * Scope controls above legacy .panel/.season-* select specificity. */
+#workspace-season .club-workspace select,
+#workspace-season .club-workspace input[type="search"] {
   color: var(--club-text); background: var(--club-input); border: 1px solid var(--club-control-border);
-  border-radius: .4rem;
+  min-width: 0; max-width: 100%; border-radius: .4rem;
 }
 .club-workspace .secondary-button {
   background: var(--club-secondary); color: var(--club-text); border-color: var(--club-control-border);

@@ -1,5 +1,7 @@
 # Football data provenance and permissions (M0)
 
+**Current scope clarification.** The M0-only inventory was accepted under [ADR-0010](adr/0010-m0-final-acceptance.md). [ADR-0013](adr/0013-m1-game-first-acceptance.md) governs the narrower accepted M1 public aggregate evaluation, not M2 personnel redistribution. The owner closed separate original-brand review [#87](https://github.com/StanleyLl0yd/FootClubSim/issues/87); this is not third-party rights clearance. [ADR-0012](adr/0012-owner-approved-architecture-evolution.md) permits development-only preview save resets; the release-grade pack and save safeguards below remain applicable.
+
 Status: policy and proposed workflow; no third-party dataset has been imported or licensed for redistribution.
 
 **Approved gate allocation:** [ADR-0006](adr/0006-m0-m2-acceptance-boundary.md) requires source/revision/rights contracts and an original-only M0 synthetic pack now, but postpones complete as-of 2026-10-14 RPL personnel registration and playable person data/rights clearance until **M2**. This neither licenses Wikipedia content nor removes the M0 prohibition on third-party data imports without a review.

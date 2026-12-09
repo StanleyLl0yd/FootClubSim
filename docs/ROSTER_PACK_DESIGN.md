@@ -1,5 +1,7 @@
 # Proposed M2 factual roster pack contract (design only)
 
+**Scope update.** This remains a proposed future M2 contract, not a released personnel pack. M0 closed under [ADR-0010](adr/0010-m0-final-acceptance.md); development-only preview save flexibility is governed by [ADR-0012](adr/0012-owner-approved-architecture-evolution.md). M2 source, rights, official registration and release-grade persistence requirements remain separate.
+
 **Status:** proposed implementation details; owner has approved the **real prototype + original parody identities** principle but NOT this exact file schema, source rights or playing ratings. Existing M0 `Catalog` and revision-0 saves remain unchanged.
 
 ## Data separation

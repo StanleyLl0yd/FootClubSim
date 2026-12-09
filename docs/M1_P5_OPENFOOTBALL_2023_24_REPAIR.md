@@ -1,5 +1,7 @@
 # M1-P5 two-season empirical scores research: 2023/24 correction
 
+**Historical reference scope.** The original correction and prospective 2024/25 holdout plan below are retained as development evidence only. [ADR-0013](adr/0013-m1-game-first-acceptance.md) and the [P3/P5 acceptance matrix](M1_P3_P5_ACCEPTANCE_MATRIX.md) record the later accepted 2021/22 one-shot evaluation and explicitly exclude the exposed 2024/25 season. No new download, tuning or frozen evaluation rerun is authorized.
+
 **19 October 2026. Evidence-backed primary-source discrepancy, not
 full external calibration, source-license audit or approved M1 exit.**
 

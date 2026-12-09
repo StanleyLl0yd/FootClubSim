@@ -823,7 +823,7 @@ async function run() {
       return true;
     })()`);
     if (!packSwitched) throw new Error('Legacy demonstration mode missing');
-    await waitText('Старый синтетический набор сохраняется');
+    await waitText('Отдельный учебный набор для ранее созданных карьер.');
     // Select a non-default club so restore must recover actual saved UI state.
     const switched = await evaluate(`(() => {
       const select = document.querySelector('#club-select');

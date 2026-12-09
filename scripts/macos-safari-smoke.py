@@ -148,7 +148,7 @@ def select_nondefault_club(session: str):
     """)
     if switched is not True:
         raise AssertionError("Safari could not select legacy M0 fixture pack")
-    wait_for_text(session, "Старый синтетический набор сохраняется")
+    wait_for_text(session, "Отдельный учебный набор для ранее созданных карьер.")
     # Exercise restore of non-default state, not merely the initial selected club.
     changed = run_script(session, """
         const select = document.querySelector('#club-select');

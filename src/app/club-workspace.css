@@ -1,0 +1,156 @@
+/* M2 management workspace. Original navy/slate palette inspired by the
+ * owner's conceptual reference; no copied assets or simulated feature cards. */
+.shell.has-career { max-width: 1540px; }
+.club-workspace {
+  --club-bg: #151f2c;
+  --club-side: #1c2938;
+  --club-card: #243648;
+  --club-border: #41576b;
+  --club-text: #f0f5f8;
+  --club-muted: #bdcbd8;
+  --club-accent: #87cba5;
+  display: grid;
+  grid-template-columns: minmax(12rem, 14rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.15rem;
+  background: var(--club-bg);
+  border: 1px solid var(--club-border);
+  color: var(--club-text);
+  padding: .8rem;
+  border-radius: 1rem;
+  color-scheme: dark;
+}
+.club-workspace-sidebar {
+  position: sticky; top: 5.2rem;
+  min-width: 0; padding: 1rem .7rem;
+  border-radius: .75rem; background: var(--club-side);
+}
+.club-sidebar-brand {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: .45rem; padding: 0 .45rem .8rem;
+}
+.club-sidebar-brand .subtle { flex-basis: 100%; }
+.club-sidebar-mark {
+  display: inline-block; flex: none; width: .75rem; height: .75rem;
+  border-radius: 50%; background: var(--club-accent);
+}
+.club-workspace-sidebar nav { display: grid; gap: .25rem; }
+.club-workspace-sidebar a {
+  display: block; padding: .65rem .75rem; border-radius: .45rem;
+  color: var(--club-muted); text-decoration: none; font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.club-workspace-sidebar a:hover { background: #2b3f51; color: white; }
+.club-workspace-sidebar a[aria-current="location"] {
+  background: #315947; color: #fff;
+}
+.club-workspace a:focus-visible, .club-workspace summary:focus-visible,
+.club-workspace button:focus-visible, .club-workspace input:focus-visible,
+.club-workspace select:focus-visible {
+  outline: 3px solid var(--club-accent); outline-offset: 3px;
+}
+.club-workspace-main { min-width: 0; padding: .45rem .35rem; }
+.club-workspace-main [tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--club-accent); outline-offset: 3px;
+}
+.club-workspace-main [id^="club-"] { scroll-margin-top: 5rem; }
+.club-workspace .subtle, .club-workspace .season-event-player .liga-club-label,
+.club-workspace .season-upcoming { color: var(--club-muted); }
+.club-workspace .season-heading .eyebrow { color: var(--club-accent); }
+.club-workspace .season-heading h2 {
+  font-size: clamp(1.3rem, 2.4vw, 2rem); letter-spacing: -.025em;
+}
+.club-workspace .season-counter {
+  background: #315947; color: #e7f8ee; border-radius: .45rem;
+}
+.club-workspace .season-progress { accent-color: var(--club-accent); }
+.club-dashboard {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem;
+}
+.club-dashboard > .season-progress, .club-dashboard > .season-scoreboard,
+.club-dashboard > .season-champion, .club-dashboard > .club-continue {
+  grid-column: 1 / -1;
+}
+.club-dashboard > .season-scoreboard, .club-dashboard > .season-standing-summary,
+.club-dashboard > .season-champion, .club-dashboard > .season-progress { margin: 0; }
+.club-dashboard > .season-standing-summary { grid-column: 1 / -1; }
+.club-dashboard-card, .club-workspace .season-scoreboard > div,
+.club-workspace .season-standing-summary, .club-workspace .season-champion,
+.club-workspace .season-next, .club-workspace .season-preview,
+.club-workspace .season-advance, .club-workspace .season-substitution,
+.club-workspace .season-club-details, .club-workspace .season-match-centre {
+  background: var(--club-card); color: var(--club-text);
+  border: 1px solid var(--club-border); border-radius: .65rem;
+}
+.club-workspace .season-standing-summary { border-left: .25rem solid #87cba5; }
+.club-workspace .season-standing-summary[data-zone="playoff"] { border-left-color: #e4b85c; }
+.club-workspace .season-standing-summary[data-zone="relegation"] { border-left-color: #f18e88; }
+.club-workspace .season-standing-summary[data-zone="undetermined"] { border-left-color: #9cabb8; }
+.club-workspace .season-champion h3, .club-workspace .season-complete { color: var(--club-accent); }
+.club-dashboard-card { padding: .9rem 1rem; min-width: 0; }
+.club-dashboard-card h3 { margin: 0 0 .6rem; font-size: 1rem; }
+.club-dashboard-card p { margin: .4rem 0; }
+.club-form-results { display: flex; flex-wrap: wrap; gap: .4rem; }
+.club-form-token {
+  display: grid; place-items: center; width: 2.1rem; min-height: 2rem;
+  border-radius: .38rem; font-weight: 700;
+}
+.club-form-win { color: #e6fff0; background: #316447; }
+.club-form-draw { color: #fff3d3; background: #765a26; }
+.club-form-loss { color: #ffe8e5; background: #803f40; }
+.club-continue {
+  display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: center; gap: .6rem; padding: .35rem 0 .5rem;
+}
+.club-continue button { min-width: 9rem; }
+.club-workspace-section { min-width: 0; margin-top: 1.25rem; }
+.club-section-title { margin: 0 0 .8rem; font-size: 1.2rem; }
+.club-workspace .season-columns { margin-top: 0; }
+.club-workspace .season-table-scroll { border-radius: .45rem; }
+.club-workspace .season-table th, .club-workspace .season-table td,
+.club-workspace .season-own-calendar li, .club-workspace .season-fixtures li,
+.club-workspace .season-report-stat, .club-workspace .season-report-events li,
+.club-workspace .season-club-overview { border-color: var(--club-border); }
+.club-workspace .season-table th { color: #e1e9ee; }
+.club-workspace .season-my-row { background: #315044; }
+.club-workspace .season-form-win { color: #9cdeb1; }
+.club-workspace .season-form-draw { color: #f0cd82; }
+.club-workspace .season-form-loss { color: #ffaaa4; }
+.club-workspace select, .club-workspace input[type="search"] {
+  color: var(--club-text); background: #1b2a39; border: 1px solid #6f879b;
+  border-radius: .4rem;
+}
+.club-workspace .secondary-button {
+  background: #2a4254; color: var(--club-text); border-color: #668497;
+}
+.club-workspace .secondary-button:hover:not(:disabled) { background: #385467; }
+.club-workspace .season-xi-grid label { border-color: var(--club-border); }
+.club-workspace .season-formation-pitch {
+  background: linear-gradient(180deg,#244c3c,#1b3c2f); border-color: #69997e;
+}
+.club-workspace .season-formation-player, .club-workspace .season-formation-empty {
+  background: #233e36; color: #f1f8f2; border-color: #79b08e;
+}
+.club-workspace .season-tactic-presets button[aria-pressed="true"] {
+  border-color: var(--club-accent); background: #315947;
+}
+.club-workspace .club-workspace-status {
+  grid-column: 1 / -1; margin: 0; padding: .65rem .85rem;
+  border-top: 1px solid var(--club-border); min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1000px) {
+  .club-workspace .season-columns { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 800px) {
+  .club-workspace { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+  .club-workspace-sidebar { position: static; padding: .65rem; }
+  .club-sidebar-brand { padding-bottom: .45rem; }
+  .club-workspace-sidebar nav { display: flex; flex-wrap: wrap; }
+  .club-workspace-sidebar a { font-size: .88rem; padding: .5rem .65rem; }
+}
+@media (max-width: 560px) {
+  .club-workspace { padding: .5rem; }
+  .club-dashboard { grid-template-columns: minmax(0,1fr); }
+  .club-workspace-main { padding: .15rem; }
+}

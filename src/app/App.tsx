@@ -339,7 +339,7 @@ export function App() {
   }
 
   return (
-    <main className="shell">
+    <main className={career?'shell has-career':'shell'}>
       <header className="masthead">
         <div className="brand"><span className="brand-mark" aria-hidden="true">FC</span>
           <span>FootClubSim</span></div>

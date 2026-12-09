@@ -114,7 +114,7 @@ export function M1ClubOverview({
         nextOwn?'Не удалось подтвердить ограничения состава.':
           'Следующего матча клуба нет.'}
     </p>
-    <details className="season-club-details">
+    <details id="club-calendar" className="season-club-details" tabIndex={-1}>
       <summary>Все матчи вашего клуба · 30 туров</summary>
       <ol className="season-own-calendar">
         {rows.map(({fixture,home,entry,mine,theirs,outcome})=>
@@ -134,7 +134,7 @@ export function M1ClubOverview({
           </li>)}
       </ol>
     </details>
-    <details className="season-club-details">
+    <details id="club-squad" className="season-club-details" tabIndex={-1}>
       <summary>Состав команды · {team.registeredPlayerIds.length} футболистов</summary>
       <div className="season-roster-controls">
         <label htmlFor="season-roster-search">Поиск по имени

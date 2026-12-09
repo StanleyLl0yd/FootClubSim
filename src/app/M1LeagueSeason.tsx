@@ -1,5 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {M1ClubOverview} from './M1ClubOverview.js';
+import {ClubWorkspaceNavigation,focusClubSection,
+  type ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
+import './club-workspace.css';
 import {deriveM1V188ScorerStandings}
   from '../core/m1-v188-scorers.js';
 import {deriveM1V188PrematchBrief,type M1V188RecentResult}
@@ -77,6 +80,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   readonly onCareerStored:()=>void;
 }){
   const [journal,setJournal]=useState<M1V188Journal|null>(null);
+  const [workspaceSection,setWorkspaceSection]=useState<ClubWorkspaceSection>('home');
   // New careers start on medical v5 and special-goal source 2.
   // Medical policy upgrades are monotonic: use the most recently verified
   // fixture. Goal source and calendar stay pinned to the first fixture.
@@ -768,13 +772,45 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     finally{setBusy(false);}
   }
 
-  return <section className="panel season-panel" aria-labelledby="season-title">
+  const goToSection=(section:ClubWorkspaceSection)=>{
+    if(focusClubSection(section))setWorkspaceSection(section);
+  };
+  const form=ownReports.slice(-5).map(({fixture,entry})=>{
+    const home=fixture.homeClubId===career.selectedClubId;
+    const mine=home?entry.result.report.home.goals:entry.result.report.away.goals;
+    const theirs=home?entry.result.report.away.goals:entry.result.report.home.goals;
+    return {id:fixture.id,round:fixture.round,mine,theirs,
+      outcome:mine>theirs?'win':mine===theirs?'draw':'loss'};
+  });
+  const continueLabel=halfTime?'Матч приостановлен':
+    preview?'Результат ожидает подтверждения':
+    advancing?'Рассчитываются матчи других клубов':
+    !next?'Сезон завершён':
+    ownNextNow?'Подготовьтесь к матчу своего клуба':
+    'Продолжите переход к следующему матчу';
+  const continueCareer=()=>{
+    if(!journal)return;
+    if(halfTime||preview||ownNextNow){
+      goToSection('match');
+    }else if(!next){
+      goToSection('league');
+    }else if(!advancing&&!busy&&!disabled){
+      void resumeOpponents();
+    }
+  };
+
+  return <section className="panel season-panel club-workspace" aria-labelledby="season-title">
+    <ClubWorkspaceNavigation selected={workspaceSection} opened={!!journal}
+      hasReport={!!selectedReport} onSelect={goToSection}/>
+    <div className="club-workspace-main">
     <div className="season-heading">
       <div>
         <p className="eyebrow">Ваша карьера</p>
-        <h2 id="season-title">Первый сезон</h2>
+        <h2 id="season-title">Центр управления клубом</h2>
         <p className="subtle">
-          {clubs.get(career.selectedClubId)} · 16 клубов · 30 туров
+          <LigaClubLabel clubId={career.selectedClubId}
+            name={clubs.get(career.selectedClubId)??career.selectedClubId} size={28}/>
+          {' · Лига приколов · 30 туров'}
         </p>
       </div>
       <span className="season-counter">{journal?
@@ -789,6 +825,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       <button type="button" disabled={busy||disabled}
         onClick={()=>void connect()}>Начать или продолжить сезон</button>:
       <>
+        <section id="club-home" className="club-dashboard" tabIndex={-1}
+          aria-label="Главная клуба">
         <progress className="season-progress" max={240}
           value={journal.revision} aria-label="Прогресс сезона" />
         {champion&&champion.clubId===career.selectedClubId&&
@@ -853,6 +891,39 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             </strong>
           </div>}
         </div>
+        <section className="club-dashboard-card club-form" aria-label="Форма команды">
+          <h3>Форма команды</h3>
+          <div className="club-form-results">
+            {form.length?form.map(row=><span key={row.id}
+              className={'club-form-token club-form-'+row.outcome}
+              title={'Тур '+row.round+': '+row.mine+' : '+row.theirs}
+              aria-label={'Тур '+row.round+': '+(row.outcome==='win'?'победа':
+                row.outcome==='draw'?'ничья':'поражение')+' '+row.mine+' : '+row.theirs}>
+              {row.outcome==='win'?'В':row.outcome==='draw'?'Н':'П'}
+            </span>):<span className="subtle">Матчей пока нет</span>}
+          </div>
+          <p className="subtle">До пяти последних сыгранных матчей клуба.</p>
+        </section>
+        <section className="club-dashboard-card club-inbox" aria-label="События клуба">
+          <h3>События клуба</h3>
+          <p>{continueLabel}</p>
+          <p className="subtle">{ownNext?
+            'Тур '+ownNext.round+' · проверьте доступность футболистов и тактику.':
+            'Все матчи клуба сыграны.'}</p>
+          <button type="button" className="secondary-button"
+            onClick={()=>goToSection('squad')}>Проверить состав команды</button>
+        </section>
+        <div className="club-continue">
+          <span className="subtle">{continueLabel}</span>
+          <button type="button" disabled={busy||disabled||advancing}
+            onClick={continueCareer}>
+            {!next&&!halfTime&&!preview?'Итоги чемпионата':'Продолжить'}
+          </button>
+        </div>
+        </section>
+        <section id="club-match" className="club-workspace-section"
+          aria-label="Тактика и матч" tabIndex={-1}>
+        <h3 className="club-section-title">Тактика и матч</h3>
         {next&&navigation&&navigation.automaticMatches>0&&
           <div className="season-advance">
             <div>
@@ -1382,7 +1453,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             </button>
           </div>
         </div>}
-        {selectedReport&&<section className="season-match-centre">
+        </section>
+        {selectedReport&&<section id="club-reports" tabIndex={-1}
+          className="season-match-centre club-workspace-section">
           <div className="season-match-centre-heading">
             <h3>Протокол сыгранного матча</h3>
             <label>Матч вашего клуба
@@ -1403,6 +1476,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         {!next&&<p className="season-complete">
           Сезон завершён. Все 240 результатов находятся в локальном журнале.
         </p>}
+        <section id="club-league" className="club-workspace-section"
+          tabIndex={-1} aria-label="Турниры">
+        <h3 className="club-section-title">Турниры · Лига приколов</h3>
         <div className="season-columns">
           <div>
             <div className="season-calendar-toolbar">
@@ -1559,10 +1635,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             <p role="alert">Статистика бомбардиров недоступна:
               журнал не соответствует календарю.</p>}
         </section>
+        </section>
         <M1ClubOverview career={career} journal={journal} fixtures={fixtures}
           conditionById={readinessById}
           scorerRows={scorers?.rows??null}/>
       </>}
-    <p className="subtle" role="status" aria-live="polite">{status}</p>
+    </div>
+    <p className="subtle club-workspace-status" role="status" aria-live="polite">{status}</p>
   </section>;
 }

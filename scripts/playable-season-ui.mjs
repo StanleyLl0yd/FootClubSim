@@ -50,6 +50,7 @@ function finalSnapshot() {
     zones: [...document.querySelectorAll('.season-columns .season-table tbody tr td[data-zone]')]
       .map(cell=>cell.dataset.zone),
     ownZone:document.querySelector('.season-standing-summary')?.dataset.zone,
+    form:[...document.querySelectorAll('.club-form-token')].map(node=>node.textContent.trim()),
     own: rows('.season-own-calendar li', ':scope > span, :scope > strong'),
     finalRound: rows('.season-fixtures li', ':scope > span, :scope > strong'),
     lastOwnScoreboard: text(document.querySelector(
@@ -490,6 +491,31 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   careerId), 'automatically saved career appears in stored selector');
   await click('Сохранить в браузере');
   await waitPage('Эта карьера уже сохранена в браузере. Данные не перезаписывались.');
+  const navState=await run(()=>{
+    const nav=document.querySelector('[aria-label="Управление клубом"]');
+    const links=[...nav.querySelectorAll('a')];
+    return {labels:links.map(link=>link.textContent.trim()),
+      targets:links.every(link=>document.getElementById(link.getAttribute('href').slice(1))),
+      active:nav.querySelector('[aria-current="location"]').textContent.trim()};
+  });
+  assert.deepEqual(navState,{labels:['Главная','Состав','Тактика и матч',
+    'Календарь клуба','Турниры'],targets:true,active:'Главная'});
+  assert.equal(await run(()=>{
+    document.querySelector('[aria-label="Управление клубом"] a[href="#club-squad"]').click();
+    return document.querySelector('#club-squad').open&&document.activeElement.id==='club-squad';
+  }),true,'Squad navigation must open and focus the real roster');
+  assert.equal(await run(()=>{
+    document.querySelector('[aria-label="Управление клубом"] a[href="#club-home"]').click();
+    return document.activeElement.id==='club-home';
+  }),true);
+  assert.equal(await run(()=>{
+    document.querySelector('.club-continue button').click();
+    return document.activeElement.id==='club-match';
+  }),true,'Continue must reach preparation without committing a match');
+  assert.equal((await state()).revision,current.revision,'Workspace navigation advanced the journal');
+  assert.equal(await evaluate('document.querySelectorAll(".club-form-token").length'),0);
+  assert.equal(await evaluate('document.querySelector(".club-inbox").textContent.includes("Бюджет")'),false);
+
   const availabilitySnapshot = () => run(() => {
     const table=document.querySelector('.season-squad');
     const rows=[...table.querySelectorAll('tbody tr[data-roster-status]')];

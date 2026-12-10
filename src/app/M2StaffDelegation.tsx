@@ -11,7 +11,7 @@ export function M2StaffDelegation({career,authority,disabled,onChange}:{
 }){
   const staff=m2PreviewStaff(career);
   if(!staff.length)return null;
-  const labels={lineup:'Стартовый состав',tactics:'Схема и тактика до матча'};
+  const labels={lineup:'Стартовый состав и запасные',tactics:'Схема и тактика до матча'};
   return <details id="club-staff" tabIndex={-1} className="season-club-details"
     data-assignment-revision={authority.revision}>
     <summary>Обязанности тренерского штаба</summary>
@@ -60,6 +60,8 @@ export function M2StaffDecisionSummary({career,choice}:{
     <p>Схема {choice.tactics.formation} · настрой {choice.tactics.mentality}
       {' · '}прессинг {choice.tactics.pressing} · темп {choice.tactics.tempo}</p>
     <p>Стартовые игроки: {choice.starters.map(id=>names.get(id)??id).join(', ')}.</p>
+    {choice.schemaVersion===2&&<p>Запасные: {choice.bench.length?
+      choice.bench.map(id=>names.get(id)??id).join(', '):'нет'}.</p>}
     <p className="subtle">Версия назначения {authority.revision}; решения
       входят в проверяемый протокол матча.</p>
   </details>;

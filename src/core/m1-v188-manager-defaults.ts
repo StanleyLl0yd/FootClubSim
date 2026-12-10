@@ -3,6 +3,7 @@ import type {M1PrematchInput} from './m1-clock.js';
 import type {M1V188Journal,M1V188Entry,M1V188ManagedXI}
   from './m1-v188-league-source-journal.js';
 import {validateLineup} from './validation.js';
+import {m2DefaultBench} from './m2-matchday-selection.js';
 
 const RULES={starterCount:11,maxBench:12,maxForeignersOnField:7};
 
@@ -11,7 +12,7 @@ const RULES={starterCount:11,maxBench:12,maxForeignersOnField:7};
  */
 export function deriveM1V188RememberedXI(
   initial:InitialCareerSave,journal:M1V188Journal,
-  upcoming:M1PrematchInput,
+  upcoming:M1PrematchInput,fullPool?:readonly string[],
 ):M1V188ManagedXI|null{
   const clubId=initial.selectedClubId;
   if(journal.careerId!==initial.careerId||
@@ -38,7 +39,9 @@ export function deriveM1V188RememberedXI(
   const playerMap=new Map(initial.catalog.players.map(p=>[p.id,p]));
   const club=initial.catalog.clubs.find(c=>c.id===clubId);
   if(!club)return null;
-  const eligible=[...baseline.starters,...baseline.bench];
+  const explicit=own.source.managedXI?.schemaVersion===2;
+  const eligible=explicit?(fullPool??[...baseline.starters,...baseline.bench]):
+    [...baseline.starters,...baseline.bench];
   const allowed=new Set(eligible);
   const goalkeeper=[...preferred,...eligible].find(id=>
     allowed.has(id)&&playerMap.get(id)?.primaryPosition==='GK');
@@ -53,9 +56,11 @@ export function deriveM1V188RememberedXI(
     chosen.push(id);
     foreigners+=Number(player.foreignerForCompetition);
   }
-  const bench=eligible.filter(id=>!chosen.includes(id));
+  const bench=explicit?m2DefaultBench(eligible,chosen,lastLineup.bench,
+    lastLineup.bench.length):eligible.filter(id=>!chosen.includes(id));
   if(validateLineup({clubId,starters:chosen,bench},
       club,playerMap,RULES).length)return null;
-  return{schemaVersion:1,clubId,starters:chosen,
+  return explicit?{schemaVersion:2,clubId,starters:chosen,bench,
+    tactics:{...tactics,clubId}}:{schemaVersion:1,clubId,starters:chosen,
     tactics:{...tactics,clubId}};
 }

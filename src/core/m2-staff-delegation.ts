@@ -1,4 +1,5 @@
 import {hasExactDataKeys} from './exact-data-shape.js';
+import {m2DefaultBench} from './m2-matchday-selection.js';
 import {recoverM1V188Condition} from './m1-v188-condition.js';
 import {inspectM1V2FormationFit} from './m1-v2-formation-fit.js';
 import {suggestM1V2FormationXI} from './m1-v2-lineup-advisor.js';
@@ -101,7 +102,9 @@ const average=(values:readonly number[])=>values.length?
 export function deriveM2DelegatedXI(
   initial:InitialCareerSave,baseline:M1PrematchInput,
   condition:ReadonlyMap<string,number>,rawAuthority:unknown,
-  manual:Pick<M1V188ManagedXI,'starters'|'tactics'>,
+  manual:Pick<M1V188ManagedXI,'starters'|'tactics'>&{
+    schemaVersion?:1|2;bench?:readonly string[]},
+  fullPool?:readonly string[],
 ):M1V188ManagedXI|null{
   const authority=readM2Delegation(initial,rawAuthority);
   const clubId=initial.selectedClubId;
@@ -109,7 +112,9 @@ export function deriveM2DelegatedXI(
   if(!authority||!home&&baseline.fixture.awayClubId!==clubId)return null;
   const original=home?baseline.homeLineup:baseline.awayLineup;
   const defaultTactics=home?baseline.homeTactics:baseline.awayTactics;
-  const eligible=[...original.starters,...original.bench];
+  const shortlist=[...original.starters,...original.bench];
+  const explicit=manual.schemaVersion===2;
+  const eligible=explicit?(fullPool??shortlist):shortlist;
   const players=new Map(initial.catalog.players.map(p=>[p.id,p]));
   const club=initial.catalog.clubs.find(c=>c.id===clubId);
   const opponent=initial.catalog.clubs.find(c=>c.id===(
@@ -122,9 +127,13 @@ export function deriveM2DelegatedXI(
   const tacticsStaff=staff.find(s=>s.id===authority.tactics);
   let starters=[...(lineupStaff?original.starters:manual.starters)];
   let tactics={...(tacticsStaff?defaultTactics:manual.tactics)};
+  const selectedBench=(ids:readonly string[])=>explicit?
+    lineupStaff?m2DefaultBench(eligible,ids):[...(manual.bench??[])]:
+    eligible.filter(id=>!ids.includes(id));
+  if(explicit&&!Array.isArray(manual.bench))return null;
   const legal=(ids:readonly string[])=>ids.every(id=>eligible.includes(id))&&
-    validateLineup({clubId,starters:ids,
-      bench:eligible.filter(id=>!ids.includes(id))},club,players,
+    selectedBench(ids).every(id=>eligible.includes(id))&&
+    validateLineup({clubId,starters:ids,bench:selectedBench(ids)},club,players,
       baseline.rosterRules).length===0;
   if(!legal(starters)||validateTacticalPlan(tactics,clubId).length)return null;
   if(tacticsStaff){
@@ -138,7 +147,7 @@ export function deriveM2DelegatedXI(
     }
   }
   if(lineupStaff){
-    const advice=suggestM1V2FormationXI(tactics.formation,eligible,players,
+    const advice=suggestM1V2FormationXI(tactics.formation,shortlist,players,
       original.starters,{matchPreparation:lineupStaff.preparation,
         conditionById:ready});
     if(!advice)return null;
@@ -161,5 +170,7 @@ export function deriveM2DelegatedXI(
       tempo:fresh<75||mentality<0?30:mentality>0?70:50};
   }
   if(!legal(starters)||validateTacticalPlan(tactics,clubId).length)return null;
-  return {schemaVersion:1,clubId,starters,tactics,authority:{...authority}};
+  return explicit?{schemaVersion:2,clubId,starters,bench:selectedBench(starters),
+    tactics,authority:{...authority}}:
+    {schemaVersion:1,clubId,starters,tactics,authority:{...authority}};
 }

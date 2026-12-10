@@ -1,6 +1,7 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {deriveM2AutomaticDiscipline} from './m2-automatic-discipline.js';
 import {deriveM2OpponentTactics} from './m2-opponent-tactics.js';
+import {m2MatchdayPool} from './m2-matchday-selection.js';
 import {defaultM2Delegation,readM2Delegation,nextM2Delegation,
   deriveM2DelegatedXI,type M2Delegation}
   from './m2-staff-delegation.js';
@@ -73,9 +74,9 @@ export type M1V188HoldInspection=
     holds:readonly M1V188FictionalHold[];
     cautionTallies?:readonly M2CautionTally[]}>;
 export type M1V188ManagedXI=Readonly<{
-  schemaVersion:1;clubId:string;starters:readonly string[];
+  clubId:string;starters:readonly string[];
   tactics:TacticalPlan;authority?:M2Delegation;
-}>;
+}&({schemaVersion:1;bench?:never}|{schemaVersion:2;bench:readonly string[]})>;
 type Source={managedXI?:M1V188ManagedXI;
   prematch:Record<string,unknown>;policy:unknown;
   plannedCommands:unknown[];checkpointMedical:unknown[];
@@ -179,13 +180,17 @@ const fail=(error:M1V188Error):Extract<M1V188Gate,{ok:false}>=>
  */
 function managedPrematch(
   baseline:M1PrematchInput,selected:string,choice:unknown,
+  pool:readonly string[],
 ):M1PrematchInput|null{
   if(choice===undefined)return baseline;
   const f=baseline.fixture;
   if(!belongs(f,selected)||!rec(choice)||
       !exact(choice,['schemaVersion','clubId','starters','tactics',
+        ...(choice.schemaVersion===2?['bench']:[]),
         ...(Object.hasOwn(choice,'authority')?['authority']:[])])||
-      choice.schemaVersion!==1||choice.clubId!==selected||
+      (choice.schemaVersion!==1&&choice.schemaVersion!==2)||choice.clubId!==selected||
+      (choice.schemaVersion===2&&(!Array.isArray(choice.bench)||
+        choice.bench.length>RULES.maxBench||choice.bench.some(id=>typeof id!=='string')))||
       !Array.isArray(choice.starters)||choice.starters.length!==11||
       choice.starters.some(id=>typeof id!=='string')||
       new Set(choice.starters).size!==11||
@@ -196,13 +201,15 @@ function managedPrematch(
         selected).length>0)return null;
   const home=f.homeClubId===selected;
   const original=home?baseline.homeLineup:baseline.awayLineup;
-  const available=[...original.starters,...original.bench];
+  const available=choice.schemaVersion===2?pool:[...original.starters,...original.bench];
   const possible=new Set(available);
   if(choice.starters.some(id=>!possible.has(id)))return null;
   const selectedIds=[...choice.starters] as string[];
   const fielded=new Set(selectedIds);
-  const proposed={clubId:selected,starters:selectedIds,
-    bench:available.filter(id=>!fielded.has(id))};
+  const bench=choice.schemaVersion===2?[...(choice.bench as string[])]:
+    available.filter(id=>!fielded.has(id));
+  if(bench.some(id=>!possible.has(id)))return null;
+  const proposed={clubId:selected,starters:selectedIds,bench};
   const club=baseline.catalog.clubs.find(c=>c.id===selected);
   if(!club||validateLineup(proposed,club,new Map(
       baseline.catalog.players.map(p=>[p.id,p])),RULES).length>0)
@@ -353,6 +360,13 @@ function excluded(team:string,index:number,holds:Hold[],
       excluded.add(h.playerId);
   }
   return excluded;
+}
+function managedPool(i:InitialCareerSave,baseline:M1PrematchInput,index:number,
+  holds:Hold[],schedule:readonly Fixture[]):readonly string[]{
+  const club=i.catalog.clubs.find(c=>c.id===i.selectedClubId);
+  if(!club||!belongs(baseline.fixture,club.id))return [];
+  const lineup=baseline.fixture.homeClubId===club.id?baseline.homeLineup:baseline.awayLineup;
+  return m2MatchdayPool(club,lineup,excluded(club.id,index,holds,schedule));
 }
 function canonicalPrematch(i:InitialCareerSave,f:Fixture,
   index:number,holds:Hold[],schedule:readonly Fixture[],
@@ -533,12 +547,13 @@ function verifyEntry(i:InitialCareerSave,e:M1V188Entry,
     condition,e.source.conditionPolicyVersion!==undefined,
     e.source.opponentTacticsVersion,prefix);
   const choice=e.source.managedXI;
-  const input=baseline?managedPrematch(
-    baseline,i.selectedClubId,choice):null;
-  if(!input||!baseline)return false;
+  if(!baseline)return false;
+  const pool=managedPool(i,baseline,index,holds,schedule);
+  const input=managedPrematch(baseline,i.selectedClubId,choice,pool);
+  if(!input)return false;
   if(choice&&Object.hasOwn(choice,'authority')){
     if(e.source.conditionPolicyVersion!==2)return false;
-    const checked=deriveM2DelegatedXI(i,baseline,condition,choice.authority,choice);
+    const checked=deriveM2DelegatedXI(i,baseline,condition,choice.authority,choice,pool);
     if(!checked||!sameCanonicalValue(checked,choice))return false;
   }
   const {catalog:_catalog,...canonical}=input;
@@ -790,13 +805,13 @@ export function changeM2LeagueDelegation(
 function resolveManagedSelection(
   initial:InitialCareerSave,baseline:M1PrematchInput,
   condition:ReadonlyMap<string,number>,authority:M2Delegation|undefined,
-  managedXI:unknown,
+  managedXI:unknown,pool:readonly string[],
 ):{prematch:M1PrematchInput;selection:unknown}|null{
   let selection=managedXI;
   if(authority&&belongs(baseline.fixture,initial.selectedClubId)){
     const raw=selection===undefined?undefined:copy(selection,MAX_REQUEST);
     if(selection!==undefined&&(!rec(raw)||
-        !managedPrematch(baseline,initial.selectedClubId,raw)))
+        !managedPrematch(baseline,initial.selectedClubId,raw,pool)))
       return null;
     const home=baseline.fixture.homeClubId===initial.selectedClubId;
     const manual=raw as M1V188ManagedXI|undefined;
@@ -804,7 +819,7 @@ function resolveManagedSelection(
       starters:(home?baseline.homeLineup:baseline.awayLineup).starters,
       tactics:home?baseline.homeTactics:baseline.awayTactics};
     const delegated=deriveM2DelegatedXI(initial,baseline,condition,
-      authority,requested);
+      authority,requested,pool);
     if(!delegated||manual&&Object.hasOwn(manual,'authority')&&
         !sameCanonicalValue(delegated,manual))
       return null;
@@ -813,7 +828,7 @@ function resolveManagedSelection(
     return null;
   }
   const prematch=managedPrematch(baseline,
-    initial.selectedClubId,selection);
+    initial.selectedClubId,selection,pool);
   if(!prematch)return null;
   return {prematch,selection};
 }
@@ -848,7 +863,8 @@ export function inspectM2StaffPrematch(
   const baseline=canonicalPrematch(initial,fixture,journal.revision,
     holds,schedule,condition,true,opponentTactics,journal.entries);
   if(!baseline)return null;
-  const resolved=resolveManagedSelection(initial,baseline,condition,authority,manual);
+  const resolved=resolveManagedSelection(initial,baseline,condition,authority,manual,
+    managedPool(initial,baseline,journal.revision,holds,schedule));
   return resolved?resolved.selection as M1V188ManagedXI:null;
 }
 export function prepareM1V188LeagueMatch(
@@ -938,7 +954,8 @@ export function prepareM1V188LeagueMatch(
     accepted.journal.entries);
   if(!baseline)return {ok:false,error:'NO_LEGAL_LINEUP'};
   const resolved=resolveManagedSelection(initial,baseline,accepted.condition,
-    accepted.journal.delegation,managedXI);
+    accepted.journal.delegation,managedXI,
+    managedPool(initial,baseline,index,accepted.holds,schedule));
   if(!resolved)return {ok:false,error:'UNAUTHORIZED_MANAGER'};
   const {prematch,selection}=resolved;
   if(!validManagerCommands(prematch,POLICY,

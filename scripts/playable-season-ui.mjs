@@ -96,7 +96,7 @@ function managerWizardSnapshot() {
   };
 }
 
-function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expectedStaffId, expectedAdvicePlan, expectedPauseAdvice, displayedCautions) {
+function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expectedStaffId, expectedAdvicePlan, expectedPauseAdvice, displayedCautions, expectedBench) {
   const envelope = JSON.parse(json);
   const initial = JSON.parse(JSON.parse(envelope.initialPayload).payload);
   const journal = JSON.parse(envelope.journalPayload);
@@ -274,6 +274,10 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
       if(calendar.length===4){
         assert.deepEqual(entry.source.managedXI.tactics,expectedAdvicePlan,
           'Applied tactical advice must survive the canonical match and archive');
+        assert.equal(entry.source.managedXI.schemaVersion,2);
+        assert.deepEqual(entry.source.managedXI.bench,expectedBench,'Explicit bench must survive archive');
+        assert.deepEqual(atHome?entry.source.prematch.homeLineup.bench:entry.source.prematch.awayLineup.bench,
+          expectedBench,'Only selected substitutes belong to the matchday lineup');
       }
       if(calendar.length===3){
         assert.deepEqual(entry.source.managedXI.authority,
@@ -756,6 +760,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   let expectedPreparationXI=null;
   let expectedAdvicePlan=null;
   let expectedPauseAdvice=null;
+  let expectedBench=null;
 
   while (current.revision < TOTAL) {
     const before = current;
@@ -816,6 +821,13 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         assert.equal((await state()).revision,before.revision,
           'Advice must not commit a fixture');
         expectedAdvicePlan=advised.plan;
+        expectedBench=await run(()=>{
+          const box=document.querySelector('.season-bench-grid input:checked');
+          if(!box||box.disabled)return null;
+          box.click();
+          return [...document.querySelectorAll('.season-bench-grid input:checked')].map(input=>input.value);
+        });
+        assert.ok(expectedBench&&expectedBench.length<12,'Manager must be able to omit a substitute');
       }else if(before.own===4){
         await seasonClick('Настроить стартовый состав');
         const remembered=await run(()=>({
@@ -1047,7 +1059,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.ok(expectedAdvicePlan,'Tactical advice was not applied');
   assert.ok(expectedPauseAdvice,'In-match advice was not applied');
   verifyArchive(archive.json, careerId, before, expectedPreparationXI, initialStaff.coach,
-    expectedAdvicePlan,expectedPauseAdvice,endedAvailability.cautions);
+    expectedAdvicePlan,expectedPauseAdvice,endedAvailability.cautions,expectedBench);
 
   // The separate OS-selected verification control must verify the actual
   // downloaded file (Chrome/Edge) or a Safari WebDriver File fixture without

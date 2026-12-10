@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {M1ClubOverview} from './M1ClubOverview.js';
+import {m2DefaultBench,m2MatchdayPool} from '../core/m2-matchday-selection.js';
 import {M2StaffDelegation,M2StaffDecisionSummary} from './M2StaffDelegation.js';
 import {defaultM2Delegation,m2PreviewStaff,type M2DelegationAssignment}
   from '../core/m2-staff-delegation.js';
@@ -117,6 +118,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const [managerSetup,setManagerSetup]=useState<Ready|null>(null);
   const [xiSetup,setXiSetup]=useState<Ready|null>(null);
   const [starterIds,setStarterIds]=useState<string[]>([]);
+  const [benchIds,setBenchIds]=useState<string[]|null>(null);
   const [staffReview,setStaffReview]=useState<Readonly<{
     revision:number;assignmentRevision:number;fixtureId:string;
     manual:M1V188ManagedXI;choice:M1V188ManagedXI;
@@ -266,12 +268,24 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const xiBase=xiPrematch?(
     xiPrematch.fixture.homeClubId===career.selectedClubId?
       xiPrematch.homeLineup:xiPrematch.awayLineup):null;
-  const xiAvailable=xiBase?[...xiBase.starters,...xiBase.bench]:[];
+  function matchdayPool(input:M1PrematchInput):readonly string[]{
+    const club=career.catalog.clubs.find(c=>c.id===career.selectedClubId);
+    if(!club||input.fixture.homeClubId!==club.id&&input.fixture.awayClubId!==club.id)return [];
+    const lineup=input.fixture.homeClubId===club.id?input.homeLineup:input.awayLineup;
+    if(!availabilityInspection?.ok||availabilityInspection.journalRevision!==journal?.revision)
+      return [...lineup.starters,...lineup.bench];
+    const blocked=new Set(availabilityInspection.holds.filter(hold=>
+      hold.clubId===club.id&&hold.remainingOwnFixtures!==0).map(hold=>hold.playerId));
+    return m2MatchdayPool(club,lineup,blocked);
+  }
+  const xiAvailable=xiPrematch?matchdayPool(xiPrematch):[];
+  const xiBench=benchIds===null?m2DefaultBench(xiAvailable,starterIds):
+    benchIds.filter(id=>xiAvailable.includes(id)&&!starterIds.includes(id));
   const xiBaseTactics=xiPrematch?(
     xiPrematch.fixture.homeClubId===career.selectedClubId?
       xiPrematch.homeTactics:xiPrematch.awayTactics):null;
   const xiChoice:M1V188ManagedXI|undefined=xiSetup&&xiBaseTactics?{
-    schemaVersion:1,clubId:career.selectedClubId,starters:starterIds,
+    schemaVersion:2,clubId:career.selectedClubId,starters:starterIds,bench:xiBench,
     tactics:{...xiBaseTactics,schemaVersion:2 as const,formation:xiFormation,
       mentality:xiMentality,pressing:xiPressing,tempo:xiTempo},
   }:undefined;
@@ -364,7 +378,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const xiClub=career.catalog.clubs.find(c=>c.id===career.selectedClubId);
   const xiErrors=xiBase&&xiClub?validateLineup({
     clubId:career.selectedClubId,starters:starterIds,
-    bench:xiAvailable.filter(id=>!xiPlayers.has(id)),
+    bench:xiBench,
   },xiClub,playersById,{
     starterCount:11,maxBench:12,maxForeignersOnField:7,
   }):[];
@@ -506,7 +520,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       const base=prepareSource(journal,changes,undefined,coachingChoices);
       const remembered=!xiChoice&&!forceAutoXI&&base?.ok?
         deriveM1V188RememberedXI(
-          career,journal,base.request.prematch as M1PrematchInput):null;
+          career,journal,base.request.prematch as M1PrematchInput,
+          matchdayPool(base.request.prematch as M1PrematchInput)):null;
       const prepared=xiChoice||remembered?
         prepareSource(journal,changes,xiChoice??remembered,
           coachingChoices):base;
@@ -533,7 +548,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       const base=prepareSource(journal);
       const remembered=!xiChoice&&!forceAutoXI&&base?.ok?
         deriveM1V188RememberedXI(career,journal,
-          base.request.prematch as M1PrematchInput):null;
+          base.request.prematch as M1PrematchInput,
+          matchdayPool(base.request.prematch as M1PrematchInput)):null;
       const prepared=xiChoice||remembered?
         prepareSource(journal,[],xiChoice??remembered):base;
       if(!prepared?.ok){
@@ -694,10 +710,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     const own=prematch.fixture.homeClubId===career.selectedClubId?
       prematch.homeLineup:prematch.awayLineup;
     const remembered=!forceAutoXI?
-      deriveM1V188RememberedXI(career,journal,prematch):null;
+      deriveM1V188RememberedXI(career,journal,prematch,matchdayPool(prematch)):null;
     setXiSetup(prepared);
     setStarterIds([...(delegatedLineup?own.starters:
       remembered?.starters??own.starters)]);
+    setBenchIds(!delegatedLineup&&remembered?.schemaVersion===2?
+      [...remembered.bench]:null);
     const tactics=(!delegatedTactics?remembered?.tactics:undefined)??(
       prematch.fixture.homeClubId===career.selectedClubId?
         prematch.homeTactics:prematch.awayTactics);
@@ -739,7 +757,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       return;
     }
     const suggested=suggestM1V2FormationXI(
-      xiFormation,xiAvailable,playersById,starterIds,
+      xiFormation,[...xiBase.starters,...xiBase.bench],playersById,starterIds,
       usePreparation&&skill!==undefined?
         {matchPreparation:skill,conditionById:readinessById}:undefined);
     if(!suggested){
@@ -756,7 +774,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       ' Проверьте состав перед матчем.');
   }
   function clearXI():void{
-    setXiSetup(null);setStarterIds([]);setManagerSetup(null);
+    setXiSetup(null);setStarterIds([]);setBenchIds(null);setManagerSetup(null);
     setCoachEnabled(false);setFocusEnabled(false);
     setForceAutoXI(true);
     setStatus('Для этого матча выбран автоматический стартовый состав.');
@@ -769,7 +787,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       const base=prepareSource(journal,[],undefined,coachingChoices);
       const remembered=!xiChoice&&!forceAutoXI&&base?.ok?
         deriveM1V188RememberedXI(
-          career,journal,base.request.prematch as M1PrematchInput):null;
+          career,journal,base.request.prematch as M1PrematchInput,
+          matchdayPool(base.request.prematch as M1PrematchInput)):null;
       const prepared=xiChoice||remembered?
         prepareSource(journal,[],xiChoice??remembered,
           coachingChoices):base;
@@ -1164,6 +1183,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             'Стартовый состав выбирает назначенный сотрудник при расчёте. Здесь показан предварительный XI; изменение вашей схемы может повлиять на выбор.':
             'Выберите 11 игроков, включая ровно одного вратаря.'}
             {' '}Дисквалифицированные и недоступные футболисты исключены.</p>
+          {xiAvailable.length>23&&<p className="subtle">Все доступные игроки
+            могут быть выбраны вручную. Автоподбор использует проверенный
+            список из не более 23 кандидатов.</p>}
           <div className="season-xi-advice">
             <label htmlFor="season-xi-filter">Показать
               <select id="season-xi-filter" value={xiFilter}
@@ -1250,6 +1272,25 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               персональные места на поле пока не назначаются.</p>
           </figure>
           </div>
+          <fieldset className="season-substitution" aria-label="Запасные на матч">
+            <legend>Запасные · {xiBench.length} из 12</legend>
+            <p className="subtle">{delegatedLineup?
+              'Скамейку определяет назначенный сотрудник.':
+              'Выберите до 12 запасных. Не включённые в заявку игроки не смогут выйти на замену.'}</p>
+            <button type="button" className="secondary-button" disabled={delegatedLineup}
+              onClick={()=>{setBenchIds(null);setManagerSetup(null);}}>Заполнить скамейку автоматически</button>
+            <div className="season-bench-grid season-tactics-grid">
+              {xiAvailable.filter(id=>!xiPlayers.has(id)).map(id=><label key={id}>
+                <input type="checkbox" value={id} checked={xiBench.includes(id)}
+                  disabled={delegatedLineup||!xiBench.includes(id)&&xiBench.length>=12}
+                  onChange={event=>{
+                    setBenchIds(event.target.checked?[...xiBench,id]:xiBench.filter(player=>player!==id));
+                    setManagerSetup(null);
+                  }}/>
+                <span>{playerNames.get(id)??id} · {playersById.get(id)?.primaryPosition}</span>
+              </label>)}
+            </div>
+          </fieldset>
           <h4 className="season-editor-title">Тактика на матч</h4>
           {tacticalAdvice&&<section className="season-club-details"
             aria-label="Тактический совет" data-advice-plan={JSON.stringify(tacticalAdvice.plan)}>

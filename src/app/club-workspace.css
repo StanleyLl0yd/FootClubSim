@@ -2,7 +2,7 @@
  * owner's conceptual reference; no copied assets or simulated feature cards. */
 .shell.has-career { max-width: 1720px; }
 .shell.has-career:has(#workspace-season:not([hidden])) .masthead { background: #192b3d; }
- .shell.has-career:has(#workspace-season:not([hidden])) .workspace-tabs {
+.shell.has-career:has(#workspace-season:not([hidden])) .workspace-tabs {
   background: #e0e8ef; border-color: #b8c8d6;
 }
 .shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-tabs {
@@ -17,9 +17,36 @@
 .shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-tabs button:hover:not(:disabled):not([aria-selected="true"]) {
   background: #2b3f51;
 }
-.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-storage:not([open]),
-.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .technical-tests:not([open]) {
+body:has(.shell[data-club-theme="dark"] #workspace-season:not([hidden])) {
+  background: #101923; color: #f0f5f8;
+}
+body:has(.shell[data-club-theme="light"] #workspace-season:not([hidden])) {
+  background: #e7eef4; color: #243648;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-storage,
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .technical-tests:not([open]),
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) > .status {
   background: #1c2938; border-color: #41576b; color: #f0f5f8;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-storage {
+  color-scheme: dark;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-storage-inner,
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .preview-footer {
+  border-color: #41576b;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-storage .subtle,
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .preview-footer {
+  color: #bdcbd8;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .preview-footer strong {
+  color: #87cba5;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-storage select {
+  background: #1b2a39; color: #f0f5f8; border-color: #6f879b;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .technical-tests[open] {
+  background: #f1f5f8; color: #243648; color-scheme: light;
 }
 #workspace-season .club-workspace {
   --club-bg: #151f2c;
@@ -152,7 +179,8 @@
 .club-workspace .season-counter {
   background: var(--club-active); color: var(--club-active-text); border-radius: .45rem;
 }
-.club-workspace .season-progress { accent-color: var(--club-accent); }
+.club-workspace .season-progress, .club-workspace input[type="checkbox"],
+.club-workspace input[type="range"] { accent-color: var(--club-accent); }
 .club-dashboard {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem;
 }

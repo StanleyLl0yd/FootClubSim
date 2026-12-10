@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { LIGA_PRIKOLOV_IDENTITIES } from '../branding/identities.js';
 import { ClubBadge } from './ClubBadge.js';
 import { M1Playtest } from './M1Playtest.js';
@@ -67,6 +67,13 @@ export function App() {
   const storedListRequest=useRef({generation:0});
   const [storedId,setStoredId]=useState('');
   const [career, setCareer] = useState<InitialCareerSave | null>(null);
+  const seasonTheme=career&&activeTab==='season'?clubTheme:null;
+  useLayoutEffect(()=>{
+    const root=document.documentElement;
+    if(seasonTheme===null)delete root.dataset.footclubsimSeasonTheme;
+    else root.dataset.footclubsimSeasonTheme=seasonTheme;
+    return()=>{delete root.dataset.footclubsimSeasonTheme;};
+  },[seasonTheme]);
   const [manager, setManager] = useState<ManagerProfile | null>(null);
   const [message, setMessage] = useState(WELCOME_MESSAGE);
   const packSelect = useRef<HTMLSelectElement>(null);
@@ -351,7 +358,7 @@ export function App() {
   }
 
   return (
-    <main className={career?'shell has-career':'shell'} data-club-theme={clubTheme}>
+    <main className={career?'shell has-career':'shell'} data-club-theme={clubTheme} data-active-workspace={activeTab}>
       <header className="masthead">
         <div className="brand"><span className="brand-mark" aria-hidden="true">FC</span>
           <span>FootClubSim</span></div>

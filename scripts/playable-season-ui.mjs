@@ -821,13 +821,20 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         assert.equal((await state()).revision,before.revision,
           'Advice must not commit a fixture');
         expectedAdvicePlan=advised.plan;
-        expectedBench=await run(()=>{
-          const box=document.querySelector('.season-bench-grid input:checked');
+        const omitted=await run(()=>{
+          const field=document.querySelector('[data-matchday-bench]');
+          const before=JSON.parse(field.dataset.matchdayBench);
+          const box=field.querySelector('input:checked');
           if(!box||box.disabled)return null;
-          box.click();
-          return [...document.querySelectorAll('.season-bench-grid input:checked')].map(input=>input.value);
+          const id=box.value;box.click();
+          return {id,before};
         });
-        assert.ok(expectedBench&&expectedBench.length<12,'Manager must be able to omit a substitute');
+        assert.ok(omitted,'Manager must be able to omit a substitute');
+        await waitFor(()=>run(({id,before})=>{
+          const current=JSON.parse(document.querySelector('[data-matchday-bench]').dataset.matchdayBench);
+          return current.length===before.length-1&&!current.includes(id);
+        },omitted),'explicit matchday bench');
+        expectedBench=omitted.before.filter(id=>id!==omitted.id);
       }else if(before.own===4){
         await seasonClick('Настроить стартовый состав');
         const remembered=await run(()=>({

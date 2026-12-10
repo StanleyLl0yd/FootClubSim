@@ -1272,7 +1272,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               персональные места на поле пока не назначаются.</p>
           </figure>
           </div>
-          <fieldset className="season-substitution" aria-label="Запасные на матч">
+          <fieldset className="season-substitution" aria-label="Запасные на матч"
+            data-matchday-bench={JSON.stringify(xiBench)}>
             <legend>Запасные · {xiBench.length} из 12</legend>
             <p className="subtle">{delegatedLineup?
               'Скамейку определяет назначенный сотрудник.':

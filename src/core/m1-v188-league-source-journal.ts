@@ -807,11 +807,12 @@ function resolveManagedSelection(
   condition:ReadonlyMap<string,number>,authority:M2Delegation|undefined,
   managedXI:unknown,pool:readonly string[],
 ):{prematch:M1PrematchInput;selection:unknown}|null{
-  let selection=managedXI;
+  let selection=managedXI===undefined?undefined:copy(managedXI,MAX_REQUEST);
+  if(managedXI!==undefined&&!rec(selection))return null;
   if(authority&&belongs(baseline.fixture,initial.selectedClubId)){
-    const raw=selection===undefined?undefined:copy(selection,MAX_REQUEST);
-    if(selection!==undefined&&(!rec(raw)||
-        !managedPrematch(baseline,initial.selectedClubId,raw,pool)))
+    const raw=selection;
+    if(selection!==undefined&&
+        !managedPrematch(baseline,initial.selectedClubId,raw,pool))
       return null;
     const home=baseline.fixture.homeClubId===initial.selectedClubId;
     const manual=raw as M1V188ManagedXI|undefined;

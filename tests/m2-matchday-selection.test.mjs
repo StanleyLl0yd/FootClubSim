@@ -43,6 +43,20 @@ test('expanded registered squad admits explicit bench and excludes unlisted or u
   assert.ok(proposed?.ok);
   assert.deepEqual(own(proposed).lineup.bench,choice.bench);
   assert.deepEqual(own(proposed).lineup.starters,choice.starters);
+  const extra=choice.bench[0];
+  const keeper=id=>catalog.players.find(p=>p.id===id).primaryPosition==='GK';
+  const replaced=choice.starters.find(id=>keeper(id)===keeper(extra));
+  assert.ok(replaced);
+  const promoted={...choice,starters:choice.starters.map(id=>id===replaced?extra:id),
+    bench:choice.bench.map(id=>id===extra?replaced:id)};
+  const promotedMatch=prepare(empty,promoted);
+  assert.ok(promotedMatch?.ok);
+  assert.deepEqual(own(promotedMatch).lineup.starters,promoted.starters);
+  assert.deepEqual(own(promotedMatch).lineup.bench,promoted.bench);
+  const accessor={...choice};let accessed=false;
+  Object.defineProperty(accessor,'bench',{enumerable:true,get(){accessed=true;return choice.bench;}});
+  assert.equal(prepare(empty,accessor).ok,false);
+  assert.equal(accessed,false);
   const {bench,...legacy}=choice;
   assert.ok(prepare(empty,{...legacy,schemaVersion:1})?.ok);
   assert.equal(prepare(empty,{...legacy,schemaVersion:1,bench}).ok,false);

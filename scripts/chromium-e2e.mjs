@@ -217,8 +217,9 @@ async function run() {
       })()`);
       if (found !== true) throw new Error('Unavailable season button: ' + label);
     }
+    let entryEvidenceCaptured=false;
     async function setupManager(name, custom = false) {
-      if(process.env.FOOTCLUBSIM_UI_EVIDENCE){
+      if(process.env.FOOTCLUBSIM_UI_EVIDENCE&&!entryEvidenceCaptured){
         const previous=await evaluate('document.querySelector("#club-theme").value');
         for(const [theme,width] of [['dark',1440],['light',1440],['dark',390]]){
           await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
@@ -244,6 +245,7 @@ async function run() {
           select.dispatchEvent(new Event('change',{bubbles:true}));
         })()`);
         await send('Emulation.clearDeviceMetricsOverride');
+        entryEvidenceCaptured=true;
       }
       const selected = await evaluate(`(() => {
         const input = document.querySelector('#manager-name');

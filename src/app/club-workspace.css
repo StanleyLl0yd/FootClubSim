@@ -350,3 +350,5 @@ html[data-footclubsim-theme="light"] body {
 .shell[data-club-theme="light"] .workspace-storage .subtle, .shell[data-club-theme="light"] .preview-footer { color: #526678; }
 @media (max-width: 900px) { #workspace-setup .setup-layout { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 560px) { #workspace-setup .hero, #workspace-setup .panel { padding: .85rem; } .masthead { flex-wrap: wrap; } .workspace-context { justify-content: flex-start; } }
+
+#workspace-setup .hero .setup-save-shortcut:hover:not(:disabled) { background: #385467; }

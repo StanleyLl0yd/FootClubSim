@@ -525,6 +525,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   await setValue('#club-theme','light');
   assert.deepEqual(await entryTheme(),{theme:'light',body:'rgb(231, 238, 244)',panel:'rgb(255, 255, 255)',input:'rgb(255, 255, 255)'});
   await setValue('#club-theme','dark');
+  await click('Открыть сохранения');
+  assert.equal(await run(()=>document.querySelector('.workspace-storage').open&&
+    document.activeElement.id==='career-saved-select'),true,'Entry shortcut must open and focus saved careers');
+  await run(()=>{document.querySelector('.workspace-storage').open=false;});
   assert.equal(await evaluate('document.querySelector(".masthead .edition").textContent.trim()'),
     'Игровая сборка · M2');
   assert.equal(await evaluate('document.querySelector(".hero-features").children.length'),4);

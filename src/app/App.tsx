@@ -439,7 +439,7 @@ export function App() {
       <div id="workspace-setup" role="tabpanel" aria-labelledby="workspace-setup-tab"
         hidden={activeTab!=='setup'}>
       <section className="hero" aria-labelledby="welcome">
-        <p className="eyebrow">Карьера · Лига приколов</p>
+        <p className="eyebrow">Карьера · {mode==='liga'?'Лига приколов':'Учебная лига'}</p>
         <h1 id="welcome">{career?'Управление клубом':'Начните свою карьеру'}</h1>
         <p>{career?
           'Ваш тренер, выбранный клуб и настройки карьеры. Вернитесь в раздел «Сезон», чтобы подготовиться к следующему матчу.':

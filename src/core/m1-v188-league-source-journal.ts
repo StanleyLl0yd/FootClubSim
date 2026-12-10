@@ -62,12 +62,16 @@ export type M1V188FictionalHold=Readonly<{
   servedOwnFixtures:number;remainingOwnFixtures:number|null;
   lastBlockedFixtureId:string|null;
 }>;
+export type M2CautionTally=Readonly<{
+  clubId:string;playerId:string;countedCautions:number;cautionsUntilBan:number;
+}>;
 export type M1V188HoldInspection=
   | Readonly<{ok:false;error:'INVALID_INITIAL'|'INVALID_JOURNAL'}>
   | Readonly<{ok:true;schemaVersion:188;journalRevision:number;
     status:'FICTIONAL_SOURCE_ONLY_EXTERNAL_KDK_UNVERIFIED';
     externalKdkAuthenticated:false;officialClearanceAuthenticated:false;
-    holds:readonly M1V188FictionalHold[]}>;
+    holds:readonly M1V188FictionalHold[];
+    cautionTallies?:readonly M2CautionTally[]}>;
 export type M1V188ManagedXI=Readonly<{
   schemaVersion:1;clubId:string;starters:readonly string[];
   tactics:TacticalPlan;authority?:M2Delegation;
@@ -1202,11 +1206,23 @@ export function inspectM1V188FictionalHolds(
       lastBlockedFixtureId:missed===null?null:
         following[missed-1]?.id??null};
   });
+  const tallies=new Map<string,M2CautionTally>();
+  if(accepted.journal.disciplinePolicyVersion===3){
+    for(const hold of accepted.holds){
+      if(hold.reason!=='simple-caution-history')continue;
+      const key=JSON.stringify([hold.clubId,hold.playerId]);
+      const count=(tallies.get(key)?.countedCautions??0)+1;
+      tallies.set(key,{clubId:hold.clubId,playerId:hold.playerId,
+        countedCautions:count,cautionsUntilBan:4-count%4});
+    }
+  }
   return {ok:true,schemaVersion:188,
     journalRevision:accepted.journal.revision,
     status:'FICTIONAL_SOURCE_ONLY_EXTERNAL_KDK_UNVERIFIED',
     externalKdkAuthenticated:false,
-    officialClearanceAuthenticated:false,holds};
+    officialClearanceAuthenticated:false,holds,
+    ...(accepted.journal.disciplinePolicyVersion===3?
+      {cautionTallies:[...tallies.values()]}:{})};
 }
 export function inspectM1V188LeagueCalendar(
   initial:unknown,journal:unknown=undefined,

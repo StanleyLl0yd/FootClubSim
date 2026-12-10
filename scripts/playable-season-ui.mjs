@@ -782,6 +782,17 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       }else if(before.own===3){
         await assignStaff('lineup','');
         await seasonClick('Настроить стартовый состав');
+        const cautionAgreement=await run(()=>{
+          const roster=new Map([...document.querySelectorAll('.season-squad [data-caution-player-id]')].map(cell=>
+            [cell.dataset.cautionPlayerId,cell.dataset.cautionsUntilBan]));
+          const rows=[...document.querySelectorAll('.season-xi-grid label')];
+          return rows.length>0&&rows.every(row=>{
+            const id=row.querySelector('input').value;
+            const count=row.querySelector('[data-xi-cautions-until-ban]');
+            return count&&roster.has(id)&&count.dataset.xiCautionsUntilBan===roster.get(id);
+          });
+        });
+        assert.equal(cautionAgreement,true,'XI decision and roster must show the same verified caution risk');
         const advised=await run(()=>{
           const card=document.querySelector('[aria-label="Тактический совет"]');
           return {plan:JSON.parse(card.dataset.advicePlan),

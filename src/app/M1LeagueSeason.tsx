@@ -193,6 +193,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   // clearance and never a mutation of a persisted player attribute.
   const availabilityInspection=useMemo(()=>journal?
     inspectM1V188FictionalHolds(career,journal):null,[career,journal]);
+  const ownCautionTallies=availabilityInspection?.ok&&
+    availabilityInspection.journalRevision===journal?.revision?
+    availabilityInspection.cautionTallies:undefined;
+  const ownCautionById=new Map((ownCautionTallies??[]).filter(row=>
+    row.clubId===career.selectedClubId).map(row=>[row.playerId,row]));
   const readiness=useMemo(()=>journal?
     inspectM1V188ClubCondition(career,journal.entries,
       career.selectedClubId):null,[career,journal]);
@@ -1207,7 +1212,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               <span>{playerNames.get(id)??id} ·
                 {' '}{playersById.get(id)?.primaryPosition}
                 {readinessById.has(id)?' · готовность '+
-                  readinessById.get(id)+'%':''}</span>
+                  readinessById.get(id)+'%':''}
+                {ownCautionTallies!==undefined&&<span
+                  data-xi-cautions-until-ban={ownCautionById.get(id)?.cautionsUntilBan??4}
+                  className={ownCautionById.get(id)?.cautionsUntilBan===1?'season-form-loss':undefined}>
+                  {' · ЖК до дисквалификации: '+(ownCautionById.get(id)?.cautionsUntilBan??4)}
+                </span>}</span>
             </label>)}
             </div>
           <figure className="season-formation-board"

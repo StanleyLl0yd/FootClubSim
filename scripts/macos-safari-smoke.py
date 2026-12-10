@@ -119,6 +119,21 @@ def wait_for_text(session: str, fragment: str, timeout: int = 20):
     raise AssertionError(f"Expected Safari text {fragment!r} not found; DOM text={last!r}")
 
 
+def wait_for_enabled_button(session: str, name: str, timeout: int = 20):
+    script = (
+        "var label = " + json.dumps(name, ensure_ascii=False) + ";"
+        "var button = Array.from(document.querySelectorAll('button')).find("
+        "element => element.textContent.trim() === label);"
+        "return Boolean(button && !button.disabled);"
+    )
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if run_script(session, script) is True:
+            return
+        time.sleep(0.4)
+    raise AssertionError(f"Safari button did not become enabled: {name}")
+
+
 def click(session: str, name: str):
     script = (
         "var label = " + json.dumps(name, ensure_ascii=False) + ";"
@@ -435,6 +450,7 @@ def main():
             click(session, "Сохранить в браузере")
             wait_for_text(session, "Начальная карьера записана в IndexedDB")
             print("PASS: Safari recovers from explicit IndexedDB deletion via app JSON import")
+            wait_for_enabled_button(session, "Сохранить в браузере")
 
             run_script(session, """
                 Object.defineProperty(window, 'indexedDB', {configurable: true, value: {
@@ -449,6 +465,7 @@ def main():
             wait_for_text(session, "Недостаточно места в браузере")
             if not run_script(session, "return Boolean(document.querySelector('.career-info'))"):
                 raise AssertionError("Safari lost active career after simulated quota error")
+            wait_for_enabled_button(session, "Сохранить в браузере")
             run_script(session, "Object.defineProperty(window, 'indexedDB', {configurable: true, value: undefined});")
             click(session, "Сохранить в браузере")
             wait_for_text(session, "Сохранение отклонено: UNAVAILABLE")

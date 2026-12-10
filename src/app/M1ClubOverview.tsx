@@ -65,6 +65,14 @@ export function M1ClubOverview({
       holdsById.set(hold.playerId,existing);
     }
   }
+  const cautionTallies=inspection?.ok&&inspection.journalRevision===journal.revision?
+    inspection.cautionTallies:undefined;
+  const cautionsById=new Map((cautionTallies??[]).filter(row=>row.clubId===team.id)
+    .map(row=>[row.playerId,row]));
+  const riskKnown=availabilityKnown&&cautionTallies!==undefined;
+  const atRisk=(id:string)=>cautionsById.get(id)?.cautionsUntilBan===1;
+  const availabilityFilter=!availabilityKnown||
+    rosterAvailability==='caution-risk'&&!riskKnown?'all':rosterAvailability;
   const unavailable=team.registeredPlayerIds.filter(id=>holdsById.has(id)).length;
   const played=new Map(journal.entries.map(entry=>
     [entry.fixtureId,entry]));
@@ -85,8 +93,9 @@ export function M1ClubOverview({
   const query=rosterSearch.trim().toLocaleLowerCase('ru');
   const visibleRoster=team.registeredPlayerIds.filter(id=>{
     const player=playerById.get(id);
-    return player&&(!availabilityKnown||rosterAvailability==='all'||
-      (rosterAvailability==='blocked')===holdsById.has(id))&&
+    return player&&(availabilityFilter==='all'||
+      (availabilityFilter==='caution-risk'?atRisk(id):
+        (availabilityFilter==='blocked')===holdsById.has(id)))&&
       (rosterGroup==='all'||
       squadGroup(player.primaryPosition)===rosterGroup)&&
       (!query||player.displayName.toLocaleLowerCase('ru').includes(query));
@@ -108,7 +117,9 @@ export function M1ClubOverview({
       {availabilityKnown&&nextOwn?
         <>Тур {nextOwn.round}: без индивидуальных ограничений {' '}
           {team.registeredPlayerIds.length-unavailable} из {team.registeredPlayerIds.length}.
-          Не смогут сыграть: {unavailable}.</>:
+          Не смогут сыграть: {unavailable}.
+          {riskKnown&&<> До дисквалификации одно предупреждение: {' '}
+            {team.registeredPlayerIds.filter(atRisk).length}.</>}</>:
         nextOwn?'Не удалось подтвердить ограничения состава.':
           'Следующего матча клуба нет.'}
     </p>
@@ -152,12 +163,13 @@ export function M1ClubOverview({
         </label>
         <label htmlFor="season-roster-availability">Доступность
           <select id="season-roster-availability"
-            value={availabilityKnown?rosterAvailability:'all'}
+            value={availabilityFilter}
             disabled={!availabilityKnown}
             onChange={event=>setRosterAvailability(event.target.value)}>
             <option value="all">Все</option>
             <option value="clear">Без индивидуальных ограничений</option>
             <option value="blocked">Пропускают матч</option>
+            {riskKnown&&<option value="caution-risk">Одна жёлтая до дисквалификации</option>}
           </select>
         </label>
         <label htmlFor="season-roster-sort">Сортировка
@@ -202,6 +214,7 @@ export function M1ClubOverview({
             const player=playerById.get(id);
             const condition=conditionById.get(id);
             const holds=holdsById.get(id)??[];
+            const tally=cautionsById.get(id);
             const availability=!availabilityKnown?'unknown':
               holds.length?'blocked':'clear';
             return player?<tr key={player.id} data-roster-status={availability}>
@@ -214,6 +227,13 @@ export function M1ClubOverview({
                       {HOLD_LABELS[hold.reason]}: {hold.remainingOwnFixtures===null?
                         'срок не определён':hold.remainingOwnFixtures+' матч.'}
                     </li>)}</ul>:'Без ограничений'}
+                {cautionTallies!==undefined&&<div className="subtle"
+                  data-caution-player-id={id} data-counted-cautions={tally?.countedCautions??0}
+                  data-cautions-until-ban={riskKnown?tally?.cautionsUntilBan??4:undefined}>
+                  Учтено ЖК: {tally?.countedCautions??0}.
+                  {riskKnown&&<span className={atRisk(id)?'season-form-loss':undefined}>
+                    {' '}До дисквалификации: {tally?.cautionsUntilBan??4}.</span>}
+                </div>}
               </td>
               <td>{player.foreignerForCompetition?'Да':'Нет'}</td>
               <td title="Игровая готовность к следующему матчу">

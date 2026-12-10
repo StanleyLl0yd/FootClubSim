@@ -79,9 +79,13 @@ test('v3 is pinned on first commit, recovered at pauses and never silently switc
 
 test('v3 actual source suspensions exclude both teams and expire only with own committed fixtures',()=>{
   let journal=start,served=0,redWitness=0;
+  const counted=new Map();
   for(let index=0;index<64;index++){
     const inspected=inspectM1V188FictionalHolds(career,journal);
     assert.ok(inspected.ok);
+    if(index===0)assert.equal(inspected.cautionTallies,undefined);
+    else assert.deepEqual(new Map(inspected.cautionTallies.map(row=>[
+      JSON.stringify([row.clubId,row.playerId]),row.countedCautions])),counted);
     const proposed=prepare(journal,index===0?3:undefined);
     assert.ok(proposed?.ok,'fixture '+index);
     const {fixture,request}=proposed;
@@ -96,6 +100,15 @@ test('v3 actual source suspensions exclude both teams and expire only with own c
       served++;
       if(hold.reason==='straight-red')redWitness++;
     }
+    const warnings=new Map();
+    for(const command of request.plannedCommands){
+      if(command.kind!=='caution')continue;
+      const key=JSON.stringify([command.teamId,command.playerId]);
+      warnings.set(key,(warnings.get(key)??0)+1);
+    }
+    for(const [key,n] of warnings){
+      if(n===1)counted.set(key,(counted.get(key)??0)+1);
+    }
     const saved=applyM1V188LeagueMatch(career,journal,request);
     assert.ok(saved.ok);
     journal=saved.journal;
@@ -104,6 +117,13 @@ test('v3 actual source suspensions exclude both teams and expire only with own c
   assert.ok(served>0&&redWitness>0,'Need actual source sanction and service witnesses');
   const fresh=createInitialCareer(catalog,catalog.clubs[0].id,77,'m2-automatic-discipline');
   assert.equal(validateM1V188LeagueJournal(fresh,structuredClone(journal)).ok,true);
-  assert.ok(inspectM1V188FictionalHolds(fresh,journal).holds.some(h=>
-    h.reason==='straight-red'&&h.remainingOwnFixtures===0));
+  const final=inspectM1V188FictionalHolds(fresh,journal);
+  assert.ok(final.holds.some(h=>h.reason==='straight-red'&&h.remainingOwnFixtures===0));
+  assert.ok(counted.size>0,'Need actual counted cautions');
+  assert.deepEqual(new Map(final.cautionTallies.map(row=>[
+    JSON.stringify([row.clubId,row.playerId]),row.countedCautions])),counted);
+  for(const row of final.cautionTallies)
+    assert.equal(row.cautionsUntilBan,4-row.countedCautions%4);
+  assert.equal(inspectM1V188FictionalHolds(career,
+    applyM1V188LeagueMatch(career,start,prepare(start).request).journal).cautionTallies,undefined);
 });

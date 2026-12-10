@@ -96,7 +96,7 @@ function managerWizardSnapshot() {
   };
 }
 
-function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expectedStaffId, expectedAdvicePlan, expectedPauseAdvice) {
+function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expectedStaffId, expectedAdvicePlan, expectedPauseAdvice, displayedCautions) {
   const envelope = JSON.parse(json);
   const initial = JSON.parse(JSON.parse(envelope.initialPayload).payload);
   const journal = JSON.parse(envelope.journalPayload);
@@ -315,6 +315,10 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
     }
     if (entry.round === 30) finalRound.push([home.name + ' — ' + away.name, hg + ' : ' + ag]);
   }
+  const ownRegistered=initial.catalog.clubs.find(c=>c.id===initial.selectedClubId).registeredPlayerIds;
+  assert.equal(displayedCautions.length,ownRegistered.length);
+  assert.deepEqual(new Map(displayedCautions),new Map(ownRegistered.map(id=>[id,cautionCount.get(id)??0])),
+    'Final roster counted warnings must match independent archive oracle');
   assert.equal(aiSides,2*TOTAL-OWN);
   assert.ok(aiMentalities.size>1,'Need positive adaptive AI mentality witness');
   console.log('ADAPTIVE_AI_CENSUS '+JSON.stringify({aiSides,formations:[...aiFormations],mentalities:[...aiMentalities]}));
@@ -708,6 +712,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       clear:rows.filter(row=>row.dataset.rosterStatus==='clear').length,
       blocked:rows.filter(row=>row.dataset.rosterStatus==='blocked').length,
       unknown:rows.filter(row=>row.dataset.rosterStatus==='unknown').length,
+      cautions:rows.flatMap(row=>[...row.querySelectorAll('[data-caution-player-id]')].map(cell=>
+        [cell.dataset.cautionPlayerId,Number(cell.dataset.countedCautions)])),
+      risk:rows.filter(row=>row.querySelector('[data-cautions-until-ban="1"]')).length,
+      riskAvailable:Boolean(document.querySelector('#season-roster-availability option[value="caution-risk"]')),
       reasons:rows.filter(row=>row.dataset.rosterStatus==='blocked').every(row=>
         row.querySelectorAll('.season-roster-holds li').length>0),
       summary:document.querySelector('.season-availability-summary').textContent.trim(),
@@ -730,6 +738,13 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     const clear=await availabilitySnapshot();
     assert.equal(clear.total,all.clear,'Unrestricted-only filter');
     assert.equal(clear.blocked,0);
+    if(all.riskAvailable){
+      assert.equal(all.cautions.length,all.total);
+      await setValue('#season-roster-availability','caution-risk');
+      const risky=await availabilitySnapshot();
+      assert.equal(risky.total,all.risk,'Fourth-warning risk filter');
+      assert.equal(risky.risk,risky.total);
+    }
     await setValue('#season-roster-availability','all');
     return all;
   };
@@ -1021,7 +1036,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.ok(expectedAdvicePlan,'Tactical advice was not applied');
   assert.ok(expectedPauseAdvice,'In-match advice was not applied');
   verifyArchive(archive.json, careerId, before, expectedPreparationXI, initialStaff.coach,
-    expectedAdvicePlan,expectedPauseAdvice);
+    expectedAdvicePlan,expectedPauseAdvice,endedAvailability.cautions);
 
   // The separate OS-selected verification control must verify the actual
   // downloaded file (Chrome/Edge) or a Safari WebDriver File fixture without

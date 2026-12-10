@@ -132,3 +132,38 @@ export function validatePersonnelDraftPack(pack, { nadir, worklist, register, m0
   }
   return { packId: pack.packId, version: pack.packVersion, stagedIdentities: people.length, verifiedFacts: 0, playable: false };
 }
+
+export function validateHeadCoachIdentityDraft(draft, { nadir, worklist }) {
+  exactKeys(draft, [
+    'schemaVersion', 'asOf', 'reviewStatus', 'availableForCareerStart', 'proposedHeadCoaches',
+  ], 'head coach identity draft');
+  assert.equal(draft.schemaVersion, 1);
+  assert.equal(draft.asOf, '2026-10-14');
+  assert.equal(draft.asOf, nadir.asOf);
+  assert.equal(draft.asOf, worklist.asOf);
+  assert.equal(draft.reviewStatus, 'author-created-identity-only');
+  assert.equal(draft.availableForCareerStart, false);
+  assert.equal(nadir.clubId, 'lp-nadir');
+  assert.equal(nadir.reviewStatus, 'identity-only-unverified');
+  assert.ok(nadir.groups.coaches.some(person => person.personId === 'lp-person-0027'));
+  const allClubs = worklist.clubs.map(club => club.clubId);
+  assert.equal(allClubs.length, 16);
+  assert.equal(new Set(allClubs).size, 16);
+  assert.ok(allClubs.includes(nadir.clubId));
+  const remaining = allClubs.filter(clubId => clubId !== nadir.clubId).sort();
+  const proposed = draft.proposedHeadCoaches;
+  assert.ok(Array.isArray(proposed));
+  assert.equal(proposed.length, remaining.length);
+  const knownIds = new Set(Object.values(nadir.groups).flat().map(person => person.personId));
+  for (const [index, person] of proposed.entries()) {
+    exactKeys(person, ['clubId', 'personId', 'displayName'], 'proposed coach identity');
+    assert.equal(person.personId, 'lp-person-' + String(index + 47).padStart(4, '0'));
+    assert.ok(!knownIds.has(person.personId), 'duplicate person ID');
+    knownIds.add(person.personId);
+    assert.ok(typeof person.displayName === 'string' &&
+      person.displayName.trim() === person.displayName &&
+      person.displayName.length >= 3 && person.displayName.length <= 100, 'invalid display name');
+  }
+  assert.deepEqual(proposed.map(person => person.clubId).sort(), remaining);
+  return { proposedIdentities: proposed.length, headCoachIdentityCoverage: 16, verifiedFacts: 0, playable: false };
+}

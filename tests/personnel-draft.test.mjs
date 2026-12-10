@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   validatePersonnelDraftPack, validateCandidateEvidence, validateCandidateFact,
+  validateHeadCoachIdentityDraft,
 } from '../scripts/validate-personnel-draft.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL('../' + path, import.meta.url), 'utf8'));
@@ -113,4 +114,35 @@ test('non-Wikidata sources need explicit permission evidence, not public accessi
     ...withoutGrant,
     license: 'explicit-permission',
   }, '2026-10-14'), true);
+});
+
+const headCoachDraft = read('data/drafts/liga-head-coach-identities-v1.json');
+
+test('stages one author-created coach identity for every remaining club without altering the approved Nadir pack', () => {
+  assert.deepEqual(validateHeadCoachIdentityDraft(headCoachDraft, data), {
+    proposedIdentities: 15,
+    headCoachIdentityCoverage: 16,
+    verifiedFacts: 0,
+    playable: false,
+  });
+  assert.equal(validatePersonnelDraftPack(data.pack, data).stagedIdentities, 46);
+});
+
+test('head coach identity staging rejects duplicate club coverage, changed reserved IDs and real factual imports', () => {
+  for (const mutate of [
+    draft => { draft.proposedHeadCoaches[1].clubId = draft.proposedHeadCoaches[0].clubId; },
+    draft => { draft.proposedHeadCoaches[0].clubId = 'lp-nadir'; },
+    draft => { draft.proposedHeadCoaches[0].personId = 'lp-person-0027'; },
+    draft => { draft.proposedHeadCoaches[1].personId = draft.proposedHeadCoaches[0].personId; },
+    draft => { draft.proposedHeadCoaches[0].birthDate = '1980-01-01'; },
+    draft => { draft.proposedHeadCoaches[0].affiliation = 'real-club'; },
+    draft => { draft.proposedHeadCoaches[0].sourceRecordId = 'unreviewed'; },
+    draft => { draft.proposedHeadCoaches.pop(); },
+    draft => { draft.availableForCareerStart = true; },
+    draft => { draft.reviewStatus = 'human-verified'; },
+  ]) {
+    const draft = structuredClone(headCoachDraft);
+    mutate(draft);
+    assert.throws(() => validateHeadCoachIdentityDraft(draft, data));
+  }
 });

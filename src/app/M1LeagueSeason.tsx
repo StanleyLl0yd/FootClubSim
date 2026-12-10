@@ -100,7 +100,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         2:saved.entries[0]?.source.specialGoalSourceVersion,coaching,
       saved.revision===0?
         2:saved.entries[0]?.source.fixtureCalendarPolicyVersion,
-      saved.revision===0?3:saved.disciplinePolicyVersion);
+      saved.revision===0?3:saved.disciplinePolicyVersion,
+      saved.revision===0?1:saved.opponentTacticsVersion);
   const [preview,setPreview]=useState<Ready|null>(null);
   const [halfTime,setHalfTime]=useState<Ready|null>(null);
   const [pauseMinute,setPauseMinute]=useState(45);
@@ -157,6 +158,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const activeDiscipline=(halfTime??preview)?
     (halfTime??preview)?.request.disciplinePolicyVersion:
     journal?.revision===0?3:journal?.disciplinePolicyVersion;
+  const activeOpponentTactics=(halfTime??preview)?
+    (halfTime??preview)?.request.opponentTacticsVersion:
+    journal?.revision===0?1:journal?.opponentTacticsVersion;
   const calendarVersion=resolveM1V188CalendarPolicy(journal,pendingCalendar);
   const calendar=useMemo(()=>inspectM1V188LeagueCalendar(
     career,undefined,calendarVersion),[career,calendarVersion]);
@@ -710,7 +714,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   function reviewStaffChoice():void{
     if(busy||disabled||!journal||!xiChoice||!next||!xiLegal||
         !ownNextNow||preview||halfTime)return;
-    const choice=inspectM2StaffPrematch(career,journal,xiChoice,calendarVersion);
+    const choice=inspectM2StaffPrematch(career,journal,xiChoice,calendarVersion,
+      journal.revision===0?1:journal.opponentTacticsVersion);
     if(!choice){
       setStaffReview(null);
       setStatus('Не удалось подготовить решение штаба. Проверьте состав и назначения.');
@@ -925,6 +930,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         'Автоматические дисквалификации: правила РФС (ст. 15–17). Дополнительные решения КДК не моделируются.':
         'В этой ранее начатой карьере действуют прежние условные дисквалификации.'}
     </p>}
+    {journal&&<p className="subtle">{activeOpponentTactics===1?
+      'Компьютерные клубы подбирают стартовую схему по доступному XI, меняют настрой и интенсивность по форме и готовности.':
+      'В этой ранее начатой карьере компьютерные клубы сохраняют прежнюю стандартную тактику.'}</p>}
     {!journal?
       <button type="button" disabled={busy||disabled}
         onClick={()=>void connect()}>Начать или продолжить сезон</button>:
@@ -1433,6 +1441,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         {halfTime&&halfTimeScore&&<section className="season-preview"
           id="club-current-result" tabIndex={-1} aria-label="Пауза матча">
           <h3>Пауза · {pauseMinute}′</h3>
+          {halfTime.request.opponentTacticsVersion===1&&
+            <M2OpponentPlan input={halfTime.request.prematch as M1PrematchInput}
+              ownClubId={career.selectedClubId}/>}
           {halfTime.request.managedXI?.authority&&
             <M2StaffDecisionSummary career={career} choice={halfTime.request.managedXI}/>}
           <p className="season-preview-score season-report-score">
@@ -1600,6 +1611,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             В створ {previewResult.report.home.shotsOnTarget} :{' '}
             {previewResult.report.away.shotsOnTarget}.
           </p>
+          {preview.request.opponentTacticsVersion===1&&preview.selectedClubFixture&&
+            <M2OpponentPlan input={preview.request.prematch as M1PrematchInput}
+              ownClubId={career.selectedClubId}/>}
           {preview.request.managedXI?.authority?
             <M2StaffDecisionSummary career={career} choice={preview.request.managedXI}/>:
             preview.request.managedXI&&
@@ -1644,6 +1658,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               </select>
             </label>
           </div>
+          {selectedReport.entry.source.opponentTacticsVersion===1&&
+            <M2OpponentPlan input={selectedReport.entry.source.prematch as unknown as M1PrematchInput}
+              ownClubId={career.selectedClubId}/>}
           {selectedReport.entry.source.managedXI?.authority&&
             <M2StaffDecisionSummary career={career}
               choice={selectedReport.entry.source.managedXI}/>}
@@ -1821,4 +1838,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     </div>
     <p className="subtle club-workspace-status" role="status" aria-live="polite">{status}</p>
   </section>;
+}
+
+function M2OpponentPlan({input,ownClubId}:{input:Pick<M1PrematchInput,'fixture'|'homeTactics'|'awayTactics'>;ownClubId:string}){
+  const plan=input.fixture.homeClubId===ownClubId?input.awayTactics:input.homeTactics;
+  const mentality=plan.mentality<0?'Сдержанный':plan.mentality>0?'Атакующий':'Сбалансированный';
+  return <p className="subtle" data-opponent-plan={JSON.stringify(plan)}>
+    Стартовые установки соперника: {plan.formation} · {mentality} · прессинг {plan.pressing} · темп {plan.tempo}.
+  </p>;
 }

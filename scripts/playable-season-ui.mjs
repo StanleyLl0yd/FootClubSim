@@ -117,6 +117,8 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   // New single-user preview careers must truly use the new source across
   // every fixture. The accepted speculative decisions are validated inside
   // both the source result and the full downloaded career archive.
+  assert.equal(journal.opponentTacticsVersion,1,'New career must pin adaptive AI');
+  assert.ok(journal.entries.every(entry=>entry.source.opponentTacticsVersion===1));
   assert.equal(journal.disciplinePolicyVersion,3,'New career must pin automatic discipline');
   assert.ok(journal.entries.every(entry=>entry.source.disciplinePolicyVersion===3),
     'Every fixture must keep the original discipline rules');
@@ -179,6 +181,9 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   let lastOwn=null;
   const cautionCount=new Map(),blockedThrough=new Map();
   let automaticBans=0,servedBans=0;
+  const aiFormations=new Set(),aiMentalities=new Set();
+  let aiSides=0;
+  const aiHistory=new Map();
   for (const entry of journal.entries) {
     const fixture = entry.source.prematch.fixture;
     const home = clubs.get(fixture.homeClubId);
@@ -216,6 +221,21 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
     }
     const hg = entry.result.report.home.goals;
     const ag = entry.result.report.away.goals;
+    for(const [club,opponent,plan] of [[home,away,entry.source.prematch.homeTactics],
+      [away,home,entry.source.prematch.awayTactics]]){
+      if(club.id===initial.selectedClubId)continue;
+      assert.equal(plan.schemaVersion,2,'AI formation must use existing formation-aware kernel');
+      const mine=aiHistory.get(club.id)??[],theirs=aiHistory.get(opponent.id)??[];
+      const sum=rows=>rows.reduce((n,value)=>n+value,0);
+      const gap=mine.length>=3&&theirs.length>=3?
+        Math.round(1000*(sum(mine)*theirs.length-sum(theirs)*mine.length)/(mine.length*theirs.length)):null;
+      assert.equal(plan.mentality,gap===null?0:gap>1100?1:gap< -1100?-1:0,
+        'AI mentality must derive only from committed recent form');
+      aiSides++;aiFormations.add(plan.formation);aiMentalities.add(plan.mentality);
+    }
+    for(const [club,gap] of [[home,hg-ag],[away,ag-hg]]){
+      aiHistory.set(club.id,[...(aiHistory.get(club.id)??[]),gap].slice(-5));
+    }
     results.push({home:home.id,away:away.id,hg,ag});
     away.awayGoals+=ag;
     if(ag>hg)away.awayWins++;
@@ -295,6 +315,9 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
     }
     if (entry.round === 30) finalRound.push([home.name + ' — ' + away.name, hg + ' : ' + ag]);
   }
+  assert.equal(aiSides,2*TOTAL-OWN);
+  assert.ok(aiMentalities.size>1,'Need positive adaptive AI mentality witness');
+  console.log('ADAPTIVE_AI_CENSUS '+JSON.stringify({aiSides,formations:[...aiFormations],mentalities:[...aiMentalities]}));
   assert.ok(automaticBans>0&&servedBans>0,'Need actual automatic sanction and service witnesses');
   assert.equal(calendar.length, OWN);
   assert.equal(ownWithTactics, OWN,'Manual and subsequently advised mentality must persist');

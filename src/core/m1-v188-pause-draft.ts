@@ -55,6 +55,7 @@ const sourcePrematch=(proposal:Ready,
       specialGoal:proposal.request.specialGoalSourceVersion??null,
       fixtureCalendar:proposal.request.fixtureCalendarPolicyVersion??null,
       ...(proposal.request.disciplinePolicyVersion===3?{discipline:3}:{}),
+      ...(proposal.request.opponentTacticsVersion===1?{opponentTactics:1}:{}),
     }}:{}),
   };
 };
@@ -155,7 +156,8 @@ export function prepareM1V188PauseContinuation(
   return prepareM1V188LeagueMatch(initial,journal,substitutions,
     undefined,source.medicalPolicyVersion,source.managedXI,
     source.specialGoalSourceVersion,coachingChoices,
-    source.fixtureCalendarPolicyVersion,source.disciplinePolicyVersion);
+    source.fixtureCalendarPolicyVersion,source.disciplinePolicyVersion,
+    source.opponentTacticsVersion);
 }
 
 /** Untrusted drafts never change the canonical v188 journal. They may
@@ -194,10 +196,14 @@ export function recoverM1V188PauseDraft(
       (!record(witness)||witness.discipline!==3))return null;
   const discipline=journal.revision>0?journal.disciplinePolicyVersion:
     record(witness)&&witness.discipline===3?3:undefined;
+  if(journal.opponentTacticsVersion===1&&
+      (!record(witness)||witness.opponentTactics!==1))return null;
+  const opponentTactics=journal.revision>0?journal.opponentTacticsVersion:
+    record(witness)&&witness.opponentTactics===1?1:undefined;
   for(const [medical,goal,calendar] of models){
     const restored=prepareM1V188LeagueMatch(initial,journal,
       draft.substitutions,undefined,medical,draft.managedXI,
-      goal,draft.coachingChoices,calendar,discipline);
+      goal,draft.coachingChoices,calendar,discipline,opponentTactics);
     if(!restored?.ok||!restored.selectedClubFixture||
         restored.fixture.id!==draft.fixtureId||
         restored.request.expectedRevision!==draft.expectedRevision||

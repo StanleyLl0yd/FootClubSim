@@ -103,7 +103,7 @@
 
 Проверена публикация связанных первоисточников от 10.07.2026, вступивших в силу 18.07.2026: [Дисциплинарный регламент](https://www.rfs.ru/subject/1/documents/preview?documentId=2096), [Регламент по статусу и переходам футболистов](https://www.rfs.ru/subject/1/documents/preview?documentId=2092) и [приложение к дисциплинарному регламенту](https://www.rfs.ru/subject/1/documents/preview?documentId=1986). Также актуален перевод [Правил IFAB 2026/27](https://www.rfs.ru/news/224570) со сроком действия с 01.07.2026. Это **проверка доступности и редакций**, а не полный анализ их статей. Сведения об источниках и обязательных зависимостях внесены в [матрицу M0](M0_RPL_RULES_MATRIX.md).
 
-## M2: automatic disciplinary suspensions (policy 3, implementation pending CI)
+## M2: automatic disciplinary suspensions (policy 3, integrated in #648)
 
 Primary source: [RFU Disciplinary Regulations, 10 July 2026 edition](https://www.rfs.ru/subject/1/documents/preview?documentId=2096), printed pages 16–20, Arts. 15(2–4), 16(3), 17(5–10). Within the current single-competition, completed-match career:
 - Second caution in the same fixture means a one-match automatic suspension; neither warning counts toward accumulation.

@@ -2,7 +2,7 @@
 // Chromium DevTools Protocol smoke: native browser, no DOM emulator or extra packages.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -196,6 +196,15 @@ async function run() {
           target&&!target.closest('[hidden]')&&target.getClientRects().length>0;
       })()`),'visible '+section+' screen');
     }
+    async function captureClubView(name){
+      const directory=process.env.FOOTCLUBSIM_UI_EVIDENCE;
+      if(!directory)return;
+      await mkdir(directory,{recursive:true});
+      await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+      const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+      if(typeof data!=='string'||!data.length)throw new Error('Empty UI evidence '+name);
+      await writeFile(join(directory,name+'.png'),Buffer.from(data,'base64'));
+    }
     async function clickSeason(label) {
       if(label!=='Начать или продолжить сезон')await selectClubView(
         ['К текущему туру','Закрыть протокол'].includes(label)?'league':'match');
@@ -341,9 +350,18 @@ async function run() {
           !overview.club.includes('Надир')) {
         throw new Error('Player cannot inspect club roster and 30-match calendar');
       }
-      await selectClubView('calendar');
+      await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+      await captureClubView('01-squad-dark');
+      await evaluate(`(() => {
+        const link=document.querySelector('[aria-label="Управление клубом"] a[href="#club-calendar"]');
+        link.focus();return document.activeElement===link;
+      })()`);
+      await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13,text:'\r'});
+      await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
+      await until(async()=>evaluate("document.querySelector('.club-workspace').dataset.clubView==='calendar'&&document.activeElement.id==='club-calendar'"),'keyboard activation and focused calendar');
       if(!(await evaluate("document.querySelector('#club-calendar').open&&document.querySelector('#club-squad').hidden")))
         throw new Error('Separate club calendar is not accessible');
+      await captureClubView('02-calendar-dark');
       await clickSeason('Настроить стартовый состав');
       const eleven=await evaluate(
         "document.querySelectorAll('.season-xi-grid input:checked').length");
@@ -428,6 +446,7 @@ async function run() {
             layout.sticky!=='sticky'||layout.navigation>width||!layout.hiddenSquad||layout.starters!==11)
           throw new Error('XI layout overlap at '+width+'px: '+
             JSON.stringify(layout));
+        if(width===390||width===1280)await captureClubView('03-tactics-'+width+'-dark');
       }
       await send('Emulation.clearDeviceMetricsOverride');
       await clickSeason('Прессинг и атака');
@@ -475,7 +494,29 @@ async function run() {
         "Number(document.querySelector('.season-progress')?.value)");
       if(firstSeasonRevision<=1||firstSeasonRevision>=240)
         throw new Error('Opponent fixtures were not automatically committed');
+      await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+      await selectClubView('home');
+      await captureClubView('04-home-dark');
+      await evaluate(`(() => {
+        const control=document.querySelector('#club-theme');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(control,'light');
+        control.dispatchEvent(new Event('change',{bubbles:true}));
+      })()`);
+      await until(async()=>evaluate("document.querySelector('.shell').dataset.clubTheme==='light'"),'light theme for native visual evidence');
+      await captureClubView('05-home-light');
+      await selectClubView('staff');
+      await captureClubView('06-staff-light');
+      await selectClubView('league');
+      await captureClubView('07-league-light');
       await selectClubView('reports');
+      await captureClubView('08-match-centre-light');
+      await evaluate(`(() => {
+        const control=document.querySelector('#club-theme');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(control,'dark');
+        control.dispatchEvent(new Event('change',{bubbles:true}));
+      })()`);
+      await until(async()=>evaluate("document.querySelector('.shell').dataset.clubTheme==='dark'"),'restore dark theme');
+      await send('Emulation.clearDeviceMetricsOverride');
       const reportMatches=await evaluate(
         "document.querySelectorAll('.season-match-centre select option').length");
       if(reportMatches!==1)

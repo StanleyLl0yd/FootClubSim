@@ -2,8 +2,24 @@
  * owner's conceptual reference; no copied assets or simulated feature cards. */
 .shell.has-career { max-width: 1720px; }
 .shell.has-career:has(#workspace-season:not([hidden])) .masthead { background: #192b3d; }
-.shell.has-career:has(#workspace-season:not([hidden])) .workspace-tabs {
+ .shell.has-career:has(#workspace-season:not([hidden])) .workspace-tabs {
   background: #e0e8ef; border-color: #b8c8d6;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-tabs {
+  background: #1c2938; border-color: #41576b;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-tabs button {
+  color: #bdcbd8;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-tabs button[aria-selected="true"] {
+  background: #315947; color: #f0f5f8; border-color: #87cba5;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-tabs button:hover:not(:disabled):not([aria-selected="true"]) {
+  background: #2b3f51;
+}
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .workspace-storage:not([open]),
+.shell[data-club-theme="dark"]:has(#workspace-season:not([hidden])) .technical-tests:not([open]) {
+  background: #1c2938; border-color: #41576b; color: #f0f5f8;
 }
 #workspace-season .club-workspace {
   --club-bg: #151f2c;
@@ -180,6 +196,7 @@
 .club-workspace .season-club-overview { border: 0; margin-top: .6rem; padding-top: 0; }
 .club-workspace .season-scoreboard strong { font-size: 1.12rem; }
 .club-workspace .season-scoreboard > div { padding: 1rem; }
+.club-workspace .season-scoreboard > div > button { justify-self: start; margin-top: .65rem; }
 .club-workspace .season-table-scroll { background: var(--club-card); }
 .club-workspace .season-table thead { background: var(--club-side); }
 .club-workspace .season-table tbody tr:not(.season-my-row):hover { background: var(--club-hover); }
@@ -228,11 +245,15 @@
 }
 @media (max-width: 800px) {
   #workspace-season .club-workspace { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
-  .club-workspace-sidebar { position: static; padding: .65rem; }
-  .club-sidebar-brand { padding-bottom: .45rem; }
-  .club-sidebar-foot { display: none; }
-  .club-workspace-sidebar nav { display: flex; flex-wrap: wrap; }
-  .club-workspace-sidebar a { font-size: .88rem; padding: .5rem .65rem; }
+  .club-workspace-sidebar { position: sticky; top: 4.4rem; z-index: 15; padding: .5rem; }
+  .club-sidebar-brand { padding: .15rem .35rem .45rem; }
+  .club-sidebar-brand .liga-club-label svg { width: 28px; height: 28px; }
+  .club-sidebar-brand .subtle, .club-sidebar-foot { display: none; }
+  .club-workspace-sidebar nav { display: flex; flex-wrap: nowrap; overflow-x: auto;
+    padding: .25rem .25rem .4rem; overscroll-behavior-x: contain; }
+  .club-workspace-sidebar a { flex: none; white-space: nowrap; font-size: .88rem; padding: .5rem .65rem; }
+  .club-workspace-sidebar a[aria-current="location"] { box-shadow: inset 0 -3px var(--club-accent); }
+  .club-workspace-main [id^="club-"] { scroll-margin-top: 12rem; }
 }
 @media (max-width: 560px) {
   #workspace-season .club-workspace { padding: .5rem; }

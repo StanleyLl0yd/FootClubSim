@@ -981,10 +981,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             aria-label="Прогресс сезона" />
           <div className="club-continue">
             <span className="subtle">{continueLabel}</span>
-            <button type="button" disabled={busy||disabled||advancing}
-              onClick={continueCareer}>
-              {!next&&!halfTime&&!preview?'Итоги чемпионата':'Продолжить'}
-            </button>
+            {advancing?<button type="button" className="secondary-button"
+              onClick={()=>{stopRequested.current=true;}}>Остановить переход</button>:
+              <button type="button" disabled={busy||disabled} onClick={continueCareer}>
+                {!next&&!halfTime&&!preview?'Итоги чемпионата':'Продолжить'}
+              </button>}
           </div>
         </div>
         <section id="club-home" className="club-dashboard club-view" tabIndex={-1}
@@ -1042,6 +1043,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               <LigaClubLabel clubId={ownNext.awayClubId}
                 name={clubs.get(ownNext.awayClubId)??ownNext.awayClubId}/>
             </span>:'Все матчи клуба сыграны'}</strong>
+            {ownNext&&<button type="button" className="secondary-button"
+              onClick={()=>goToSection('match')}>Подготовка к матчу</button>}
           </div>
           {lastOwnPlayed&&<div>
             <span className="subtle">
@@ -1057,6 +1060,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 name={clubs.get(lastOwnPlayed.fixture.awayClubId)??
                   lastOwnPlayed.fixture.awayClubId}/>
             </strong>
+            <button type="button" className="secondary-button" onClick={()=>{
+              setMatchInspectId(lastOwnPlayed.fixture.id);goToSection('reports');
+            }}>Протокол последнего матча</button>
           </div>}
         </div>
         <section className="club-dashboard-card club-form" aria-label="Форма команды">
@@ -1082,6 +1088,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               'Пропускают ближайший матч: '+dashboardUnavailable+'.':
               'Все матчи клуба сыграны.'}
           </p>
+          {ownNext&&ownCautionTallies!==undefined&&<p className="subtle">
+            До дисквалификации одно предупреждение: {' '}
+            {[...ownCautionById.values()].filter(row=>row.cautionsUntilBan===1).length}.
+          </p>}
           <button type="button" className="secondary-button"
             onClick={()=>goToSection('squad')}>Проверить состав команды</button>
         </section>
@@ -1107,15 +1117,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   '. Вы можете возобновить расчёт.'}</p>
             </div>
             <div className="button-stack">
-              {advancing?
-                <button type="button" className="secondary-button"
-                  onClick={()=>{stopRequested.current=true;}}>
-                  Остановить переход
-                </button>:
-                <button type="button" disabled={busy||disabled||!!preview}
-                  onClick={()=>void resumeOpponents()}>
-                  Продолжить автоматический расчёт
-                </button>}
+              {!advancing&&<button type="button" disabled={busy||disabled||!!preview}
+                onClick={()=>void resumeOpponents()}>
+                Продолжить автоматический расчёт
+              </button>}
             </div>
           </div>}
         {next&&ownNextNow&&<div className="season-next">

@@ -1087,9 +1087,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(endedAvailability.total,23);
   assert.equal(endedAvailability.unknown,23);
   assert.equal(await evaluate('document.querySelector("#season-roster-availability").disabled'),true);
-  await selectClubView('reports');
-  assert.equal(await run(()=>document.querySelector('#club-reports').getClientRects().length>0&&
-    document.querySelector('#club-league').hidden),true,'Finished season report has its own screen');
+  await selectClubView('home');
+  await click('Протокол последнего матча','#club-home');
+  await waitFor(()=>run(()=>document.querySelector('#club-reports').getClientRects().length>0&&
+    document.querySelector('#club-league').hidden),'Finished season report has its own screen');
   await selectClubView('home');
   const before = await run(finalSnapshot);
   assert.ok(before.complete);

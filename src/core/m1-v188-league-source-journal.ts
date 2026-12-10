@@ -1,4 +1,5 @@
 import {sameCanonicalValue} from './canonical-value.js';
+import {deriveM2AutomaticDiscipline} from './m2-automatic-discipline.js';
 import {defaultM2Delegation,readM2Delegation,nextM2Delegation,
   deriveM2DelegatedXI,type M2Delegation}
   from './m2-staff-delegation.js';
@@ -53,7 +54,7 @@ type Incident=Extract<
 type HoldReason='straight-red'|'fictional-injury'|'second-yellow'|
   'simple-caution-history'|'four-cautions'|'unresolved-head-trauma';
 type Hold={clubId:string;playerId:string;sourceIndex:number;
-  missedGames:number|null;reason:HoldReason};
+  missedGames:number|null;reason:HoldReason;serveAfterOwnFixtures?:number};
 export type M1V188FictionalHold=Readonly<{
   clubId:string;playerId:string;sourceFixtureId:string;
   sourceIndex:number;reason:HoldReason;missedOwnFixtures:number|null;
@@ -73,7 +74,7 @@ export type M1V188ManagedXI=Readonly<{
 type Source={managedXI?:M1V188ManagedXI;
   prematch:Record<string,unknown>;policy:unknown;
   plannedCommands:unknown[];checkpointMedical:unknown[];
-  disciplinePolicyVersion?:2;medicalPolicyVersion?:2|3|4|5|6|7|8;
+  disciplinePolicyVersion?:2|3;medicalPolicyVersion?:2|3|4|5|6|7|8;
   autonomousMedicalOrigin?:readonly M1V35IndependentCollisionWitness[];
   intraphaseMedical?:readonly unknown[];
   autonomousKeeperInjuryOrigin?:readonly unknown[];
@@ -84,12 +85,13 @@ export type M1V188Entry={fixtureId:string;round:number;
   commandId:string;source:Source;result:Good};
 export type M1V188Journal={schemaVersion:188;careerId:string;
   selectedClubId:string;basePackId:string;basePackVersion:string;
-  revision:number;entries:M1V188Entry[];delegation?:M2Delegation};
+  revision:number;entries:M1V188Entry[];delegation?:M2Delegation;
+  disciplinePolicyVersion?:3};
 export type M1V188Request={schemaVersion:188;careerId:string;
   expectedRevision:number;commandId:string;prematch:unknown;
   managedXI?:M1V188ManagedXI;
   policy:unknown;plannedCommands:unknown[];
-  checkpointMedical:unknown[];result:unknown;
+  checkpointMedical:unknown[];result:unknown;disciplinePolicyVersion?:3;
   medicalPolicyVersion?:2|3|4|5|6|7|8;
   autonomousMedicalOrigin?:readonly M1V35IndependentCollisionWitness[];
   intraphaseMedical?:readonly unknown[];
@@ -131,6 +133,7 @@ const rootKeys=['schemaVersion','careerId','selectedClubId',
 const entryKeys=['fixtureId','round','commandId','source','result'];
 const sourceKeys=['prematch','policy','plannedCommands','checkpointMedical'];
 const sourceKeysV2=[...sourceKeys,'disciplinePolicyVersion'];
+const versionedDiscipline=(value:unknown)=>value===2||value===3;
 const sourceKeysMedical=[...sourceKeysV2,'medicalPolicyVersion'];
 const sourceKeysMedicalV5=[...sourceKeysMedical,'autonomousMedicalOrigin'];
 const sourceKeysMedicalV6=[...sourceKeysMedicalV5,'intraphaseMedical'];
@@ -149,6 +152,9 @@ const goalShape=(value:Record<string,unknown>,keys:readonly string[])=>
     ...(value.fixtureCalendarPolicyVersion===2?
       ['fixtureCalendarPolicyVersion']:[]),
   ]);
+const requestShape=(value:Record<string,unknown>,keys:readonly string[])=>
+  goalShape(value,[...keys,...(value.disciplinePolicyVersion===3?
+    ['disciplinePolicyVersion']:[])]);
 const requestKeys=['schemaVersion','careerId','expectedRevision',
   'commandId','prematch','policy','plannedCommands',
   'checkpointMedical','result'];
@@ -256,10 +262,10 @@ function missed(fixtureId:string,incidentId:string,playerId:string){
   return 1+hash%4;
 }
 function addHolds(holds:Hold[],incidents:readonly Incident[],
-  f:Fixture,index:number,versioned=false,
-  head:readonly M1V37HeadTraumaWitness[]=[]){
+  f:Fixture,index:number,version:2|3|undefined,schedule:readonly Fixture[],
+  head:readonly M1V37HeadTraumaWitness[]=[]):boolean{
   const cautions=new Map<string,{clubId:string;playerId:string;count:number}>();
-  const reds=new Set<string>();
+  const reds=new Map<string,{clubId:string;playerId:string}>();
   for(const inc of incidents){
     const key=JSON.stringify([inc.teamId,inc.playerId]);
     if(inc.sanction==='caution'){
@@ -271,8 +277,8 @@ function addHolds(holds:Hold[],incidents:readonly Incident[],
     // Only the internally modelled league durations are applied here.
     // Official KDK orders, cancellations and appeals are not inferred.
     if(inc.sanction==='direct-red'){
-      reds.add(key);
-      holds.push({clubId:inc.teamId,playerId:inc.playerId,
+      reds.set(key,{clubId:inc.teamId,playerId:inc.playerId});
+      if(version!==3)holds.push({clubId:inc.teamId,playerId:inc.playerId,
         sourceIndex:index,missedGames:3,reason:'straight-red'});
     }else if(inc.sanction==='injury-withdrawal'){
       holds.push({clubId:inc.teamId,playerId:inc.playerId,
@@ -280,7 +286,26 @@ function addHolds(holds:Hold[],incidents:readonly Incident[],
           inc.playerId),reason:'fictional-injury'});
     }
   }
-  for(const [key,warning] of cautions){
+  if(version===3){
+    const affected=new Map<string,{clubId:string;playerId:string}>(
+      [...reds,...cautions]);
+    for(const [key,{clubId,playerId}] of affected){
+      const ownHolds=holds.filter(h=>h.clubId===clubId&&h.playerId===playerId);
+      const prior=ownHolds.filter(h=>h.reason==='simple-caution-history').length;
+      const completed=schedule.slice(0,index+1)
+        .filter(fixture=>belongs(fixture,clubId)).length;
+      const queuedThrough=ownHolds.reduce((end,h)=>h.serveAfterOwnFixtures===undefined?
+        end:Math.max(end,h.serveAfterOwnFixtures+1),0);
+      const plan=deriveM2AutomaticDiscipline(prior,cautions.get(key)?.count??0,
+        reds.has(key),completed,queuedThrough);
+      if(!plan)return false;
+      if(plan.countedCaution)holds.push({clubId,playerId,
+        sourceIndex:index,missedGames:0,reason:'simple-caution-history'});
+      for(const ban of plan.bans)holds.push({clubId,playerId,
+        sourceIndex:index,missedGames:1,reason:ban.reason,
+        serveAfterOwnFixtures:ban.serveAfterOwnFixtures});
+    }
+  }else for(const [key,warning] of cautions){
     if(warning.count===2){
       holds.push({clubId:warning.clubId,playerId:warning.playerId,
         sourceIndex:index,missedGames:1,reason:'second-yellow'});
@@ -294,7 +319,7 @@ function addHolds(holds:Hold[],incidents:readonly Incident[],
       h.playerId===warning.playerId&&h.missedGames===0).length;
     holds.push({clubId:warning.clubId,playerId:warning.playerId,
       sourceIndex:index,missedGames:0,reason:'simple-caution-history'});
-    if(versioned&&(previous+1)%4===0){
+    if(version===2&&(previous+1)%4===0){
       holds.push({clubId:warning.clubId,playerId:warning.playerId,
         sourceIndex:index,missedGames:1,reason:'four-cautions'});
     }
@@ -306,14 +331,17 @@ function addHolds(holds:Hold[],incidents:readonly Incident[],
     holds.push({clubId:origin.teamId,playerId:origin.playerId,
       sourceIndex:index,missedGames:null,reason:'unresolved-head-trauma'});
   }
+  return true;
 }
 function excluded(team:string,index:number,holds:Hold[],
   schedule:readonly Fixture[]){
   const excluded=new Set<string>();
+  const completed=schedule.slice(0,index).filter(f=>belongs(f,team)).length;
   for(const h of holds){
     if(h.clubId!==team)continue;
-    const passed=schedule.slice(h.sourceIndex+1,index)
-      .filter(f=>belongs(f,team)).length;
+    const passed=h.serveAfterOwnFixtures===undefined?
+      schedule.slice(h.sourceIndex+1,index).filter(f=>belongs(f,team)).length:
+      Math.max(0,completed-h.serveAfterOwnFixtures);
     if(h.missedGames===null||passed<h.missedGames)
       excluded.add(h.playerId);
   }
@@ -443,26 +471,26 @@ function verifyEntry(i:InitialCareerSave,e:M1V188Entry,
       !rec(e.source)||
       !(goalShape(e.source,sourceKeys)||
         (goalShape(e.source,sourceKeysV2)&&
-          e.source.disciplinePolicyVersion===2)||
+          versionedDiscipline(e.source.disciplinePolicyVersion))||
         (goalShape(e.source,sourceKeysMedical)&&
-          e.source.disciplinePolicyVersion===2&&
+          versionedDiscipline(e.source.disciplinePolicyVersion)&&
           (e.source.medicalPolicyVersion===2||
             e.source.medicalPolicyVersion===3||
             e.source.medicalPolicyVersion===4))||
         (goalShape(e.source,sourceKeysMedicalV5)&&
-          e.source.disciplinePolicyVersion===2&&
+          versionedDiscipline(e.source.disciplinePolicyVersion)&&
           e.source.medicalPolicyVersion===5&&
           Array.isArray(e.source.autonomousMedicalOrigin)&&
           e.source.autonomousMedicalOrigin.length<=1)||
         (goalShape(e.source,sourceKeysMedicalV6)&&
-          e.source.disciplinePolicyVersion===2&&
+          versionedDiscipline(e.source.disciplinePolicyVersion)&&
           e.source.medicalPolicyVersion===6&&
           Array.isArray(e.source.autonomousMedicalOrigin)&&
           e.source.autonomousMedicalOrigin.length<=1&&
           Array.isArray(e.source.intraphaseMedical)&&
           e.source.intraphaseMedical.length<=36)||
         (goalShape(e.source,sourceKeysMedicalV7)&&
-          e.source.disciplinePolicyVersion===2&&
+          versionedDiscipline(e.source.disciplinePolicyVersion)&&
           e.source.medicalPolicyVersion===7&&
           Array.isArray(e.source.autonomousMedicalOrigin)&&
           e.source.autonomousMedicalOrigin.length<=1&&
@@ -471,7 +499,7 @@ function verifyEntry(i:InitialCareerSave,e:M1V188Entry,
           Array.isArray(e.source.autonomousKeeperInjuryOrigin)&&
           e.source.autonomousKeeperInjuryOrigin.length<=1)||
         (goalShape(e.source,sourceKeysMedicalV8)&&
-          e.source.disciplinePolicyVersion===2&&
+          versionedDiscipline(e.source.disciplinePolicyVersion)&&
           e.source.medicalPolicyVersion===8&&
           Array.isArray(e.source.autonomousMedicalOrigin)&&
           e.source.autonomousMedicalOrigin.length<=1&&
@@ -573,18 +601,17 @@ function verifyEntry(i:InitialCareerSave,e:M1V188Entry,
       sameCanonicalValue(result,e.result)&&
       replayedPhysicalClock(input,result,manager)?replay:null;
   };
-  // Version 2 is minted only from the dense physical source. Never
-  // validate a v2 entry by laundering an older v8 chronology through
+  // Versions 2 and 3 require the dense physical source. Never validate
+  // a versioned entry by laundering an older v8 chronology through
   // the historical read-only fallback.
   const replay=sourceAttempt(true)??
-    (allowLegacy&&e.source.disciplinePolicyVersion!==2?
+    (allowLegacy&&!versionedDiscipline(e.source.disciplinePolicyVersion)?
       sourceAttempt(false):null);
   if(!replay)return false;
-  addHolds(holds,replay.generatedIncidents,f,index,
-    e.source.disciplinePolicyVersion===2,
+  return addHolds(holds,replay.generatedIncidents,f,index,
+    e.source.disciplinePolicyVersion,schedule,
     e.source.medicalPolicyVersion===8?
       replay.autonomousHeadTrauma??[]:[]);
-  return true;
 }
 /** One process only. Match exact serialized input AND immutable M0 initial.
  * The first encounter always performs full source replay; identical bytes
@@ -615,7 +642,8 @@ function rememberVerified(i:InitialCareerSave,j:M1V188Journal,
 function read(i:InitialCareerSave,value:unknown){
   const raw=copy(value,MAX_BYTES);
   if(!rec(raw)||!exact(raw,[...rootKeys,
-      ...(Object.hasOwn(raw,'delegation')?['delegation']:[])])||
+      ...(Object.hasOwn(raw,'delegation')?['delegation']:[]),
+      ...(raw.disciplinePolicyVersion===3?['disciplinePolicyVersion']:[])])||
       raw.schemaVersion!==188||raw.careerId!==i.careerId||
       raw.selectedClubId!==i.selectedClubId||
       raw.basePackId!==i.basePackId||
@@ -625,6 +653,7 @@ function read(i:InitialCareerSave,value:unknown){
       !Array.isArray(raw.entries)||
       raw.entries.length!==raw.revision)return null;
   const journal=raw as unknown as M1V188Journal;
+  if(journal.disciplinePolicyVersion===3&&journal.revision===0)return null;
   const authority=journal.delegation===undefined?defaultM2Delegation():
     readM2Delegation(i,journal.delegation);
   if(!authority||journal.delegation!==undefined&&authority.revision===0)
@@ -649,11 +678,12 @@ function read(i:InitialCareerSave,value:unknown){
   for(let n=0;n<journal.entries.length;n++){
     const entry=journal.entries[n]!;
     if(!rec(entry)||!rec(entry.source))return null;
-    const versioned=entry.source?.disciplinePolicyVersion===2;
+    const versioned=versionedDiscipline(entry.source?.disciplinePolicyVersion);
     const medical=entry.source?.medicalPolicyVersion??0;
     const special=entry.source?.specialGoalSourceVersion??0;
     const conditioned=entry.source?.conditionPolicyVersion??0;
-    if(specialGoalVersion!==null&&special!==specialGoalVersion||
+    if((entry.source.disciplinePolicyVersion===3)!==(journal.disciplinePolicyVersion===3)||
+       specialGoalVersion!==null&&special!==specialGoalVersion||
        versionedSeen&&!versioned||medical<medicalVersionSeen||
        conditioned<conditionVersion||
        entry.source?.fixtureCalendarPolicyVersion!==fixtureCalendarVersion)
@@ -803,6 +833,7 @@ export function prepareM1V188LeagueMatch(
   specialGoalSourceVersion:unknown=undefined,
   coachingChoices:unknown=[],
   fixtureCalendarPolicyVersion:unknown=undefined,
+  newCareerDisciplinePolicy:unknown=undefined,
 ):M1V188Proposal|null{
   if(!validInitial(initial))return {ok:false,error:'INVALID_INITIAL'};
   // No complete authenticated external KDK feed exists in this game.
@@ -822,6 +853,12 @@ export function prepareM1V188LeagueMatch(
     return {ok:false,error:'INVALID_REQUEST'};
   const accepted=read(initial,value);
   if(!accepted)return {ok:false,error:'INVALID_JOURNAL'};
+  if(newCareerDisciplinePolicy!==undefined&&newCareerDisciplinePolicy!==3||
+      accepted.journal.revision>0&&newCareerDisciplinePolicy===3&&
+        accepted.journal.disciplinePolicyVersion!==3)
+    return {ok:false,error:'INVALID_REQUEST'};
+  const discipline=accepted.journal.disciplinePolicyVersion??
+    (newCareerDisciplinePolicy===3?3:undefined);
   const previous=accepted.journal.entries.at(-1)?.source.medicalPolicyVersion;
   const firstCalendar=accepted.journal.entries[0]?.
     source.fixtureCalendarPolicyVersion;
@@ -910,6 +947,7 @@ export function prepareM1V188LeagueMatch(
     plannedCommands:generated.plannedCommands,
     checkpointMedical:generated.checkpointMedical,
     result,conditionPolicyVersion:2,
+    ...(discipline===3?{disciplinePolicyVersion:3 as const}:{}),
     ...(coachOrders.length?{inMatchOrdersVersion:1 as const}:{}),
     ...(effectiveCalendar===2?{fixtureCalendarPolicyVersion:2 as const}:{}),
     ...(specialGoalSourceVersion===1||specialGoalSourceVersion===2?
@@ -940,21 +978,21 @@ export function applyM1V188LeagueMatch(
   const accepted=read(initial,value);
   if(!accepted)return fail('INVALID_JOURNAL');
   const raw=copy(request,MAX_REQUEST);
-  if(!rec(raw)||!(goalShape(raw,requestKeys)||
-      goalShape(raw,requestKeysMedical)&&
+  if(!rec(raw)||!(requestShape(raw,requestKeys)||
+      requestShape(raw,requestKeysMedical)&&
         (raw.medicalPolicyVersion===2||raw.medicalPolicyVersion===3||
           raw.medicalPolicyVersion===4)||
-      goalShape(raw,requestKeysMedicalV5)&&
+      requestShape(raw,requestKeysMedicalV5)&&
         raw.medicalPolicyVersion===5&&
         Array.isArray(raw.autonomousMedicalOrigin)&&
         raw.autonomousMedicalOrigin.length<=1||
-      goalShape(raw,requestKeysMedicalV6)&&
+      requestShape(raw,requestKeysMedicalV6)&&
         raw.medicalPolicyVersion===6&&
         Array.isArray(raw.autonomousMedicalOrigin)&&
         raw.autonomousMedicalOrigin.length<=1&&
         Array.isArray(raw.intraphaseMedical)&&
         raw.intraphaseMedical.length<=36||
-      goalShape(raw,requestKeysMedicalV7)&&
+      requestShape(raw,requestKeysMedicalV7)&&
         raw.medicalPolicyVersion===7&&
         Array.isArray(raw.autonomousMedicalOrigin)&&
         raw.autonomousMedicalOrigin.length<=1&&
@@ -962,7 +1000,7 @@ export function applyM1V188LeagueMatch(
         raw.intraphaseMedical.length<=36&&
         Array.isArray(raw.autonomousKeeperInjuryOrigin)&&
         raw.autonomousKeeperInjuryOrigin.length<=1||
-      goalShape(raw,requestKeysMedicalV8)&&
+      requestShape(raw,requestKeysMedicalV8)&&
         raw.medicalPolicyVersion===8&&
         Array.isArray(raw.autonomousMedicalOrigin)&&
         raw.autonomousMedicalOrigin.length<=1&&
@@ -980,6 +1018,9 @@ export function applyM1V188LeagueMatch(
       !Array.isArray(raw.checkpointMedical))
     return fail('INVALID_REQUEST');
   if(raw.careerId!==initial.careerId)return fail('WRONG_CAREER');
+  if(accepted.journal.revision>0&&
+      (raw.disciplinePolicyVersion===3)!==(accepted.journal.disciplinePolicyVersion===3))
+    return fail('SOURCE_MISMATCH');
   const firstGoal=accepted.journal.entries[0]?.source.specialGoalSourceVersion;
   if(accepted.journal.revision>0&&
      firstGoal!==raw.specialGoalSourceVersion)
@@ -1050,7 +1091,7 @@ export function applyM1V188LeagueMatch(
         managedXI:raw.managedXI as M1V188ManagedXI}:{}),
       plannedCommands:raw.plannedCommands,
       checkpointMedical:raw.checkpointMedical,
-      disciplinePolicyVersion:2,
+      disciplinePolicyVersion:raw.disciplinePolicyVersion===3?3:2,
       ...(raw.inMatchOrdersVersion===1?
         {inMatchOrdersVersion:1 as const}:{}),
       ...(raw.fixtureCalendarPolicyVersion===2?
@@ -1091,6 +1132,7 @@ export function applyM1V188LeagueMatch(
   const condition=advanceM1V188Condition(initial,accepted.condition,entry);
   if(!condition)return fail('SOURCE_MISMATCH');
   const next:M1V188Journal={...accepted.journal,revision:n+1,
+    ...(raw.disciplinePolicyVersion===3?{disciplinePolicyVersion:3 as const}:{}),
     entries:[...accepted.journal.entries,entry]};
   if(JSON.stringify(next).length>MAX_BYTES)
     return fail('JOURNAL_SIZE_LIMIT');
@@ -1108,10 +1150,14 @@ export function inspectM1V188FictionalHolds(
   const accepted=read(initial,value);
   if(!accepted)return {ok:false,error:'INVALID_JOURNAL'};
   const holds=accepted.holds.filter(h=>h.missedGames!==0).map(h=>{
-    const following=accepted.schedule.slice(h.sourceIndex+1)
-      .filter(f=>belongs(f,h.clubId));
-    const served=accepted.schedule.slice(h.sourceIndex+1,
-      accepted.journal.revision).filter(f=>belongs(f,h.clubId)).length;
+    const following=h.serveAfterOwnFixtures===undefined?
+      accepted.schedule.slice(h.sourceIndex+1).filter(f=>belongs(f,h.clubId)):
+      accepted.schedule.filter(f=>belongs(f,h.clubId)).slice(h.serveAfterOwnFixtures);
+    const served=h.serveAfterOwnFixtures===undefined?
+      accepted.schedule.slice(h.sourceIndex+1,accepted.journal.revision)
+        .filter(f=>belongs(f,h.clubId)).length:
+      Math.max(0,accepted.schedule.slice(0,accepted.journal.revision)
+        .filter(f=>belongs(f,h.clubId)).length-h.serveAfterOwnFixtures);
     const missed=h.missedGames;
     return {clubId:h.clubId,playerId:h.playerId,
       sourceFixtureId:accepted.schedule[h.sourceIndex]!.id,

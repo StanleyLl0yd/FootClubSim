@@ -44,6 +44,7 @@ import {suggestM1V2FormationXI}
   from '../core/m1-v2-lineup-advisor.js';
 import {deriveM2TacticalAdvice,M2_TACTIC_FORMATIONS as FORMATIONS}
   from '../core/m2-tactical-advice.js';
+import {deriveM2PauseAdvice} from '../core/m2-pause-advice.js';
 import type {InitialCareerSave} from '../core/save.js';
 import {CareerStorageError,loadInitialCareer,saveNewInitialCareer}
   from '../browser/initial-career-store.js';
@@ -98,7 +99,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       selection,saved.revision===0?
         2:saved.entries[0]?.source.specialGoalSourceVersion,coaching,
       saved.revision===0?
-        2:saved.entries[0]?.source.fixtureCalendarPolicyVersion);
+        2:saved.entries[0]?.source.fixtureCalendarPolicyVersion,
+      saved.revision===0?3:saved.disciplinePolicyVersion);
   const [preview,setPreview]=useState<Ready|null>(null);
   const [halfTime,setHalfTime]=useState<Ready|null>(null);
   const [pauseMinute,setPauseMinute]=useState(45);
@@ -152,6 +154,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   // A recovered first-fixture pause may predate the current calendar.
   const pendingCalendar=halfTime?halfTime.request.fixtureCalendarPolicyVersion:
     preview?preview.request.fixtureCalendarPolicyVersion:2;
+  const activeDiscipline=(halfTime??preview)?
+    (halfTime??preview)?.request.disciplinePolicyVersion:
+    journal?.revision===0?3:journal?.disciplinePolicyVersion;
   const calendarVersion=resolveM1V188CalendarPolicy(journal,pendingCalendar);
   const calendar=useMemo(()=>inspectM1V188LeagueCalendar(
     career,undefined,calendarVersion),[career,calendarVersion]);
@@ -305,6 +310,15 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const halfTimeScore=halfTime&&halfTimeInput?
     deriveM1V188CheckpointScore(halfTimeInput,
       halfTime.request.result as Good,pauseMinute*60):null;
+  const adaptationSkill=career.managerProfile?.skills.inGameAdaptation;
+  const pauseAdvice=halfTimeScore&&halfTimeInput&&adaptationSkill!==undefined?
+    deriveM2PauseAdvice(halfTimeScore,
+      halfTimeInput.fixture.homeClubId===career.selectedClubId,adaptationSkill):null;
+  function applyPauseAdvice():void{
+    if(!halfTime||!pauseAdvice||busy||disabled)return;
+    setCoachEnabled(true);setCoachMentality(pauseAdvice.mentality);
+    setCoachPressing(pauseAdvice.pressing);setCoachTempo(pauseAdvice.tempo);
+  }
   const pauseSubOptions=halfTime?inspectM1V188PauseSubstitutions(
     halfTime,career.selectedClubId,pauseMinute*60):null;
   const pauseOutOptions=[...new Set((pauseSubOptions?.pairs??[])
@@ -906,6 +920,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       Прогресс сохраняется в браузере. Составы вымышленные; таблица учитывает
       реализованные критерии статьи 18, но полный регламент ещё не реализован.
     </p>
+    {journal&&<p className="subtle" data-discipline-policy={activeDiscipline===3?3:2}>
+      {activeDiscipline===3?
+        'Автоматические дисквалификации: правила РФС (ст. 15–17). Дополнительные решения КДК не моделируются.':
+        'В этой ранее начатой карьере действуют прежние условные дисквалификации.'}
+    </p>}
     {!journal?
       <button type="button" disabled={busy||disabled}
         onClick={()=>void connect()}>Начать или продолжить сезон</button>:
@@ -1428,6 +1447,25 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             События после паузы пока не раскрываются.</p>
           <fieldset disabled={busy||disabled}>
             <legend>Указания тренера на оставшуюся часть матча</legend>
+            {pauseAdvice&&<section aria-label="Совет во время матча"
+              className="season-club-details" data-pause-advice={JSON.stringify(pauseAdvice)}>
+              <strong>Реакция по ходу матча · {pauseAdvice.skill}/20</strong>
+              <p>{pauseAdvice.reason==='chase'?'Нужно отыгрываться.':
+                pauseAdvice.reason==='protect'?'Стоит сохранить преимущество.':
+                pauseAdvice.reason==='pressure'?'Соперник чаще бьёт по воротам.':
+                pauseAdvice.reason==='opportunity'?'Ваша команда чаще бьёт по воротам.':
+                'Пока нет достаточных оснований для рискованного решения.'}
+                {' '}Совет: {pauseAdvice.mentality>0?'атака':
+                  pauseAdvice.mentality<0?'сдерживание':'баланс'},
+                прессинг {pauseAdvice.pressing}, темп {pauseAdvice.tempo}.</p>
+              <p className="subtle">Разница голов: {pauseAdvice.goalGap};
+                {' '}разница ударов: {pauseAdvice.shotGap};
+                {' '}порог реакции на удары: {pauseAdvice.shotThreshold}.
+                Совет основан только на уже сыгранном отрезке, не на прогнозе.
+                Схема и индивидуальные указания не меняются.</p>
+              <button type="button" className="secondary-button"
+                onClick={applyPauseAdvice}>Применить совет во время матча</button>
+            </section>}
             <label><input type="checkbox" checked={coachEnabled}
               onChange={e=>setCoachEnabled(e.target.checked)}/>
               {' '}Изменить тактику</label>

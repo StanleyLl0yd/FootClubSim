@@ -1,5 +1,6 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {deriveM2AutomaticDiscipline} from './m2-automatic-discipline.js';
+import {deriveM2OpponentTactics} from './m2-opponent-tactics.js';
 import {defaultM2Delegation,readM2Delegation,nextM2Delegation,
   deriveM2DelegatedXI,type M2Delegation}
   from './m2-staff-delegation.js';
@@ -80,18 +81,19 @@ type Source={managedXI?:M1V188ManagedXI;
   autonomousKeeperInjuryOrigin?:readonly unknown[];
   autonomousHeadTraumaOrigin?:readonly M1V37HeadTraumaWitness[];
   specialGoalSourceVersion?:1|2;conditionPolicyVersion?:1|2;
-  fixtureCalendarPolicyVersion?:2;inMatchOrdersVersion?:1};
+  fixtureCalendarPolicyVersion?:2;inMatchOrdersVersion?:1;opponentTacticsVersion?:1};
 export type M1V188Entry={fixtureId:string;round:number;
   commandId:string;source:Source;result:Good};
 export type M1V188Journal={schemaVersion:188;careerId:string;
   selectedClubId:string;basePackId:string;basePackVersion:string;
   revision:number;entries:M1V188Entry[];delegation?:M2Delegation;
-  disciplinePolicyVersion?:3};
+  disciplinePolicyVersion?:3;opponentTacticsVersion?:1};
 export type M1V188Request={schemaVersion:188;careerId:string;
   expectedRevision:number;commandId:string;prematch:unknown;
   managedXI?:M1V188ManagedXI;
   policy:unknown;plannedCommands:unknown[];
   checkpointMedical:unknown[];result:unknown;disciplinePolicyVersion?:3;
+  opponentTacticsVersion?:1;
   medicalPolicyVersion?:2|3|4|5|6|7|8;
   autonomousMedicalOrigin?:readonly M1V35IndependentCollisionWitness[];
   intraphaseMedical?:readonly unknown[];
@@ -149,6 +151,7 @@ const goalShape=(value:Record<string,unknown>,keys:readonly string[])=>
     ...(value.conditionPolicyVersion===1||
         value.conditionPolicyVersion===2?['conditionPolicyVersion']:[]),
     ...(value.inMatchOrdersVersion===1?['inMatchOrdersVersion']:[]),
+    ...(value.opponentTacticsVersion===1?['opponentTacticsVersion']:[]),
     ...(value.fixtureCalendarPolicyVersion===2?
       ['fixtureCalendarPolicyVersion']:[]),
   ]);
@@ -349,7 +352,8 @@ function excluded(team:string,index:number,holds:Hold[],
 }
 function canonicalPrematch(i:InitialCareerSave,f:Fixture,
   index:number,holds:Hold[],schedule:readonly Fixture[],
-  condition:ReadonlyMap<string,number>,useCondition:boolean):
+  condition:ReadonlyMap<string,number>,useCondition:boolean,
+  opponentTacticsVersion:1|undefined,prefix:readonly M1V188Entry[]):
   M1PrematchInput|null{
   const teams=new Map(i.catalog.clubs.map(c=>[c.id,c]));
   const players=new Map(i.catalog.players.map(p=>[p.id,p]));
@@ -364,12 +368,19 @@ function canonicalPrematch(i:InitialCareerSave,f:Fixture,
   const homeLineup=lineup(home);
   const awayLineup=lineup(away);
   if(!homeLineup||!awayLineup)return null;
+  const plan=(lineup:typeof homeLineup,opponent:string)=>{
+    const base=defaultTacticalPlan(lineup.clubId);
+    if(opponentTacticsVersion!==1||lineup.clubId===i.selectedClubId)return base;
+    return deriveM2OpponentTactics(base,lineup.starters,players,condition,
+      schedule,prefix,opponent);
+  };
+  const homeTactics=plan(homeLineup,away.id),awayTactics=plan(awayLineup,home.id);
+  if(!homeTactics||!awayTactics)return null;
   return{schemaVersion:MATCH_LEDGER_VERSION,
     engineVersion:M1_ENGINE_VERSION,rulesPackId:M0_RULES_PACK_ID,
     rulesPackVersion:M0_RULES_PACK_VERSION,fixture:f,
     catalog:i.catalog,homeLineup,awayLineup,
-    homeTactics:defaultTacticalPlan(home.id),
-    awayTactics:defaultTacticalPlan(away.id),rosterRules:{...RULES},
+    homeTactics,awayTactics,rosterRules:{...RULES},
     rngAlgorithmVersion:RNG_VERSION,
     rngSeed:deriveM1FixtureSeed(i.rngState,f.id)};
 }
@@ -464,7 +475,7 @@ function replayedPhysicalClock(input:M1PrematchInput,result:Good,
 
 function verifyEntry(i:InitialCareerSave,e:M1V188Entry,
   f:Fixture,index:number,holds:Hold[],schedule:readonly Fixture[],
-  condition:ReadonlyMap<string,number>,allowLegacy=true){
+  condition:ReadonlyMap<string,number>,prefix:readonly M1V188Entry[],allowLegacy=true){
   if(!rec(e)||!exact(e,entryKeys)||
       e.fixtureId!==f.id||e.round!==f.round||
       e.commandId!=='v188-league-'+f.id||
@@ -515,7 +526,8 @@ function verifyEntry(i:InitialCareerSave,e:M1V188Entry,
       !Array.isArray(e.source.checkpointMedical)||
       !rec(e.result))return false;
   const baseline=canonicalPrematch(i,f,index,holds,schedule,
-    condition,e.source.conditionPolicyVersion!==undefined);
+    condition,e.source.conditionPolicyVersion!==undefined,
+    e.source.opponentTacticsVersion,prefix);
   const choice=e.source.managedXI;
   const input=baseline?managedPrematch(
     baseline,i.selectedClubId,choice):null;
@@ -643,7 +655,8 @@ function read(i:InitialCareerSave,value:unknown){
   const raw=copy(value,MAX_BYTES);
   if(!rec(raw)||!exact(raw,[...rootKeys,
       ...(Object.hasOwn(raw,'delegation')?['delegation']:[]),
-      ...(raw.disciplinePolicyVersion===3?['disciplinePolicyVersion']:[])])||
+      ...(raw.disciplinePolicyVersion===3?['disciplinePolicyVersion']:[]),
+      ...(raw.opponentTacticsVersion===1?['opponentTacticsVersion']:[])])||
       raw.schemaVersion!==188||raw.careerId!==i.careerId||
       raw.selectedClubId!==i.selectedClubId||
       raw.basePackId!==i.basePackId||
@@ -653,7 +666,8 @@ function read(i:InitialCareerSave,value:unknown){
       !Array.isArray(raw.entries)||
       raw.entries.length!==raw.revision)return null;
   const journal=raw as unknown as M1V188Journal;
-  if(journal.disciplinePolicyVersion===3&&journal.revision===0)return null;
+  if((journal.disciplinePolicyVersion===3||journal.opponentTacticsVersion===1)&&
+      journal.revision===0)return null;
   const authority=journal.delegation===undefined?defaultM2Delegation():
     readM2Delegation(i,journal.delegation);
   if(!authority||journal.delegation!==undefined&&authority.revision===0)
@@ -682,7 +696,8 @@ function read(i:InitialCareerSave,value:unknown){
     const medical=entry.source?.medicalPolicyVersion??0;
     const special=entry.source?.specialGoalSourceVersion??0;
     const conditioned=entry.source?.conditionPolicyVersion??0;
-    if((entry.source.disciplinePolicyVersion===3)!==(journal.disciplinePolicyVersion===3)||
+    if(entry.source.opponentTacticsVersion!==journal.opponentTacticsVersion||
+       (entry.source.disciplinePolicyVersion===3)!==(journal.disciplinePolicyVersion===3)||
        specialGoalVersion!==null&&special!==specialGoalVersion||
        versionedSeen&&!versioned||medical<medicalVersionSeen||
        conditioned<conditionVersion||
@@ -705,7 +720,8 @@ function read(i:InitialCareerSave,value:unknown){
       }
     }
     if(copy(entry,MAX_REQUEST)===null||
-        !verifyEntry(i,entry,schedule[n]!,n,holds,schedule,condition))
+        !verifyEntry(i,entry,schedule[n]!,n,holds,schedule,condition,
+          journal.entries.slice(0,n)))
       return null;
     const updated=advanceM1V188Condition(i,condition,entry);
     if(!updated)return null;
@@ -802,13 +818,19 @@ function resolveManagedSelection(
 export function inspectM2StaffPrematch(
   initial:unknown,value:unknown,manual:unknown=undefined,
   newCareerCalendarPolicy:unknown=undefined,
+  newCareerOpponentTactics:unknown=undefined,
 ):M1V188ManagedXI|null{
   if(!validInitial(initial)||
-      newCareerCalendarPolicy!==undefined&&newCareerCalendarPolicy!==2)
+      newCareerCalendarPolicy!==undefined&&newCareerCalendarPolicy!==2||
+      newCareerOpponentTactics!==undefined&&newCareerOpponentTactics!==1)
     return null;
   const accepted=read(initial,value);
   if(!accepted)return null;
   const {journal,condition,holds}=accepted;
+  if(journal.revision>0&&newCareerOpponentTactics===1&&
+      journal.opponentTacticsVersion!==1)return null;
+  const opponentTactics=journal.opponentTacticsVersion??
+    (newCareerOpponentTactics===1?1:undefined);
   const authority=journal.delegation;
   if(!authority||authority.lineup===null&&authority.tactics===null)
     return null;
@@ -820,7 +842,7 @@ export function inspectM2StaffPrematch(
   const fixture=schedule[journal.revision];
   if(!fixture||!belongs(fixture,initial.selectedClubId))return null;
   const baseline=canonicalPrematch(initial,fixture,journal.revision,
-    holds,schedule,condition,true);
+    holds,schedule,condition,true,opponentTactics,journal.entries);
   if(!baseline)return null;
   const resolved=resolveManagedSelection(initial,baseline,condition,authority,manual);
   return resolved?resolved.selection as M1V188ManagedXI:null;
@@ -834,6 +856,7 @@ export function prepareM1V188LeagueMatch(
   coachingChoices:unknown=[],
   fixtureCalendarPolicyVersion:unknown=undefined,
   newCareerDisciplinePolicy:unknown=undefined,
+  newCareerOpponentTactics:unknown=undefined,
 ):M1V188Proposal|null{
   if(!validInitial(initial))return {ok:false,error:'INVALID_INITIAL'};
   // No complete authenticated external KDK feed exists in this game.
@@ -859,6 +882,12 @@ export function prepareM1V188LeagueMatch(
     return {ok:false,error:'INVALID_REQUEST'};
   const discipline=accepted.journal.disciplinePolicyVersion??
     (newCareerDisciplinePolicy===3?3:undefined);
+  if(newCareerOpponentTactics!==undefined&&newCareerOpponentTactics!==1||
+      accepted.journal.revision>0&&newCareerOpponentTactics===1&&
+        accepted.journal.opponentTacticsVersion!==1)
+    return {ok:false,error:'INVALID_REQUEST'};
+  const opponentTactics=accepted.journal.opponentTacticsVersion??
+    (newCareerOpponentTactics===1?1:undefined);
   const previous=accepted.journal.entries.at(-1)?.source.medicalPolicyVersion;
   const firstCalendar=accepted.journal.entries[0]?.
     source.fixtureCalendarPolicyVersion;
@@ -901,7 +930,8 @@ export function prepareM1V188LeagueMatch(
   if(managerCommandsForFixture===null)
     return {ok:false,error:'UNAUTHORIZED_MANAGER'};
   const baseline=canonicalPrematch(initial,f,index,
-    accepted.holds,schedule,accepted.condition,true);
+    accepted.holds,schedule,accepted.condition,true,opponentTactics,
+    accepted.journal.entries);
   if(!baseline)return {ok:false,error:'NO_LEGAL_LINEUP'};
   const resolved=resolveManagedSelection(initial,baseline,accepted.condition,
     accepted.journal.delegation,managedXI);
@@ -948,6 +978,7 @@ export function prepareM1V188LeagueMatch(
     checkpointMedical:generated.checkpointMedical,
     result,conditionPolicyVersion:2,
     ...(discipline===3?{disciplinePolicyVersion:3 as const}:{}),
+    ...(opponentTactics===1?{opponentTacticsVersion:1 as const}:{}),
     ...(coachOrders.length?{inMatchOrdersVersion:1 as const}:{}),
     ...(effectiveCalendar===2?{fixtureCalendarPolicyVersion:2 as const}:{}),
     ...(specialGoalSourceVersion===1||specialGoalSourceVersion===2?
@@ -1019,7 +1050,8 @@ export function applyM1V188LeagueMatch(
     return fail('INVALID_REQUEST');
   if(raw.careerId!==initial.careerId)return fail('WRONG_CAREER');
   if(accepted.journal.revision>0&&
-      (raw.disciplinePolicyVersion===3)!==(accepted.journal.disciplinePolicyVersion===3))
+      ((raw.disciplinePolicyVersion===3)!==(accepted.journal.disciplinePolicyVersion===3)||
+       raw.opponentTacticsVersion!==accepted.journal.opponentTacticsVersion))
     return fail('SOURCE_MISMATCH');
   const firstGoal=accepted.journal.entries[0]?.source.specialGoalSourceVersion;
   if(accepted.journal.revision>0&&
@@ -1092,6 +1124,7 @@ export function applyM1V188LeagueMatch(
       plannedCommands:raw.plannedCommands,
       checkpointMedical:raw.checkpointMedical,
       disciplinePolicyVersion:raw.disciplinePolicyVersion===3?3:2,
+      ...(raw.opponentTacticsVersion===1?{opponentTacticsVersion:1 as const}:{}),
       ...(raw.inMatchOrdersVersion===1?
         {inMatchOrdersVersion:1 as const}:{}),
       ...(raw.fixtureCalendarPolicyVersion===2?
@@ -1128,11 +1161,12 @@ export function applyM1V188LeagueMatch(
   const holds=[...accepted.holds];
   // New commits cannot claim the legacy shot/referee authority.
   if(!verifyEntry(initial,entry,f,n,holds,
-      schedule,accepted.condition,false))return fail('SOURCE_MISMATCH');
+      schedule,accepted.condition,accepted.journal.entries,false))return fail('SOURCE_MISMATCH');
   const condition=advanceM1V188Condition(initial,accepted.condition,entry);
   if(!condition)return fail('SOURCE_MISMATCH');
   const next:M1V188Journal={...accepted.journal,revision:n+1,
     ...(raw.disciplinePolicyVersion===3?{disciplinePolicyVersion:3 as const}:{}),
+    ...(raw.opponentTacticsVersion===1?{opponentTacticsVersion:1 as const}:{}),
     entries:[...accepted.journal.entries,entry]};
   if(JSON.stringify(next).length>MAX_BYTES)
     return fail('JOURNAL_SIZE_LIMIT');

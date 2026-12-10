@@ -474,7 +474,7 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
   min-width: 0;
   margin: .9rem 0 1.2rem;
 }
-.season-xi-grid {
+.season-xi-grid, .season-bench-grid {
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
@@ -485,7 +485,7 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
   margin: 0;
   padding: .15rem;
 }
-.season-xi-grid label {
+.season-xi-grid label, .season-bench-grid label {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -497,8 +497,8 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
   font-weight: 500;
   margin: 0;
 }
-.season-xi-grid label span { min-width: 0; overflow-wrap: anywhere; }
-.season-xi-grid input { flex: none; accent-color: #17634b; }
+.season-xi-grid label span, .season-bench-grid label span { min-width: 0; overflow-wrap: anywhere; }
+.season-xi-grid input, .season-bench-grid input { flex: none; accent-color: #17634b; }
 .season-editor-title { margin: .9rem 0 .6rem; font-size: 1rem; }
 .staff-delegation-grid, .season-tactics-grid {
   display: grid;
@@ -571,7 +571,7 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
   .season-xi-layout { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 680px) {
-  .season-xi-grid, .staff-delegation-grid, .season-tactics-grid {
+  .season-xi-grid, .season-bench-grid, .staff-delegation-grid, .season-tactics-grid {
     grid-template-columns: minmax(0,1fr);
   }
   .season-substitution { padding: .8rem; }

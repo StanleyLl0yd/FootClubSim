@@ -1280,7 +1280,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               'Выберите до 12 запасных. Не включённые в заявку игроки не смогут выйти на замену.'}</p>
             <button type="button" className="secondary-button" disabled={delegatedLineup}
               onClick={()=>{setBenchIds(null);setManagerSetup(null);}}>Заполнить скамейку автоматически</button>
-            <div className="season-bench-grid season-tactics-grid">
+            <div className="season-bench-grid">
               {xiAvailable.filter(id=>!xiPlayers.has(id)).map(id=><label key={id}>
                 <input type="checkbox" value={id} checked={xiBench.includes(id)}
                   disabled={delegatedLineup||!xiBench.includes(id)&&xiBench.length>=12}

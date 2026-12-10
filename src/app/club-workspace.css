@@ -1,53 +1,53 @@
 /* M2 management workspace. Original navy/slate palette inspired by the
  * owner's conceptual reference; no copied assets or simulated feature cards. */
 .shell.has-career { max-width: 1720px; }
-.shell.has-career[data-active-workspace="season"] .masthead { background: #192b3d; }
-.shell.has-career[data-active-workspace="season"] .workspace-tabs {
+.shell[data-club-theme] .masthead { background: #192b3d; }
+.shell[data-club-theme] .workspace-tabs {
   background: #e0e8ef; border-color: #b8c8d6;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-tabs {
+.shell[data-club-theme="dark"] .workspace-tabs {
   background: #1c2938; border-color: #41576b;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-tabs button {
+.shell[data-club-theme="dark"] .workspace-tabs button {
   color: #bdcbd8;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-tabs button[aria-selected="true"] {
+.shell[data-club-theme="dark"] .workspace-tabs button[aria-selected="true"] {
   background: #315947; color: #f0f5f8; border-color: #87cba5;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-tabs button:hover:not(:disabled):not([aria-selected="true"]) {
+.shell[data-club-theme="dark"] .workspace-tabs button:hover:not(:disabled):not([aria-selected="true"]) {
   background: #2b3f51;
 }
-html[data-footclubsim-season-theme="dark"],
-html[data-footclubsim-season-theme="dark"] body {
+html[data-footclubsim-theme="dark"],
+html[data-footclubsim-theme="dark"] body {
   background: #101923; color: #f0f5f8;
 }
-html[data-footclubsim-season-theme="light"],
-html[data-footclubsim-season-theme="light"] body {
+html[data-footclubsim-theme="light"],
+html[data-footclubsim-theme="light"] body {
   background: #e7eef4; color: #243648;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-storage,
-.shell[data-club-theme="dark"][data-active-workspace="season"] .technical-tests:not([open]),
-.shell[data-club-theme="dark"][data-active-workspace="season"] > .status {
+.shell[data-club-theme="dark"] .workspace-storage,
+.shell[data-club-theme="dark"] .technical-tests:not([open]),
+.shell[data-club-theme="dark"] > .status {
   background: #1c2938; border-color: #41576b; color: #f0f5f8;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-storage {
+.shell[data-club-theme="dark"] .workspace-storage {
   color-scheme: dark;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-storage-inner,
-.shell[data-club-theme="dark"][data-active-workspace="season"] .preview-footer {
+.shell[data-club-theme="dark"] .workspace-storage-inner,
+.shell[data-club-theme="dark"] .preview-footer {
   border-color: #41576b;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-storage .subtle,
-.shell[data-club-theme="dark"][data-active-workspace="season"] .preview-footer {
+.shell[data-club-theme="dark"] .workspace-storage .subtle,
+.shell[data-club-theme="dark"] .preview-footer {
   color: #bdcbd8;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .preview-footer strong {
+.shell[data-club-theme="dark"] .preview-footer strong {
   color: #87cba5;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-storage select {
+.shell[data-club-theme="dark"] .workspace-storage select {
   background: #1b2a39; color: #f0f5f8; border-color: #6f879b;
 }
-.shell[data-club-theme="dark"][data-active-workspace="season"] .technical-tests[open] {
+.shell[data-club-theme="dark"] .technical-tests[open] {
   background: #f1f5f8; color: #243648; color-scheme: light;
 }
 #workspace-season .club-workspace {
@@ -293,3 +293,60 @@ html[data-footclubsim-season-theme="light"] body {
   .club-standing-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .club-workspace-sidebar a { gap: .35rem; }
 }
+
+/* Career entry shares the manager workspace palette and working controls. */
+.shell[data-active-workspace="setup"] { max-width: 1440px; }
+#workspace-setup {
+  --entry-card: #1c2938;
+  --entry-inner: #243648;
+  --entry-border: #41576b;
+  --entry-muted: #bdcbd8;
+  --entry-input: #1b2a39;
+  --entry-control: #6f879b;
+  --entry-accent: #87cba5;
+  --entry-secondary: #2a4254;
+  --entry-hover: #385467;
+  color-scheme: dark;
+}
+.shell[data-club-theme="light"] #workspace-setup {
+  --entry-card: #fff;
+  --entry-inner: #e3ebf2;
+  --entry-border: #b9c9d6;
+  --entry-muted: #526678;
+  --entry-input: #fff;
+  --entry-control: #8599a9;
+  --entry-accent: #17634b;
+  --entry-secondary: #edf3f7;
+  --entry-hover: #dce8f0;
+  color-scheme: light;
+}
+#workspace-setup .hero { background: #192b3d; border: 1px solid #41576b; padding: 1.15rem 1.4rem; border-radius: .85rem; margin-bottom: 1rem; }
+#workspace-setup .hero h1 { font-size: clamp(1.6rem, 3vw, 2.3rem); margin: .15rem 0 .45rem; }
+#workspace-setup .hero > p { margin: .35rem 0; max-width: 82ch; }
+#workspace-setup .hero .eyebrow { color: #87cba5; }
+#workspace-setup .hero-features { margin-top: .65rem; }
+#workspace-setup .hero-features span { color: #bdcbd8; border-color: #41576b; }
+#workspace-setup .hero .setup-save-shortcut { margin-top: .8rem; color: #f0f5f8; background: #2a4254; border-color: #6f879b; }
+#workspace-setup .setup-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem); gap: 1rem; align-items: start; }
+#workspace-setup .setup-primary, #workspace-setup .setup-sidebar { min-width: 0; }
+#workspace-setup .setup-club { max-width: none; }
+#workspace-setup .panel, #workspace-setup .metrics div { color: inherit; background: var(--entry-card); border-color: var(--entry-border); }
+#workspace-setup .panel { padding: 1.1rem; margin-bottom: 1rem; }
+#workspace-setup .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; margin: 0 0 1rem; }
+#workspace-setup .metrics div { padding: .8rem; }
+#workspace-setup .metrics strong { font-size: 1.5rem; }
+#workspace-setup .subtle, #workspace-setup .metrics span, #workspace-setup .versus { color: var(--entry-muted); }
+#workspace-setup .manager-skills li, #workspace-setup .career-info { background: var(--entry-inner); }
+#workspace-setup .m1-preview, #workspace-setup .matches li { border-color: var(--entry-border); }
+#workspace-setup .panel select, #workspace-setup #manager-name { background: var(--entry-input); color: inherit; border-color: var(--entry-control); }
+#workspace-setup input[type="radio"], #workspace-setup input[type="range"] { accent-color: var(--entry-accent); }
+#workspace-setup .manager-setup .manager-origin { border: 1px solid var(--entry-border); border-radius: .5rem; padding: .65rem; }
+#workspace-setup .manager-origin:has(input:checked) { border-color: var(--entry-accent); }
+#workspace-setup .secondary-button { background: var(--entry-secondary); color: inherit; border-color: var(--entry-control); }
+#workspace-setup .secondary-button:hover:not(:disabled) { background: var(--entry-hover); }
+#workspace-setup button:focus-visible, #workspace-setup input:focus-visible, #workspace-setup select:focus-visible { outline-color: var(--entry-accent); }
+.shell .workspace-storage { scroll-margin-top: 5rem; }
+.shell[data-club-theme="light"] .workspace-storage { background: #fff; border-color: #b9c9d6; color: #243648; }
+.shell[data-club-theme="light"] .workspace-storage .subtle, .shell[data-club-theme="light"] .preview-footer { color: #526678; }
+@media (max-width: 900px) { #workspace-setup .setup-layout { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 560px) { #workspace-setup .hero, #workspace-setup .panel { padding: .85rem; } .masthead { flex-wrap: wrap; } .workspace-context { justify-content: flex-start; } }

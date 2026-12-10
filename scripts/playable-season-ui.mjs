@@ -516,6 +516,15 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
 
   const started = Date.now();
   await waitPage('Создайте тренера, выберите клуб');
+  const entryTheme=()=>run(()=>({theme:document.documentElement.dataset.footclubsimTheme,
+    body:getComputedStyle(document.body).backgroundColor,
+    panel:getComputedStyle(document.querySelector('.manager-setup')).backgroundColor,
+    input:getComputedStyle(document.querySelector('#manager-name')).backgroundColor}));
+  await setValue('#club-theme','dark');
+  assert.deepEqual(await entryTheme(),{theme:'dark',body:'rgb(16, 25, 35)',panel:'rgb(28, 41, 56)',input:'rgb(27, 42, 57)'});
+  await setValue('#club-theme','light');
+  assert.deepEqual(await entryTheme(),{theme:'light',body:'rgb(231, 238, 244)',panel:'rgb(255, 255, 255)',input:'rgb(255, 255, 255)'});
+  await setValue('#club-theme','dark');
   assert.equal(await evaluate('document.querySelector(".masthead .edition").textContent.trim()'),
     'Игровая сборка · M2');
   assert.equal(await evaluate('document.querySelector(".hero-features").children.length'),4);
@@ -614,7 +623,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     return {selected:document.querySelector('#club-theme').value,
       scheme:style.colorScheme,background:style.backgroundColor,
       text:style.color,inputBackground:select.backgroundColor,
-      rootTheme:document.documentElement.dataset.footclubsimSeasonTheme,
+      rootTheme:document.documentElement.dataset.footclubsimTheme,
       rootBackground:getComputedStyle(document.documentElement).backgroundColor,
       inputText:select.color,bodyBackground:getComputedStyle(document.body).backgroundColor,
       storageBackground:getComputedStyle(document.querySelector('.workspace-storage')).backgroundColor,
@@ -643,8 +652,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.notEqual(lightTheme.storageBackground,darkTheme.storageBackground);
   assert.notEqual(lightTheme.storageInput,darkTheme.storageInput);
   await click('Тренер и клуб','.workspace-tabs');
-  assert.equal(await run(()=>document.documentElement.hasAttribute('data-footclubsim-season-theme')),false,
-    'Setup must not retain season root theme');
+  assert.equal(await run(()=>document.documentElement.dataset.footclubsimTheme),'light',
+    'Setup must share the selected season theme');
   await click('Сезон','.workspace-tabs');
   assert.deepEqual(await themeSnapshot(),lightTheme,'Returning to season must restore the whole theme');
   assert.equal((await state()).revision,current.revision,'Theme changed the journal');

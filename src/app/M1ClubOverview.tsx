@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import type {ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
 import type {M1V188Journal,M1V188FictionalHold,M1V188HoldInspection} from '../core/m1-v188-league-source-journal.js';
@@ -29,8 +30,9 @@ const HOLD_LABELS:Readonly<Record<M1V188FictionalHold['reason'],string>>={
 };
 
 export function M1ClubOverview({
-  career,journal,fixtures,conditionById,scorerRows,inspection,
+  career,journal,fixtures,conditionById,scorerRows,inspection,section,
 }:{
+  readonly section?:ClubWorkspaceSection;
   readonly career:InitialCareerSave;
   readonly journal:M1V188Journal;
   readonly fixtures:readonly Fixture[];
@@ -104,8 +106,8 @@ export function M1ClubOverview({
     (conditionById.get(b)??-1)-(conditionById.get(a)??-1));
   if(rosterSort==='goals'&&scorerRows!==null)visibleRoster.sort((a,b)=>
     (scorerById.get(b)?.goals??0)-(scorerById.get(a)?.goals??0));
-  return <div className="season-club-overview">
-    <div className="season-club-summary">
+  return <div className="season-club-overview" hidden={section!==undefined&&section!=='squad'&&section!=='calendar'}>
+    <div className="season-club-summary" hidden={section==='calendar'}>
       <strong>Ваш клуб: {team.displayName}</strong>
       <span className="subtle">Сыграно встреч: {rows.filter(r=>r.entry).length} из 30</span>
       <span className="subtle">Последние результаты: {' '}
@@ -113,7 +115,7 @@ export function M1ClubOverview({
           r.outcome==='draw'?'Н':'П').join(' · '):'пока нет'}
       </span>
     </div>
-    <p className="subtle season-availability-summary">
+    <p className="subtle season-availability-summary" hidden={section==='calendar'}>
       {availabilityKnown&&nextOwn?
         <>Тур {nextOwn.round}: без индивидуальных ограничений {' '}
           {team.registeredPlayerIds.length-unavailable} из {team.registeredPlayerIds.length}.
@@ -123,7 +125,8 @@ export function M1ClubOverview({
         nextOwn?'Не удалось подтвердить ограничения состава.':
           'Следующего матча клуба нет.'}
     </p>
-    <details id="club-calendar" className="season-club-details" tabIndex={-1}>
+    <details id="club-calendar" className="season-club-details club-view" tabIndex={-1}
+      hidden={section==='squad'}>
       <summary>Все матчи вашего клуба · 30 туров</summary>
       <ol className="season-own-calendar">
         {rows.map(({fixture,home,entry,mine,theirs,outcome})=>
@@ -143,7 +146,8 @@ export function M1ClubOverview({
           </li>)}
       </ol>
     </details>
-    <details id="club-squad" className="season-club-details" tabIndex={-1}>
+    <details id="club-squad" className="season-club-details club-view" tabIndex={-1}
+      hidden={section==='calendar'}>
       <summary>Состав команды · {team.registeredPlayerIds.length} футболистов</summary>
       <div className="season-roster-controls">
         <label htmlFor="season-roster-search">Поиск по имени

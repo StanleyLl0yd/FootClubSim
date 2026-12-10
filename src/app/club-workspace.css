@@ -1,6 +1,55 @@
 /* M2 management workspace. Original navy/slate palette inspired by the
  * owner's conceptual reference; no copied assets or simulated feature cards. */
-.shell.has-career { max-width: 1540px; }
+.shell.has-career { max-width: 1720px; }
+.shell.has-career[data-active-workspace="season"] .masthead { background: #192b3d; }
+.shell.has-career[data-active-workspace="season"] .workspace-tabs {
+  background: #e0e8ef; border-color: #b8c8d6;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-tabs {
+  background: #1c2938; border-color: #41576b;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-tabs button {
+  color: #bdcbd8;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-tabs button[aria-selected="true"] {
+  background: #315947; color: #f0f5f8; border-color: #87cba5;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-tabs button:hover:not(:disabled):not([aria-selected="true"]) {
+  background: #2b3f51;
+}
+html[data-footclubsim-season-theme="dark"],
+html[data-footclubsim-season-theme="dark"] body {
+  background: #101923; color: #f0f5f8;
+}
+html[data-footclubsim-season-theme="light"],
+html[data-footclubsim-season-theme="light"] body {
+  background: #e7eef4; color: #243648;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-storage,
+.shell[data-club-theme="dark"][data-active-workspace="season"] .technical-tests:not([open]),
+.shell[data-club-theme="dark"][data-active-workspace="season"] > .status {
+  background: #1c2938; border-color: #41576b; color: #f0f5f8;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-storage {
+  color-scheme: dark;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-storage-inner,
+.shell[data-club-theme="dark"][data-active-workspace="season"] .preview-footer {
+  border-color: #41576b;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-storage .subtle,
+.shell[data-club-theme="dark"][data-active-workspace="season"] .preview-footer {
+  color: #bdcbd8;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .preview-footer strong {
+  color: #87cba5;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .workspace-storage select {
+  background: #1b2a39; color: #f0f5f8; border-color: #6f879b;
+}
+.shell[data-club-theme="dark"][data-active-workspace="season"] .technical-tests[open] {
+  background: #f1f5f8; color: #243648; color-scheme: light;
+}
 #workspace-season .club-workspace {
   --club-bg: #151f2c;
   --club-side: #1c2938;
@@ -26,9 +75,10 @@
   --club-pitch-token: #233e36;
   --club-pitch-text: #f1f8f2;
   display: grid;
-  grid-template-columns: minmax(12rem, 14rem) minmax(0, 1fr);
+  grid-template-columns: minmax(13rem, 15.5rem) minmax(0, 1fr);
   align-items: start;
-  gap: 1.15rem;
+  gap: 1.35rem;
+  min-height: min(42rem, 80vh);
   background: var(--club-bg);
   border: 1px solid var(--club-border);
   color: var(--club-text);
@@ -74,38 +124,54 @@
 }
 .club-workspace-sidebar {
   position: sticky; top: 5.2rem;
-  min-width: 0; padding: 1rem .7rem;
+  min-width: 0; padding: 1.2rem .8rem;
+  border: 1px solid var(--club-border);
   border-radius: .75rem; background: var(--club-side);
 }
 .club-sidebar-brand {
   display: flex; flex-wrap: wrap; align-items: center;
   gap: .45rem; padding: 0 .45rem .8rem;
 }
-.club-sidebar-brand .subtle { flex-basis: 100%; }
-.club-sidebar-mark {
-  display: inline-block; flex: none; width: .75rem; height: .75rem;
-  border-radius: 50%; background: var(--club-accent);
-}
+.club-sidebar-brand .liga-club-label { font-weight: 750; font-size: 1rem; }
+.club-sidebar-brand .subtle { flex-basis: 100%; font-size: .78rem; }
+.club-sidebar-foot { border-top: 1px solid var(--club-border); padding: .8rem .45rem 0; margin-top: 1rem; font-size: .75rem; }
 .club-workspace-sidebar nav { display: grid; gap: .25rem; }
 .club-workspace-sidebar a {
-  display: block; padding: .65rem .75rem; border-radius: .45rem;
+  display: flex; align-items: center; gap: .65rem;
+  padding: .8rem .75rem; border-radius: .5rem;
   color: var(--club-muted); text-decoration: none; font-weight: 600;
   overflow-wrap: anywhere;
 }
+.club-workspace-sidebar a svg { flex: none; }
 .club-workspace-sidebar a:hover { background: var(--club-hover); color: var(--club-text); }
 .club-workspace-sidebar a[aria-current="location"] {
   background: var(--club-active); color: var(--club-active-text);
+  box-shadow: inset 3px 0 var(--club-accent);
 }
 .club-workspace a:focus-visible, .club-workspace summary:focus-visible,
 .club-workspace button:focus-visible, .club-workspace input:focus-visible,
 .club-workspace select:focus-visible {
   outline: 3px solid var(--club-accent); outline-offset: 3px;
 }
-.club-workspace-main { min-width: 0; padding: .45rem .35rem; }
+.club-workspace-main { min-width: 0; padding: .65rem .7rem; }
+.club-rules-note { margin: .55rem 0 .8rem; color: var(--club-muted); font-size: .8rem; }
+.club-rules-note summary { cursor: pointer; }
+.club-action-bar { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(0, 3fr);
+  align-items: center; gap: 1rem; padding: .75rem 1rem; margin-bottom: 1rem;
+  border: 1px solid var(--club-border); border-radius: .65rem; background: var(--club-card); }
+.club-action-bar .season-progress { width: 100%; margin: 0; }
+.club-action-bar .club-continue { padding: 0; }
+.club-standing-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .5rem; margin: .85rem 0; }
+.club-standing-stats > div { background: var(--club-side); padding: .6rem .75rem; border-radius: .5rem; display: grid; gap: .2rem; }
+.club-standing-stats strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.club-standing-stats span { color: var(--club-muted); font-size: .8rem; }
+.club-staff-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .75rem; margin: .8rem 0 1rem; }
+.club-view { min-width: 0; }
+.club-workspace .club-view[hidden] { display: none !important; }
 .club-workspace-main [tabindex="-1"]:focus-visible {
   outline: 2px solid var(--club-accent); outline-offset: 3px;
 }
-.club-workspace-main [id^="club-"] { scroll-margin-top: 5rem; }
+.club-workspace-main, .club-workspace-main [id^="club-"] { scroll-margin-top: 5rem; }
 .club-workspace .subtle, .club-workspace .season-event-player .liga-club-label,
 .club-workspace .season-upcoming { color: var(--club-muted); }
 .club-workspace .season-heading .eyebrow { color: var(--club-accent); }
@@ -115,12 +181,13 @@
 .club-workspace .season-counter {
   background: var(--club-active); color: var(--club-active-text); border-radius: .45rem;
 }
-.club-workspace .season-progress { accent-color: var(--club-accent); }
+.club-workspace .season-progress, .club-workspace input[type="checkbox"],
+.club-workspace input[type="range"] { accent-color: var(--club-accent); }
 .club-dashboard {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem;
 }
-.club-dashboard > .season-progress, .club-dashboard > .season-scoreboard,
-.club-dashboard > .season-champion, .club-dashboard > .club-continue {
+.club-dashboard > .season-scoreboard,
+.club-dashboard > .season-champion {
   grid-column: 1 / -1;
 }
 .club-dashboard > .season-scoreboard, .club-dashboard > .season-standing-summary,
@@ -155,7 +222,14 @@
   align-items: center; gap: .6rem; padding: .35rem 0 .5rem;
 }
 .club-continue button { min-width: 9rem; }
-.club-workspace-section { min-width: 0; margin-top: 1.25rem; }
+.club-workspace-section { min-width: 0; margin-top: .8rem; }
+.club-workspace .season-club-overview { border: 0; margin-top: .6rem; padding-top: 0; }
+.club-workspace .season-scoreboard strong { font-size: 1.12rem; }
+.club-workspace .season-scoreboard > div { padding: 1rem; }
+.club-workspace .season-scoreboard > div > button { justify-self: start; margin-top: .65rem; }
+.club-workspace .season-table-scroll { background: var(--club-card); }
+.club-workspace .season-table thead { background: var(--club-side); }
+.club-workspace .season-table tbody tr:not(.season-my-row):hover { background: var(--club-hover); }
 .club-section-title { margin: 0 0 .8rem; font-size: 1.2rem; }
 .club-workspace .season-columns { margin-top: 0; }
 .club-workspace .season-columns > div { min-width: 0; }
@@ -181,7 +255,7 @@
   background: var(--club-secondary); color: var(--club-text); border-color: var(--club-control-border);
 }
 .club-workspace .secondary-button:hover:not(:disabled) { background: var(--club-secondary-hover); }
-.club-workspace .season-xi-grid label { border-color: var(--club-border); }
+.club-workspace .season-xi-grid label, .club-workspace .season-bench-grid label { border-color: var(--club-border); }
 .club-workspace .season-formation-pitch {
   background: linear-gradient(180deg,var(--club-pitch-top),var(--club-pitch-bottom)); border-color: #69997e;
 }
@@ -201,13 +275,21 @@
 }
 @media (max-width: 800px) {
   #workspace-season .club-workspace { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
-  .club-workspace-sidebar { position: static; padding: .65rem; }
-  .club-sidebar-brand { padding-bottom: .45rem; }
-  .club-workspace-sidebar nav { display: flex; flex-wrap: wrap; }
-  .club-workspace-sidebar a { font-size: .88rem; padding: .5rem .65rem; }
+  .club-workspace-sidebar { position: sticky; top: 4.4rem; z-index: 15; padding: .5rem; }
+  .club-sidebar-brand { padding: .15rem .35rem .45rem; }
+  .club-sidebar-brand .liga-club-label svg { width: 28px; height: 28px; }
+  .club-sidebar-brand .subtle, .club-sidebar-foot { display: none; }
+  .club-workspace-sidebar nav { display: flex; flex-wrap: nowrap; overflow-x: auto;
+    padding: .25rem .25rem .4rem; overscroll-behavior-x: contain; }
+  .club-workspace-sidebar a { flex: none; white-space: nowrap; font-size: .88rem; padding: .5rem .65rem; }
+  .club-workspace-sidebar a[aria-current="location"] { box-shadow: inset 0 -3px var(--club-accent); }
+  .club-workspace-main, .club-workspace-main [id^="club-"] { scroll-margin-top: 12rem; }
 }
 @media (max-width: 560px) {
   #workspace-season .club-workspace { padding: .5rem; }
   .club-dashboard { grid-template-columns: minmax(0,1fr); }
   .club-workspace-main { padding: .15rem; }
+  .club-action-bar { grid-template-columns: minmax(0,1fr); gap: .5rem; padding: .6rem; }
+  .club-standing-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .club-workspace-sidebar a { gap: .35rem; }
 }

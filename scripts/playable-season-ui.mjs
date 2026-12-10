@@ -470,12 +470,29 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     assert.equal(await run((name, region) => {
       const button = [...document.querySelectorAll(region + ' button')]
         .find(item => item.textContent.trim() === name);
-      if (!button || button.disabled) return false;
+      if (!button || button.disabled || button.closest('[hidden]')) return false;
       button.click();
       return true;
     }, label, scope), true, 'Unavailable button: ' + label);
   }
-  const seasonClick = label => click(label, '.season-panel');
+  async function selectClubView(section){
+    assert.equal(await run(name=>{
+      const link=document.querySelector('[aria-label="Управление клубом"] a[href="#club-'+name+'"]');
+      if(!link)return false;
+      if(link.getAttribute('aria-current')!=='location')link.click();
+      return true;
+    },section),true,'Missing club view '+section);
+    await waitFor(()=>run(name=>{
+      const panel=document.querySelector('.club-workspace');
+      const view=document.getElementById('club-'+name);
+      return panel?.dataset.clubView===name&&view&&!view.closest('[hidden]')&&
+        view.getClientRects().length>0;
+    },section),'visible club view '+section);
+  }
+  const seasonClick = async label=>{
+    if(label!=='Начать или продолжить сезон')await selectClubView('match');
+    return click(label,'.season-panel');
+  };
   async function setValue(selector, value) {
     assert.equal(await run((query, next) => {
       const element = document.querySelector(query);
@@ -597,13 +614,22 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     return {selected:document.querySelector('#club-theme').value,
       scheme:style.colorScheme,background:style.backgroundColor,
       text:style.color,inputBackground:select.backgroundColor,
-      inputText:select.color};
+      rootTheme:document.documentElement.dataset.footclubsimSeasonTheme,
+      rootBackground:getComputedStyle(document.documentElement).backgroundColor,
+      inputText:select.color,bodyBackground:getComputedStyle(document.body).backgroundColor,
+      storageBackground:getComputedStyle(document.querySelector('.workspace-storage')).backgroundColor,
+      storageInput:getComputedStyle(document.querySelector('#career-saved-select')).backgroundColor};
   });
   const darkTheme=await themeSnapshot();
   assert.equal(darkTheme.scheme,'dark');
   assert.equal(darkTheme.inputBackground,'rgb(27, 42, 57)',
     'Legacy select styling must not override the dark palette');
   assert.equal(darkTheme.inputText,darkTheme.text);
+  assert.equal(darkTheme.rootTheme,'dark');
+  assert.equal(darkTheme.rootBackground,'rgb(16, 25, 35)');
+  assert.equal(darkTheme.bodyBackground,'rgb(16, 25, 35)');
+  assert.equal(darkTheme.storageBackground,'rgb(28, 41, 56)');
+  assert.equal(darkTheme.storageInput,'rgb(27, 42, 57)');
   await setValue('#club-theme','light');
   await waitFor(async()=>(await themeSnapshot()).scheme==='light','light game theme');
   const lightTheme=await themeSnapshot();
@@ -611,6 +637,16 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.notEqual(lightTheme.text,darkTheme.text);
   assert.equal(lightTheme.inputBackground,'rgb(255, 255, 255)');
   assert.equal(lightTheme.inputText,lightTheme.text);
+  assert.equal(lightTheme.rootTheme,'light');
+  assert.equal(lightTheme.rootBackground,'rgb(231, 238, 244)');
+  assert.equal(lightTheme.bodyBackground,'rgb(231, 238, 244)');
+  assert.notEqual(lightTheme.storageBackground,darkTheme.storageBackground);
+  assert.notEqual(lightTheme.storageInput,darkTheme.storageInput);
+  await click('Тренер и клуб','.workspace-tabs');
+  assert.equal(await run(()=>document.documentElement.hasAttribute('data-footclubsim-season-theme')),false,
+    'Setup must not retain season root theme');
+  await click('Сезон','.workspace-tabs');
+  assert.deepEqual(await themeSnapshot(),lightTheme,'Returning to season must restore the whole theme');
   assert.equal((await state()).revision,current.revision,'Theme changed the journal');
   const navState=await run(()=>{
     const nav=document.querySelector('[aria-label="Управление клубом"]');
@@ -621,18 +657,22 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   });
   assert.deepEqual(navState,{labels:['Главная','Состав','Тактика и матч','Персонал',
     'Календарь клуба','Турниры'],targets:true,active:'Главная'});
-  assert.equal(await run(()=>{
-    document.querySelector('[aria-label="Управление клубом"] a[href="#club-squad"]').click();
-    return document.querySelector('#club-squad').open&&document.activeElement.id==='club-squad';
-  }),true,'Squad navigation must open and focus the real roster');
-  assert.equal(await run(()=>{
-    document.querySelector('[aria-label="Управление клубом"] a[href="#club-home"]').click();
-    return document.activeElement.id==='club-home';
-  }),true);
-  assert.equal(await run(()=>{
-    document.querySelector('.club-continue button').click();
-    return document.activeElement.id==='club-match';
-  }),true,'Continue must reach preparation without committing a match');
+  await selectClubView('squad');
+  assert.equal(await run(()=>document.querySelector('#club-squad').open&&
+    document.activeElement.id==='club-squad'),true,'Squad navigation must open and focus the real roster');
+  assert.equal(await run(()=>document.querySelector('#club-home').hidden&&
+    document.querySelector('#club-match').hidden),true,'Separate views must hide unrelated screens');
+  await selectClubView('calendar');
+  assert.equal(await run(()=>document.querySelector('#club-calendar').open&&
+    document.querySelector('#club-squad').hidden&&document.activeElement.id==='club-calendar'),true);
+  await selectClubView('league');
+  assert.equal(await run(()=>document.querySelector('#club-league').getClientRects().length>0&&
+    document.querySelector('#club-calendar').closest('[hidden]')!==null),true);
+  await selectClubView('home');
+  assert.equal(await run(()=>document.activeElement.id==='club-home'),true);
+  await run(()=>document.querySelector('.club-continue button').click());
+  await waitFor(()=>run(()=>document.activeElement.id==='club-match'&&
+    document.querySelector('#club-home').hidden),'Continue reaches preparation');
   assert.equal((await state()).revision,current.revision,'Workspace navigation advanced the journal');
   assert.equal(await evaluate('document.querySelectorAll(".club-form-token").length'),0);
   assert.equal(await evaluate('document.querySelector(".club-inbox").textContent.includes("Бюджет")'),false);
@@ -645,11 +685,14 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       coach:[...lineup.options].find(option=>option.value.endsWith('-coach')).value,
       analyst:[...tactics.options].find(option=>option.value.endsWith('-analyst')).value};
   });
-  const openStaff=()=>run(()=>{
-    const details=document.querySelector('#staff-lineup').closest('details');
-    if(!details.open)details.querySelector('summary').click();
-    return details.open;
-  });
+  const openStaff=async()=>{
+    await selectClubView('staff');
+    return run(()=>{
+      const details=document.querySelector('#staff-lineup').closest('details');
+      if(!details.open)details.querySelector('summary').click();
+      return details.open;
+    });
+  };
   const assignStaff=async(area,value)=>{
     assert.equal(await openStaff(),true);
     const before=await staffState();
@@ -660,10 +703,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         (await state()).status.startsWith('Обязанности сохранены.');
     },'staff assignment durably saved');
   };
-  assert.equal(await run(()=>{
-    document.querySelector('[aria-label="Управление клубом"] a[href="#club-staff"]').click();
-    return document.querySelector('#club-staff').open&&document.activeElement.id==='club-staff';
-  }),true,'Personnel navigation must reach actual assignments');
+  await selectClubView('staff');
+  assert.equal(await run(()=>document.querySelector('#club-staff').open&&
+    document.activeElement.id==='club-staff'&&document.querySelector('#club-match').hidden),true,
+    'Personnel navigation must reach actual assignments');
   assert.match(await evaluate('document.querySelector("#club-staff").textContent'),
     /Пока недоступны: тренировки, развитие игроков/u);
   assert.equal(await evaluate('document.querySelectorAll("#club-staff select").length'),2,
@@ -726,6 +769,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       dashboardUnavailable:document.querySelector('.club-inbox [data-unavailable]')?.dataset.unavailable??null};
   });
   const checkAvailability = async () => {
+    await selectClubView('squad');
     const all=await availabilitySnapshot();
     assert.equal(all.total,23,'Complete synthetic squad must remain visible');
     assert.equal(all.unknown,0,'Current journal availability must be known');
@@ -821,6 +865,12 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         assert.equal((await state()).revision,before.revision,
           'Advice must not commit a fixture');
         expectedAdvicePlan=advised.plan;
+        await selectClubView('squad');
+        await selectClubView('match');
+        assert.deepEqual(await run(()=>({
+          formation:document.querySelector('#season-formation').value,
+          starters:[...document.querySelectorAll('.season-xi-grid input:checked')].map(input=>input.value).sort(),
+        })),{formation:advised.plan.formation,starters:advised.starters},'Screen navigation must retain uncommitted choices');
         const omitted=await run(()=>{
           const field=document.querySelector('[data-matchday-bench]');
           const before=JSON.parse(field.dataset.matchdayBench);
@@ -1051,10 +1101,16 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.ok(pausedAt !== null, 'No interruption was exercised');
   assert.equal(rememberedVerified,true,'Last XI was not checked');
   assert.equal(current.own, OWN);
+  await selectClubView('squad');
   const endedAvailability=await availabilitySnapshot();
   assert.equal(endedAvailability.total,23);
   assert.equal(endedAvailability.unknown,23);
   assert.equal(await evaluate('document.querySelector("#season-roster-availability").disabled'),true);
+  await selectClubView('home');
+  await click('Протокол последнего матча','#club-home');
+  await waitFor(()=>run(()=>document.querySelector('#club-reports').getClientRects().length>0&&
+    document.querySelector('#club-league').hidden),'Finished season report has its own screen');
+  await selectClubView('home');
   const before = await run(finalSnapshot);
   assert.ok(before.complete);
   assert.equal(before.club, clubId);

@@ -4,7 +4,8 @@ import {m2PreviewStaff,type M2Delegation,
 import type {InitialCareerSave} from '../core/save.js';
 import type {M1V188ManagedXI} from '../core/m1-v188-league-source-journal.js';
 
-export function M2StaffDelegation({career,authority,disabled,onChange}:{
+export function M2StaffDelegation({career,authority,disabled,onChange,hidden}:{
+  readonly hidden?:boolean;
   readonly career:InitialCareerSave;readonly authority:M2Delegation;
   readonly disabled:boolean;
   readonly onChange:(value:M2DelegationAssignment)=>void;
@@ -12,17 +13,24 @@ export function M2StaffDelegation({career,authority,disabled,onChange}:{
   const staff=m2PreviewStaff(career);
   if(!staff.length)return null;
   const labels={lineup:'Стартовый состав и запасные',tactics:'Схема и тактика до матча'};
-  return <details id="club-staff" tabIndex={-1} className="season-club-details"
+  return <details id="club-staff" tabIndex={-1} hidden={hidden} className="season-club-details club-view"
     data-assignment-revision={authority.revision}>
     <summary>Обязанности тренерского штаба</summary>
     <p className="subtle">Сотрудники вымышленные. Назначения сохраняются в
       карьере и применяются к следующему матчу. Вы можете вернуть любую
-      обязанность себе; остальные допущенные игроки попадают на скамейку.
+      обязанность себе. При делегировании состава сотрудник также выбирает запасных.
       Замены и указания во время матча остаются вашими.</p>
     <p className="subtle">Пока недоступны: тренировки, развитие игроков,
       скаутинг, трансферы, контракты, найм сотрудников, молодёжная команда
       и административные обязанности. Их нельзя назначить сотруднику,
       пока соответствующие игровые функции не реализованы.</p>
+    <div className="club-staff-cards">
+      {staff.map(person=><article key={person.id} className="club-dashboard-card">
+        <h3>{person.name}</h3><p className="subtle">{person.role}</p>
+        <p>Подготовка: {person.preparation}/20 · Тактика: {person.tactics}/20</p>
+        <p className="subtle">{person.areas.map(area=>labels[area]).join(' · ')}</p>
+      </article>)}
+    </div>
     <div className="staff-delegation-grid">
       {(['lineup','tactics'] as const).map((area:M2DelegationArea)=>
         <label key={area} htmlFor={'staff-'+area}>{labels[area]}

@@ -179,6 +179,7 @@ jobs:
             }
             $executable = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $executable) { throw "$browserName executable unavailable on Windows runner" }
+            $env:FOOTCLUBSIM_UI_EVIDENCE = Join-Path $env:RUNNER_TEMP 'footclubsim-ui-evidence'
             node scripts/chromium-e2e.mjs "$executable"
             if ($LASTEXITCODE -ne 0) { throw "$browserName interactive smoke failed with code $LASTEXITCODE" }
             $privateFlag = if ($browserName -eq 'Chrome') { '--incognito' } else { '--inprivate' }
@@ -232,6 +233,14 @@ jobs:
           } finally {
             Stop-Process -Id $preview.Id -Force -ErrorAction SilentlyContinue
           }
+
+      - name: Upload synthetic-career UI screenshots
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: club-workspace-${{ matrix.browser }}
+          path: ${{ runner.temp }}/footclubsim-ui-evidence/*.png
+          if-no-files-found: error
+          retention-days: 7
 
   safari-macos:
     name: Safari M0 restore and native v7 IndexedDB CAS

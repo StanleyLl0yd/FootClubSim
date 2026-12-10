@@ -181,11 +181,28 @@ async function run() {
       if (found !== true) throw new Error('Unavailable browser button: ' + label);
     }
 
+    async function selectClubView(section) {
+      const id='club-'+section;
+      const clicked=await evaluate(`(() => {
+        const link=document.querySelector('[aria-label="Управление клубом"] a[href="#'+${JSON.stringify(id)}+'"]');
+        if(!link)return false;
+        if(link.getAttribute('aria-current')!=='location')link.click();
+        return true;
+      })()`);
+      if(!clicked)throw new Error('Missing club screen '+section);
+      await until(async()=>evaluate(`(() => {
+        const target=document.getElementById(${JSON.stringify(id)});
+        return document.querySelector('.club-workspace')?.dataset.clubView===${JSON.stringify(section)}&&
+          target&&!target.closest('[hidden]')&&target.getClientRects().length>0;
+      })()`),'visible '+section+' screen');
+    }
     async function clickSeason(label) {
+      if(label!=='Начать или продолжить сезон')await selectClubView(
+        ['К текущему туру','Закрыть протокол'].includes(label)?'league':'match');
       const found = await evaluate(`(() => {
         const button = Array.from(document.querySelectorAll('.season-panel button'))
           .find(element => element.textContent.trim() === ${JSON.stringify(label)});
-        if (!button || button.disabled) return false;
+        if (!button || button.disabled || button.closest('[hidden]')) return false;
         button.click();
         return true;
       })()`);
@@ -314,6 +331,7 @@ async function run() {
         throw new Error('Full backup import is absent from player UI');
       await clickSeason('Начать или продолжить сезон');
       await waitText('Сезон проверен и загружен. Сыграно матчей: 0 из 240.');
+      await selectClubView('squad');
       const overview=await evaluate(`(() => ({
         squad: document.querySelectorAll('.season-squad tbody tr').length,
         clubFixtures: document.querySelectorAll('.season-own-calendar li').length,
@@ -323,6 +341,9 @@ async function run() {
           !overview.club.includes('Надир')) {
         throw new Error('Player cannot inspect club roster and 30-match calendar');
       }
+      await selectClubView('calendar');
+      if(!(await evaluate("document.querySelector('#club-calendar').open&&document.querySelector('#club-squad').hidden")))
+        throw new Error('Separate club calendar is not accessible');
       await clickSeason('Настроить стартовый состав');
       const eleven=await evaluate(
         "document.querySelectorAll('.season-xi-grid input:checked').length");
@@ -370,6 +391,8 @@ async function run() {
         await send('Emulation.setDeviceMetricsOverride',{
           width,height:900,deviceScaleFactor:1,mobile:false,
         });
+        await selectClubView('squad');
+        await selectClubView('match');
         const layout=await evaluate(`(() => {
           const root=document.querySelector('.season-substitution');
           const labels=[...root.querySelectorAll('.season-tactics-grid > label')];
@@ -393,10 +416,16 @@ async function run() {
               .getBoundingClientRect().width,
             grid:root.querySelector('.season-xi-grid')
               .getBoundingClientRect().width,
+            bench:root.querySelector('.season-bench-grid').getBoundingClientRect().width,
+            sticky:getComputedStyle(document.querySelector('.club-workspace-sidebar')).position,
+            navigation:document.querySelector('.club-workspace-sidebar nav').getBoundingClientRect().width,
+            hiddenSquad:Boolean(document.querySelector('#club-squad').closest('[hidden]')),
+            starters:root.querySelectorAll('.season-xi-grid input:checked').length,
           };
         })()`);
         if(layout.overlap||layout.outside||layout.overflow||
-            layout.pitch<=0||layout.grid<=0)
+            layout.pitch<=0||layout.grid<=0||layout.bench<=0||
+            layout.sticky!=='sticky'||layout.navigation>width||!layout.hiddenSquad||layout.starters!==11)
           throw new Error('XI layout overlap at '+width+'px: '+
             JSON.stringify(layout));
       }
@@ -446,6 +475,7 @@ async function run() {
         "Number(document.querySelector('.season-progress')?.value)");
       if(firstSeasonRevision<=1||firstSeasonRevision>=240)
         throw new Error('Opponent fixtures were not automatically committed');
+      await selectClubView('reports');
       const reportMatches=await evaluate(
         "document.querySelectorAll('.season-match-centre select option').length");
       if(reportMatches!==1)
@@ -939,6 +969,7 @@ async function run() {
         !managerOverview.readiness.every(value=>value==='100%'))
       throw new Error('Opening standings or source readiness unavailable: '+
         JSON.stringify(managerOverview).slice(0,400));
+    await selectClubView('squad');
     const openingRosterScorers=await evaluate(`(() => {
       const rows=[...document.querySelectorAll('.season-squad tbody tr')];
       const headers=[...document.querySelectorAll('.season-squad thead th')];
@@ -1023,6 +1054,7 @@ async function run() {
         .set.call(control,'default');
       control.dispatchEvent(new Event('change',{bubbles:true}));
     })()`);
+    await selectClubView('league');
     const initialScorers=await evaluate(
       "(() => { const root=document.querySelector('.season-scorers'); "+
       "return {exists:!!root,empty:root?.textContent?.includes("+
@@ -1161,6 +1193,7 @@ async function run() {
           value<1||(index>0&&value>leagueScorers.values[index-1])))
       throw new Error('Committed scorer leaderboard invalid: '+
         JSON.stringify(leagueScorers));
+    await selectClubView('league');
     const firstRoundReport=await evaluate(`(() => {
       const control=document.querySelector('#season-calendar-round');
       if(!control)return null;

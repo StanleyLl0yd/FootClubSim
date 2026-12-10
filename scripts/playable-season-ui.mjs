@@ -775,13 +775,25 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(original.valid,'true');
   assert.equal(original.starters,11);
   assert.equal(original.goalkeepers,1);
+  assert.equal(original.starters,original.actualStarters);
+  assert.equal(original.goalkeepers,original.actualGoalkeepers);
   assert.equal(original.foreigners,original.actualForeigners);
   assert.equal(original.bench,original.actualBench);
   assert.equal(original.calculateDisabled,false);
+  const foreignRoster=await run(()=>[...document.querySelectorAll('.season-squad tbody tr[data-roster-status]')]
+    .filter(row=>row.cells[3]?.textContent.trim()==='Да')
+    .map(row=>row.querySelector('[data-caution-player-id]').dataset.cautionPlayerId).sort());
+  assert.equal(foreignRoster.length,6,'Known foreign-player census of the synthetic 23-player roster');
   await setValue('#season-xi-filter','foreign');
-  assert.equal(await run(()=>[...document.querySelectorAll('.season-xi-grid label')]
-    .every(row=>row.querySelector('[data-foreign-player]'))),true);
+  const foreignXI=await waitFor(()=>run(()=>{
+    const rows=[...document.querySelectorAll('.season-xi-grid label')];
+    return rows.length===6&&rows.every(row=>row.querySelector('[data-foreign-player]'))?
+      rows.map(row=>row.querySelector('input').value).sort():null;
+  }),'nonempty foreign-player filter');
+  assert.deepEqual(foreignXI,foreignRoster,'Foreign filter agrees with roster eligibility status');
   await setValue('#season-xi-filter','all');
+  await waitFor(()=>run(()=>document.querySelectorAll('.season-xi-grid label').length===23),
+    'complete registered matchday pool after clearing foreign filter');
   const goalkeeper=await run(()=>{
     const row=[...document.querySelectorAll('.season-xi-grid label')]
       .find(row=>row.querySelector('input').checked&&row.textContent.includes(' · GK'));

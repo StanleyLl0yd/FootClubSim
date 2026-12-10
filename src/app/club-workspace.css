@@ -256,6 +256,13 @@ html[data-footclubsim-season-theme="light"] body {
 }
 .club-workspace .secondary-button:hover:not(:disabled) { background: var(--club-secondary-hover); }
 .club-workspace .season-xi-grid label, .club-workspace .season-bench-grid label { border-color: var(--club-border); }
+.matchday-check { padding: .7rem; margin-bottom: .8rem; border: 1px solid var(--club-border); border-radius: .5rem; background: var(--club-side); }
+.matchday-check-counts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap: .45rem; }
+.matchday-check-counts > span { display: grid; gap: .15rem; padding: .4rem; border-radius: .3rem; background: var(--club-card); font-size: .85rem; }
+.matchday-check-counts strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.matchday-check-counts [data-invalid="true"], .matchday-errors { color: var(--club-loss); }
+.matchday-check p { margin: .45rem 0 0; }
+.matchday-errors { margin: .5rem 0; padding-left: 1.2rem; }
 .club-workspace .season-formation-pitch {
   background: linear-gradient(180deg,var(--club-pitch-top),var(--club-pitch-bottom)); border-color: #69997e;
 }

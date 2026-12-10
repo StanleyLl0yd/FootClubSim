@@ -59,6 +59,7 @@ type Good=Extract<M1V105Run,{ok:true}>;
 type HalfTimeChange=Readonly<{
   outPlayerId:string;inPlayerId:string;elapsedSeconds:2700;
 }>;
+const MATCHDAY_RULES={starterCount:11,maxBench:12,maxForeignersOnField:7} as const;
 const TACTIC_PRESETS=[
   {id:'defend',label:'Сдерживать',mentality:-1,pressing:30,tempo:30},
   {id:'balanced',label:'Баланс',mentality:0,pressing:50,tempo:50},
@@ -303,6 +304,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const xiVisible=xiAvailable.filter(id=>{
     if(xiFilter==='all')return true;
     if(xiFilter==='selected')return xiPlayers.has(id);
+    if(xiFilter==='foreign')return playersById.get(id)?.foreignerForCompetition===true;
     const position=playersById.get(id)?.primaryPosition;
     if(!position)return false;
     if(xiFilter==='GK')return position==='GK';
@@ -384,10 +386,21 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const xiErrors=xiBase&&xiClub?validateLineup({
     clubId:career.selectedClubId,starters:starterIds,
     bench:xiBench,
-  },xiClub,playersById,{
-    starterCount:11,maxBench:12,maxForeignersOnField:7,
-  }):[];
+  },xiClub,playersById,MATCHDAY_RULES):[];
   const xiLegal=!xiSetup||xiErrors.length===0;
+  const xiGoalkeepers=starterIds.filter(id=>playersById.get(id)?.primaryPosition==='GK').length;
+  const xiForeigners=starterIds.filter(id=>playersById.get(id)?.foreignerForCompetition).length;
+  const xiMessages=[...new Set(xiErrors.map(error=>{
+    switch(error.code){
+      case 'STARTER_COUNT':return 'Выберите ровно '+MATCHDAY_RULES.starterCount+' стартовых игроков.';
+      case 'GOALKEEPER_COUNT':return 'В стартовом составе должен быть ровно один вратарь.';
+      case 'FOREIGN_LIMIT':return 'Уберите лишних легионеров из стартового состава (максимум '+MATCHDAY_RULES.maxForeignersOnField+').';
+      case 'BENCH_TOO_LARGE':return 'Сократите скамейку до '+MATCHDAY_RULES.maxBench+' игроков.';
+      case 'DUPLICATE_LINEUP':return 'Один футболист не может быть указан дважды.';
+      case 'INELIGIBLE_PLAYER':return 'Проверьте принадлежность игроков клубу.';
+      default:return 'Не удалось подтвердить ограничения заявки. Обновите сохранение.';
+    }
+  }))];
   const xiFit=xiSetup&&starterIds.length===11?
     inspectM1V2FormationFit(xiFormation,starterIds,playersById):null;
   const tacticalSkill=career.managerProfile?.skills.tacticalKnowledge;
@@ -1213,6 +1226,17 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         {xiSetup&&ownNextNow&&!preview&&!halfTime&&<fieldset
           className="season-substitution" disabled={busy||disabled}>
           <legend>Стартовый состав · {starterIds.length} из 11</legend>
+          <div className="matchday-check" aria-live="polite" data-matchday-valid={xiLegal}>
+            <div className="matchday-check-counts">
+              <span data-xi-count={starterIds.length}>Старт: <strong>{starterIds.length}/{MATCHDAY_RULES.starterCount}</strong></span>
+              <span data-xi-goalkeepers={xiGoalkeepers} data-invalid={xiGoalkeepers!==1}>Вратари: <strong>{xiGoalkeepers}/1</strong></span>
+              <span data-xi-foreigners={xiForeigners} data-invalid={xiForeigners>MATCHDAY_RULES.maxForeignersOnField}>Легионеры: <strong>{xiForeigners}/{MATCHDAY_RULES.maxForeignersOnField}</strong></span>
+              <span data-xi-bench-count={xiBench.length}>Запасные: <strong>{xiBench.length}/{MATCHDAY_RULES.maxBench}</strong></span>
+            </div>
+            {xiLegal?<p className="subtle">{delegatedLineup?'Предварительный состав соответствует численным ограничениям. Окончательный выбор — за штабом.':'Выбранный состав соответствует численным ограничениям матча.'}</p>:
+              <ul className="matchday-errors" role="alert">{xiMessages.map(message=><li key={message}>{message}</li>)}</ul>}
+            <p className="subtle">Это проверка игровой заявки, а не подтверждение регистрации в РФС.</p>
+          </div>
           <p className="subtle">{delegatedLineup?
             'Стартовый состав выбирает назначенный сотрудник при расчёте. Здесь показан предварительный XI; изменение вашей схемы может повлиять на выбор.':
             'Выберите 11 игроков, включая ровно одного вратаря.'}
@@ -1226,6 +1250,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 onChange={event=>setXiFilter(event.target.value)}>
                 <option value="all">Весь состав</option>
                 <option value="selected">Выбранные 11</option>
+                <option value="foreign">Легионеры</option>
                 <option value="GK">Вратари</option>
                 <option value="DEF">Защитники</option>
                 <option value="MID">Полузащитники</option>
@@ -1267,6 +1292,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 }} />
               <span>{playerNames.get(id)??id} ·
                 {' '}{playersById.get(id)?.primaryPosition}
+                {playersById.get(id)?.foreignerForCompetition&&<span data-foreign-player="true"> · Легионер</span>}
                 {readinessById.has(id)?' · готовность '+
                   readinessById.get(id)+'%':''}
                 {ownCautionTallies!==undefined&&<span
@@ -1322,7 +1348,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                     setBenchIds(event.target.checked?[...xiBench,id]:xiBench.filter(player=>player!==id));
                     setManagerSetup(null);
                   }}/>
-                <span>{playerNames.get(id)??id} · {playersById.get(id)?.primaryPosition}</span>
+                <span>{playerNames.get(id)??id} · {playersById.get(id)?.primaryPosition}
+                  {playersById.get(id)?.foreignerForCompetition&&<span data-foreign-player="true"> · Легионер</span>}</span>
               </label>)}
             </div>
           </fieldset>
@@ -1486,9 +1513,6 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             следующим туром. Усталость влияет на автоматическую ротацию
             соперников и вашего состава при автоматическом выборе.
             Это не медицинское заключение.</p>
-          {!xiLegal&&<p role="alert" className="subtle">
-            Проверьте 11 игроков, вратаря и лимит легионеров.
-          </p>}
         </fieldset>}
         {managerSetup&&ownNextNow&&!preview&&!halfTime&&<fieldset
           className="season-substitution" disabled={busy||disabled}>

@@ -439,11 +439,18 @@ async function run() {
             navigation:document.querySelector('.club-workspace-sidebar nav').getBoundingClientRect().width,
             hiddenSquad:Boolean(document.querySelector('#club-squad').closest('[hidden]')),
             starters:root.querySelectorAll('.season-xi-grid input:checked').length,
+            actionsVisible:(()=>{
+              const actions=box(document.querySelector('.club-action-bar'));
+              const tabs=box(document.querySelector('.workspace-tabs'));
+              const menu=box(document.querySelector('.club-workspace-sidebar'));
+              const obstruction=window.innerWidth<=800?Math.max(tabs.bottom,menu.bottom):tabs.bottom;
+              return actions.top>=obstruction-1&&actions.bottom<=window.innerHeight+1;
+            })(),
           };
         })()`);
         if(layout.overlap||layout.outside||layout.overflow||
             layout.pitch<=0||layout.grid<=0||layout.bench<=0||
-            layout.sticky!=='sticky'||layout.navigation>width||!layout.hiddenSquad||layout.starters!==11)
+            layout.sticky!=='sticky'||layout.navigation>width||!layout.hiddenSquad||layout.starters!==11||!layout.actionsVisible)
           throw new Error('XI layout overlap at '+width+'px: '+
             JSON.stringify(layout));
         if(width===390||width===1280)await captureClubView('03-tactics-'+width+'-dark');

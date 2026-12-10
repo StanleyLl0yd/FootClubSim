@@ -19,8 +19,10 @@ export function focusClubSection(section:ClubWorkspaceSection,targetId?:string):
   const target=document.getElementById(targetId??'club-'+section);
   if(!target||target.closest('[hidden]'))return false;
   if(target instanceof HTMLDetailsElement)target.open=true;
-  target.scrollIntoView({block:'start',behavior:'auto'});
   target.focus({preventScroll:true});
+  const scrollTarget=target.id==='club-'+section?
+    target.closest('.club-workspace-main')??target:target;
+  scrollTarget.scrollIntoView({block:'start',behavior:'auto'});
   return true;
 }
 export function ClubWorkspaceNavigation({selected,opened,hasReport,hasStaff,onSelect,

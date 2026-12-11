@@ -337,6 +337,7 @@ html[data-footclubsim-theme="light"] body {
 #workspace-setup .setup-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem); gap: 1rem; align-items: start; }
 #workspace-setup .setup-primary, #workspace-setup .setup-sidebar { min-width: 0; }
 #workspace-setup .setup-club { max-width: none; }
+#workspace-setup .selected-club-badge { background:var(--entry-inner); color:inherit; border-color:var(--entry-border); }
 #workspace-setup .panel, #workspace-setup .metrics div { color: inherit; background: var(--entry-card); border-color: var(--entry-border); }
 #workspace-setup .panel { padding: 1.1rem; margin-bottom: 1rem; }
 #workspace-setup .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; margin: 0 0 1rem; }
@@ -378,7 +379,7 @@ html[data-footclubsim-theme="light"] body {
 .entry-menu-actions .secondary-button:hover:not(:disabled) { background:#385467; }
 .entry-menu-actions button:focus-visible { outline-color:#87cba5; }
 .entry-league { min-width:0; border:1px solid #587467; background:#172a27; border-radius:1rem; padding:1rem; box-shadow:0 12px 32px #0003; }
-.entry-pitch { position:relative; isolation:isolate; display:grid; align-items:center; aspect-ratio:4/5; max-height:430px; border:2px solid #87aa8c; border-radius:.4rem; overflow:hidden; background:repeating-linear-gradient(0deg,#234b3a 0 12.5%,#29563f 12.5% 25%); }
+.entry-pitch { position:relative; isolation:isolate; display:grid; align-items:center; width:100%; aspect-ratio:5/4; max-height:430px; border:2px solid #87aa8c; border-radius:.4rem; overflow:hidden; background:repeating-linear-gradient(0deg,#234b3a 0 12.5%,#29563f 12.5% 25%); }
 .entry-pitch-line { position:absolute; z-index:-1; top:50%; left:0; right:0; border-top:2px solid #a7c7ad; }
 .entry-pitch-circle { position:absolute; z-index:-1; width:34%; aspect-ratio:1; top:50%; left:50%; transform:translate(-50%,-50%); border:2px solid #a7c7ad; border-radius:50%; }
 .entry-pitch-badges { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(.3rem,1.4vw,1rem); padding:clamp(.5rem,2.4vw,1.8rem); place-items:center; }
@@ -390,12 +391,12 @@ html[data-footclubsim-theme="light"] body {
 .entry-stepbar ol { display:flex; list-style:none; gap:.4rem; padding:0; margin:0 0 0 auto; }
 .entry-stepbar li { padding:.45rem .8rem; border:1px solid var(--entry-border); border-radius:.4rem; color:var(--entry-muted); }
 .entry-stepbar li[aria-current="step"] { border-color:var(--entry-accent); color:var(--entry-accent); font-weight:700; }
-.entry-wizard[data-entry-step="manager"] .setup-layout { grid-template-columns:minmax(0,1fr); max-width:960px; margin-inline:auto; }
+#workspace-setup .entry-wizard[data-entry-step="manager"] .setup-layout { grid-template-columns:minmax(0,1fr); max-width:960px; margin-inline:auto; }
 .entry-back { margin:1rem 0; }
 .shell[data-club-theme="light"] .entry-menu { background:linear-gradient(120deg,#f1f5f8,#dce8f0); color:#243648; border-color:#b9c9d6; }
 .shell[data-club-theme="light"] .entry-menu-copy .eyebrow { color:#17634b; }
 .shell[data-club-theme="light"] .entry-menu-copy h1 span,.shell[data-club-theme="light"] .entry-menu-copy > p:not(.eyebrow) { color:#526678; }
-@media (max-width:760px) { .entry-menu { grid-template-columns:minmax(0,1fr); min-height:0; padding:1.3rem; gap:1.5rem; } .entry-pitch { aspect-ratio:5/3; } .entry-pitch-badges { gap:.35rem; padding:.65rem; } .entry-pitch-badges svg { width:min(100%,35px); } .entry-menu-actions { margin-top:1.25rem; } .entry-stepbar ol { margin-left:0; } }
+@media (max-width:760px) { .entry-menu { grid-template-columns:minmax(0,1fr); min-height:0; padding:1.3rem; gap:1.5rem; } .entry-pitch { aspect-ratio:auto; max-height:none; } .entry-pitch-badges { gap:.35rem; padding:.65rem; } .entry-pitch-badges svg { width:min(100%,35px); } .entry-menu-actions { margin-top:1.25rem; } .entry-stepbar ol { margin-left:0; } }
 
 .entry-back h1 { margin:0; }
 .shell[data-club-theme="dark"] .entry-back button { background:#243648; border-color:#6f879b; color:#f0f5f8; }

@@ -230,7 +230,19 @@ async function run() {
             await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
             await evaluate(`(() => {const select=document.querySelector('#club-theme');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(theme)});select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
             await until(()=>evaluate(`document.documentElement.dataset.footclubsimTheme===${JSON.stringify(theme)}`),'menu theme');
-            const valid=await evaluate('document.documentElement.scrollWidth<=window.innerWidth+2&&document.querySelector(".entry-menu").getClientRects().length>0&&document.querySelector(".manager-setup").closest("[hidden]")!==null');
+            const valid=await evaluate(`(() => {
+              const pitch=document.querySelector('.entry-pitch');
+              const bounds=pitch.getBoundingClientRect();
+              const badges=[...pitch.querySelectorAll('svg')];
+              return document.documentElement.scrollWidth<=window.innerWidth+2&&
+                document.querySelector('.entry-menu').getClientRects().length>0&&
+                document.querySelector('.manager-setup').closest('[hidden]')!==null&&
+                badges.length===16&&badges.every(badge=>{
+                  const box=badge.getBoundingClientRect();
+                  return box.width>0&&box.height>0&&box.left>=bounds.left&&box.right<=bounds.right&&
+                    box.top>=bounds.top&&box.bottom<=bounds.bottom;
+                });
+            })()`);
             if(!valid)throw new Error('Invalid first-launch menu at '+width);
             await captureClubView('00-menu-'+width+'-'+theme);
           }
@@ -257,9 +269,10 @@ async function run() {
           await until(()=>evaluate(`document.documentElement.dataset.footclubsimTheme===${JSON.stringify(theme)}`),'career entry theme');
           const layout=await evaluate(`(() => {
             const primary=document.querySelector('.setup-primary').getBoundingClientRect();
-            const sidebar=document.querySelector('.setup-sidebar').getBoundingClientRect();
+            const layout=document.querySelector('.setup-layout').getBoundingClientRect();
             return {overflow:document.documentElement.scrollWidth>window.innerWidth+2,
-              arranged:document.querySelector('.setup-sidebar').hidden&&document.querySelector('.setup-club').hidden&&primary.width>0};
+              arranged:document.querySelector('.setup-sidebar').hidden&&document.querySelector('.setup-club').hidden&&primary.width>0&&
+                Math.abs(primary.width-layout.width)<=1};
           })()`);
           if(layout.overflow||!layout.arranged)throw new Error('Career entry layout '+width+' '+JSON.stringify(layout));
           await evaluate('window.scrollTo(0,0)');

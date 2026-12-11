@@ -52,6 +52,7 @@ export function App() {
     // Display preference only: failures must never block career storage.
     try{localStorage.setItem(THEME_KEY,value);}catch{/* Session-only preference. */}
   }
+  const storageRef=useRef<HTMLDetailsElement>(null);
   const setupTabRef=useRef<HTMLButtonElement>(null);
   const seasonTabRef=useRef<HTMLButtonElement>(null);
   const catalog=mode==='liga'?ligaCatalog:legacyCatalog;
@@ -67,13 +68,11 @@ export function App() {
   const storedListRequest=useRef({generation:0});
   const [storedId,setStoredId]=useState('');
   const [career, setCareer] = useState<InitialCareerSave | null>(null);
-  const seasonTheme=career&&activeTab==='season'?clubTheme:null;
   useLayoutEffect(()=>{
     const root=document.documentElement;
-    if(seasonTheme===null)delete root.dataset.footclubsimSeasonTheme;
-    else root.dataset.footclubsimSeasonTheme=seasonTheme;
-    return()=>{delete root.dataset.footclubsimSeasonTheme;};
-  },[seasonTheme]);
+    root.dataset.footclubsimTheme=clubTheme;
+    return()=>{delete root.dataset.footclubsimTheme;};
+  },[clubTheme]);
   const [manager, setManager] = useState<ManagerProfile | null>(null);
   const [message, setMessage] = useState(WELCOME_MESSAGE);
   const packSelect = useRef<HTMLSelectElement>(null);
@@ -369,14 +368,14 @@ export function App() {
               <ClubBadge key={identity.id} club={identity} size={30}/>)}
             <strong>{club.displayName} · Сезон 1</strong>
           </span>}
-          {career&&<label className="workspace-theme">
+          <label className="workspace-theme">
             Оформление игры
             <select id="club-theme" value={clubTheme}
               onChange={event=>changeClubTheme(event.target.value==='light'?'light':'dark')}>
               <option value="dark">Тёмное</option>
               <option value="light">Светлое</option>
             </select>
-          </label>}
+          </label>
           <span className="edition">Игровая сборка · M2</span>
         </div>
       </header>
@@ -392,7 +391,7 @@ export function App() {
           disabled={!career} onClick={()=>switchWorkspace('season')}>Сезон</button>
       </nav>
 
-      <details className="panel workspace-storage">
+      <details ref={storageRef} className="panel workspace-storage">
         <summary>Сохранения и архивы</summary>
         <div className="workspace-storage-inner">
         <section aria-labelledby="save-title">
@@ -440,7 +439,7 @@ export function App() {
       <div id="workspace-setup" role="tabpanel" aria-labelledby="workspace-setup-tab"
         hidden={activeTab!=='setup'}>
       <section className="hero" aria-labelledby="welcome">
-        <p className="eyebrow">Футбольный клуб под вашим руководством</p>
+        <p className="eyebrow">Карьера · {mode==='liga'?'Лига приколов':'Учебная лига'}</p>
         <h1 id="welcome">{career?'Управление клубом':'Начните свою карьеру'}</h1>
         <p>{career?
           'Ваш тренер, выбранный клуб и настройки карьеры. Вернитесь в раздел «Сезон», чтобы подготовиться к следующему матчу.':
@@ -449,28 +448,15 @@ export function App() {
           <span>Состав и тактика</span><span>Интерактивные матчи</span>
           <span>Турнирная таблица</span><span>Локальные карьеры</span>
         </div>}
+        <button type="button" className="setup-save-shortcut secondary-button" onClick={()=>{
+          if(storageRef.current){storageRef.current.open=true;
+            storageRef.current.scrollIntoView({block:"start"});
+            storageRef.current.querySelector("select")?.focus({preventScroll:true});}
+        }}>Открыть сохранения</button>
       </section>
 
-      <section className="metrics" aria-label="Чемпионат">
-        <div><strong>{catalog.clubs.length}</strong><span>клубов</span></div>
-        <div><strong>{catalog.players.length}</strong><span>футболистов</span></div>
-        <div><strong>{rounds.length}</strong><span>туров</span></div>
-        <div><strong>{rounds.reduce((sum, round) => sum + round.fixtures.length, 0)}</strong><span>матчей в календаре</span></div>
-      </section>
-
-      <details className="panel identities-details">
-        <summary>Клубы «Лиги приколов» · утверждённые эмблемы</summary>
-        <p className="subtle">{mode==='liga'?
-          'Шестнадцать вымышленных клубов с оригинальными эмблемами. Футболисты пока вымышленные, не реальные заявки РПЛ.':
-          'Эмблемы основной игровой лиги. Учебная карьера использует отдельный набор команд.'}</p>
-        <div className="club-identity-grid">
-          {LIGA_PRIKOLOV_IDENTITIES.map(entry => <div className="club-identity" key={entry.id}>
-            <ClubBadge club={entry} size={58} />
-            <span>{entry.name}</span>
-          </div>)}
-        </div>
-      </details>
-
+      <div className="setup-layout">
+      <div className="setup-primary">
       {!career && !manager && <ManagerProfileSetup disabled={working}
         onConfirm={profile => {
           setManager(profile);
@@ -532,6 +518,28 @@ export function App() {
 
       </div>
 
+      </div>
+      <aside className="setup-sidebar" aria-label="Лига и календарь">
+      <section className="metrics" aria-label="Чемпионат">
+        <div><strong>{catalog.clubs.length}</strong><span>клубов</span></div>
+        <div><strong>{catalog.players.length}</strong><span>футболистов</span></div>
+        <div><strong>{rounds.length}</strong><span>туров</span></div>
+        <div><strong>{rounds.reduce((sum, round) => sum + round.fixtures.length, 0)}</strong><span>матчей в календаре</span></div>
+      </section>
+
+      <details className="panel identities-details">
+        <summary>Клубы «Лиги приколов» · утверждённые эмблемы</summary>
+        <p className="subtle">{mode==='liga'?
+          'Шестнадцать вымышленных клубов с оригинальными эмблемами. Футболисты пока вымышленные, не реальные заявки РПЛ.':
+          'Эмблемы основной игровой лиги. Учебная карьера использует отдельный набор команд.'}</p>
+        <div className="club-identity-grid">
+          {LIGA_PRIKOLOV_IDENTITIES.map(entry => <div className="club-identity" key={entry.id}>
+            <ClubBadge club={entry} size={58} />
+            <span>{entry.name}</span>
+          </div>)}
+        </div>
+      </details>
+
       {!career&&<section className="panel" aria-labelledby="schedule-title">
         <h2 id="schedule-title">Календарь · тур {firstRound.number}</h2>
         <p className="subtle">Тестовое двухкруговое расписание. Это не официальный календарь РПЛ.</p>
@@ -543,6 +551,8 @@ export function App() {
           </li>)}
         </ol>
       </section>}
+      </aside>
+      </div>
       </div>
 
       <div id="workspace-season" role="tabpanel" aria-labelledby="workspace-season-tab"

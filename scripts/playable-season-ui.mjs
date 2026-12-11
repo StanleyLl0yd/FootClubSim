@@ -516,6 +516,19 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
 
   const started = Date.now();
   await waitPage('Создайте тренера, выберите клуб');
+  const entryTheme=()=>run(()=>({theme:document.documentElement.dataset.footclubsimTheme,
+    body:getComputedStyle(document.body).backgroundColor,
+    panel:getComputedStyle(document.querySelector('.manager-setup')).backgroundColor,
+    input:getComputedStyle(document.querySelector('#manager-name')).backgroundColor}));
+  await setValue('#club-theme','dark');
+  assert.deepEqual(await entryTheme(),{theme:'dark',body:'rgb(16, 25, 35)',panel:'rgb(28, 41, 56)',input:'rgb(27, 42, 57)'});
+  await setValue('#club-theme','light');
+  assert.deepEqual(await entryTheme(),{theme:'light',body:'rgb(231, 238, 244)',panel:'rgb(255, 255, 255)',input:'rgb(255, 255, 255)'});
+  await setValue('#club-theme','dark');
+  await click('Открыть сохранения');
+  assert.equal(await run(()=>document.querySelector('.workspace-storage').open&&
+    document.activeElement.id==='career-saved-select'),true,'Entry shortcut must open and focus saved careers');
+  await run(()=>{document.querySelector('.workspace-storage').open=false;});
   assert.equal(await evaluate('document.querySelector(".masthead .edition").textContent.trim()'),
     'Игровая сборка · M2');
   assert.equal(await evaluate('document.querySelector(".hero-features").children.length'),4);
@@ -614,7 +627,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     return {selected:document.querySelector('#club-theme').value,
       scheme:style.colorScheme,background:style.backgroundColor,
       text:style.color,inputBackground:select.backgroundColor,
-      rootTheme:document.documentElement.dataset.footclubsimSeasonTheme,
+      rootTheme:document.documentElement.dataset.footclubsimTheme,
       rootBackground:getComputedStyle(document.documentElement).backgroundColor,
       inputText:select.color,bodyBackground:getComputedStyle(document.body).backgroundColor,
       storageBackground:getComputedStyle(document.querySelector('.workspace-storage')).backgroundColor,
@@ -643,8 +656,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.notEqual(lightTheme.storageBackground,darkTheme.storageBackground);
   assert.notEqual(lightTheme.storageInput,darkTheme.storageInput);
   await click('Тренер и клуб','.workspace-tabs');
-  assert.equal(await run(()=>document.documentElement.hasAttribute('data-footclubsim-season-theme')),false,
-    'Setup must not retain season root theme');
+  assert.equal(await run(()=>document.documentElement.dataset.footclubsimTheme),'light',
+    'Setup must share the selected season theme');
   await click('Сезон','.workspace-tabs');
   assert.deepEqual(await themeSnapshot(),lightTheme,'Returning to season must restore the whole theme');
   assert.equal((await state()).revision,current.revision,'Theme changed the journal');
@@ -752,6 +765,71 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     revision:2,lineup:initialStaff.coach,tactics:initialStaff.analyst});
   await assignStaff('lineup','');
   await assignStaff('tactics','');
+  await seasonClick('Настроить стартовый состав');
+  const matchdayCounts=()=>run(()=>{
+    const panel=document.querySelector('.matchday-check');
+    const selected=[...document.querySelectorAll('.season-xi-grid label')]
+      .filter(row=>row.querySelector('input').checked);
+    const bench=document.querySelector('[data-matchday-bench]');
+    const gk=selected.filter(row=>row.textContent.includes(' · GK'));
+    return {valid:panel.dataset.matchdayValid,
+      starters:Number(panel.querySelector('[data-xi-count]').dataset.xiCount),
+      goalkeepers:Number(panel.querySelector('[data-xi-goalkeepers]').dataset.xiGoalkeepers),
+      foreigners:Number(panel.querySelector('[data-xi-foreigners]').dataset.xiForeigners),
+      bench:Number(panel.querySelector('[data-xi-bench-count]').dataset.xiBenchCount),
+      actualStarters:selected.length,actualGoalkeepers:gk.length,
+      actualForeigners:selected.filter(row=>row.querySelector('[data-foreign-player]')).length,
+      actualBench:JSON.parse(bench.dataset.matchdayBench).length,
+      error:panel.querySelector('[role="alert"]')?.textContent??'',
+      calculateDisabled:[...document.querySelectorAll('.season-panel button')]
+        .find(button=>button.textContent.trim()==='Рассчитать матч').disabled};
+  });
+  const original=await matchdayCounts();
+  assert.equal(original.valid,'true');
+  assert.equal(original.starters,11);
+  assert.equal(original.goalkeepers,1);
+  assert.equal(original.starters,original.actualStarters);
+  assert.equal(original.goalkeepers,original.actualGoalkeepers);
+  assert.equal(original.foreigners,original.actualForeigners);
+  assert.equal(original.bench,original.actualBench);
+  assert.equal(original.calculateDisabled,false);
+  const foreignRoster=await run(()=>[...document.querySelectorAll('.season-squad tbody tr[data-roster-status]')]
+    .filter(row=>row.cells[3]?.textContent.trim()==='Да')
+    .map(row=>row.dataset.rosterPlayerId).sort());
+  assert.equal(foreignRoster.length,6,'Known foreign-player census of the synthetic 23-player roster');
+  assert.ok(foreignRoster.every(id=>typeof id==='string'&&id.length>0),'Roster rows must identify players independently of caution policy');
+  assert.equal(new Set(foreignRoster).size,6,'Foreign-player roster IDs must be unique');
+  await setValue('#season-xi-filter','foreign');
+  const foreignXI=await waitFor(()=>run(()=>{
+    const rows=[...document.querySelectorAll('.season-xi-grid label')];
+    return rows.length===6&&rows.every(row=>row.querySelector('[data-foreign-player]'))?
+      rows.map(row=>row.querySelector('input').value).sort():null;
+  }),'nonempty foreign-player filter');
+  assert.deepEqual(foreignXI,foreignRoster,'Foreign filter agrees with roster eligibility status');
+  await setValue('#season-xi-filter','all');
+  await waitFor(()=>run(()=>document.querySelectorAll('.season-xi-grid label').length===23),
+    'complete registered matchday pool after clearing foreign filter');
+  const goalkeeper=await run(()=>{
+    const row=[...document.querySelectorAll('.season-xi-grid label')]
+      .find(row=>row.querySelector('input').checked&&row.textContent.includes(' · GK'));
+    const input=row.querySelector('input'); const id=input.value; input.click(); return id;
+  });
+  const invalid=await waitFor(async()=>{
+    const counts=await matchdayCounts();
+    return counts.starters===10&&counts.goalkeepers===0?counts:null;
+  },'live incomplete XI feedback');
+  assert.equal(invalid.valid,'false');
+  assert.equal(invalid.calculateDisabled,true);
+  assert.match(invalid.error,/ровно 11/u);
+  assert.match(invalid.error,/ровно один вратарь/u);
+  assert.equal(await run(id=>{
+    const input=[...document.querySelectorAll('.season-xi-grid input')].find(input=>input.value===id);
+    if(!input||input.disabled)return false;input.click();return true;
+  },goalkeeper),true);
+  await waitFor(async()=>(await matchdayCounts()).valid==='true','restored legal XI');
+  assert.deepEqual(await matchdayCounts(),original);
+  assert.equal((await state()).revision,current.revision,'Matchday feedback must not advance career');
+  await seasonClick('Вернуть автосостав');
   const availabilitySnapshot = () => run(() => {
     const table=document.querySelector('.season-squad');
     const rows=[...table.querySelectorAll('tbody tr[data-roster-status]')];

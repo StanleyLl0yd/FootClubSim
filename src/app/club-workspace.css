@@ -359,3 +359,40 @@ html[data-footclubsim-theme="light"] body {
 @media (max-width: 560px) { #workspace-setup .hero, #workspace-setup .panel { padding: .85rem; } .masthead { flex-wrap: wrap; } .workspace-context { justify-content: flex-start; } }
 
 #workspace-setup .hero .setup-save-shortcut:hover:not(:disabled) { background: #385467; }
+
+/* Initial navigation is a game menu, not a long configuration form. */
+.shell:not(.has-career)[data-entry-view="menu"] .workspace-storage:not([open]),
+.shell:not(.has-career)[data-entry-view="wizard"] .workspace-storage:not([open]) { display:none; }
+.shell:not(.has-career)[data-entry-view="menu"] .preview-footer { display:none; }
+.entry-menu { display:grid; grid-template-columns:minmax(0, .95fr) minmax(0,1.05fr); min-height:min(640px,76vh); gap:clamp(1rem,4vw,4rem); align-items:center; padding:clamp(1.5rem,5vw,5rem); background:linear-gradient(120deg,#142536,#1c3548); border:1px solid #41576b; border-radius:1rem; color:#f0f5f8; }
+.entry-menu-copy { min-width:0; }
+.entry-menu-copy .eyebrow { color:#87cba5; }
+.entry-menu-copy h1 { font-size:clamp(2.4rem,5.4vw,5rem); line-height:1.04; letter-spacing:-.055em; margin:.6rem 0 1.15rem; overflow-wrap:anywhere; }
+.entry-menu-copy h1 span { display:block; font-size:clamp(1.05rem,2vw,1.55rem); letter-spacing:0; font-weight:550; margin-top:.7rem; color:#bdcbd8; }
+.entry-menu-copy > p:not(.eyebrow) { color:#bdcbd8; }
+.entry-menu-actions { display:grid; gap:.75rem; max-width:27rem; margin:2rem 0 1rem; }
+.entry-menu-actions button { min-height:3.65rem; display:flex; align-items:center; justify-content:space-between; text-align:left; font-size:1.12rem; padding:.9rem 1.2rem; }
+.entry-menu-actions button:first-child { background:#315947; border-color:#87cba5; color:#fff; }
+.entry-menu-actions button:first-child:hover:not(:disabled) { background:#3e6e55; }
+.entry-menu-actions .secondary-button { background:#243648; border-color:#6f879b; color:#f0f5f8; }
+.entry-menu-actions .secondary-button:hover:not(:disabled) { background:#385467; }
+.entry-menu-actions button:focus-visible { outline-color:#87cba5; }
+.entry-league { min-width:0; border:1px solid #587467; background:#172a27; border-radius:1rem; padding:1rem; box-shadow:0 12px 32px #0003; }
+.entry-pitch { position:relative; isolation:isolate; display:grid; align-items:center; aspect-ratio:4/5; max-height:430px; border:2px solid #87aa8c; border-radius:.4rem; overflow:hidden; background:repeating-linear-gradient(0deg,#234b3a 0 12.5%,#29563f 12.5% 25%); }
+.entry-pitch-line { position:absolute; z-index:-1; top:50%; left:0; right:0; border-top:2px solid #a7c7ad; }
+.entry-pitch-circle { position:absolute; z-index:-1; width:34%; aspect-ratio:1; top:50%; left:50%; transform:translate(-50%,-50%); border:2px solid #a7c7ad; border-radius:50%; }
+.entry-pitch-badges { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(.3rem,1.4vw,1rem); padding:clamp(.5rem,2.4vw,1.8rem); place-items:center; }
+.entry-pitch-badges svg { width:min(100%,48px); height:auto; filter:drop-shadow(0 2px 3px #0006); }
+.entry-league-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.35rem; padding:.9rem .25rem .1rem; color:#e4f2e8; }
+.entry-league-meta span { font-size:.8rem; color:#bdcbd8; }
+.entry-stepbar { display:flex; align-items:center; flex-wrap:wrap; gap:.8rem 1.2rem; margin:1rem 0; }
+.entry-stepbar h1 { font-size:clamp(1.25rem,2.5vw,1.8rem); margin:0; }
+.entry-stepbar ol { display:flex; list-style:none; gap:.4rem; padding:0; margin:0 0 0 auto; }
+.entry-stepbar li { padding:.45rem .8rem; border:1px solid var(--entry-border); border-radius:.4rem; color:var(--entry-muted); }
+.entry-stepbar li[aria-current="step"] { border-color:var(--entry-accent); color:var(--entry-accent); font-weight:700; }
+.entry-wizard .setup-layout:has(.manager-setup) { grid-template-columns:minmax(0,1fr); max-width:960px; margin-inline:auto; }
+.entry-back { margin:1rem 0; }
+.shell[data-club-theme="light"] .entry-menu { background:linear-gradient(120deg,#f1f5f8,#dce8f0); color:#243648; border-color:#b9c9d6; }
+.shell[data-club-theme="light"] .entry-menu-copy .eyebrow { color:#17634b; }
+.shell[data-club-theme="light"] .entry-menu-copy h1 span,.shell[data-club-theme="light"] .entry-menu-copy > p:not(.eyebrow) { color:#526678; }
+@media (max-width:760px) { .entry-menu { grid-template-columns:minmax(0,1fr); min-height:0; padding:1.3rem; gap:1.5rem; } .entry-pitch { aspect-ratio:5/3; } .entry-pitch-badges { gap:.35rem; padding:.65rem; } .entry-pitch-badges svg { width:min(100%,35px); } .entry-menu-actions { margin-top:1.25rem; } .entry-stepbar ol { margin-left:0; } }

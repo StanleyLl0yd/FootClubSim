@@ -516,6 +516,15 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
 
   const started = Date.now();
   await waitPage('Создайте тренера, выберите клуб');
+  assert.equal(await run(()=>document.querySelector('.entry-menu').getClientRects().length>0&&
+    document.querySelector('.manager-setup').closest('[hidden]')!==null&&document.querySelector('.workspace-tabs').hidden),true,
+    'First launch must show a real menu, not the manager form');
+  await click('Загрузить карьеру →');
+  await waitFor(()=>run(()=>document.querySelector('.shell').dataset.entryView==='saves'&&
+    document.querySelector('.workspace-storage').open&&document.activeElement.id==='career-saved-select'), 'load career screen and focus');
+  await click('Главное меню');
+  await click('Новая игра →');
+  await waitFor(()=>run(()=>!document.querySelector('.manager-setup').closest('[hidden]')),'manager creation step');
   const entryTheme=()=>run(()=>({theme:document.documentElement.dataset.footclubsimTheme,
     body:getComputedStyle(document.body).backgroundColor,
     panel:getComputedStyle(document.querySelector('.manager-setup')).backgroundColor,
@@ -525,10 +534,9 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   await setValue('#club-theme','light');
   assert.deepEqual(await entryTheme(),{theme:'light',body:'rgb(231, 238, 244)',panel:'rgb(255, 255, 255)',input:'rgb(255, 255, 255)'});
   await setValue('#club-theme','dark');
-  await click('Открыть сохранения');
-  assert.equal(await run(()=>document.querySelector('.workspace-storage').open&&
-    document.activeElement.id==='career-saved-select'),true,'Entry shortcut must open and focus saved careers');
-  await run(()=>{document.querySelector('.workspace-storage').open=false;});
+  assert.equal(await run(()=>document.querySelector('.setup-club').hidden&&
+    document.querySelector('.entry-stepbar [aria-current="step"]').textContent.includes('Тренер')),true,
+    'Club selection must be a separate second step');
   assert.equal(await evaluate('document.querySelector(".masthead .edition").textContent.trim()'),
     'Игровая сборка · M2');
   assert.equal(await evaluate('document.querySelector(".hero-features").children.length'),4);
@@ -591,6 +599,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.deepEqual((await wizard()).skills, custom.skills,
     'Biography regeneration changed custom manager skills');
   await click('Подтвердить тренера');
+  await waitFor(()=>run(()=>!document.querySelector('.setup-club').hidden&&
+    document.querySelector('.entry-stepbar [aria-current="step"]').textContent.includes('Клуб')),'club selection step');
   await setValue('#club-select', clubId);
   await click('Создать стартовую карьеру');
   const careerId = await evaluate('document.querySelector("#career-saved-select").value');

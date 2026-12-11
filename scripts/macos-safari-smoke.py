@@ -373,10 +373,11 @@ def main():
 
             wd(session, "url", {"url": APP_URL})
             text = wait_for_text(session, "Начните свою карьеру")
-            for expected in ("Календарь", "Сохранения", "368", "240"):
+            for expected in ("Новая игра", "Загрузить карьеру", "16 клубов", "240 матчей"):
                 if expected not in text:
                     raise AssertionError(f"Safari rendered UI without {expected!r}")
 
+            click(session, "Новая игра →")
             profile_started = run_script(session, """
                 const name = document.querySelector('#manager-name');
                 if (!name || !document.querySelector('#club-select')?.disabled) return false;

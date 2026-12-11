@@ -221,7 +221,7 @@ export function M1ClubOverview({
             const tally=cautionsById.get(id);
             const availability=!availabilityKnown?'unknown':
               holds.length?'blocked':'clear';
-            return player?<tr key={player.id} data-roster-status={availability}>
+            return player?<tr key={player.id} data-roster-player-id={player.id} data-roster-status={availability}>
               <th scope="row">{player.displayName}</th>
               <td>{POSITION_LABELS[player.primaryPosition]}</td>
               <td className={holds.length?'season-form-loss':undefined}>

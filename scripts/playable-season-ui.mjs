@@ -795,8 +795,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(original.calculateDisabled,false);
   const foreignRoster=await run(()=>[...document.querySelectorAll('.season-squad tbody tr[data-roster-status]')]
     .filter(row=>row.cells[3]?.textContent.trim()==='Да')
-    .map(row=>row.querySelector('[data-caution-player-id]').dataset.cautionPlayerId).sort());
+    .map(row=>row.dataset.rosterPlayerId).sort());
   assert.equal(foreignRoster.length,6,'Known foreign-player census of the synthetic 23-player roster');
+  assert.ok(foreignRoster.every(id=>typeof id==='string'&&id.length>0),'Roster rows must identify players independently of caution policy');
+  assert.equal(new Set(foreignRoster).size,6,'Foreign-player roster IDs must be unique');
   await setValue('#season-xi-filter','foreign');
   const foreignXI=await waitFor(()=>run(()=>{
     const rows=[...document.querySelectorAll('.season-xi-grid label')];

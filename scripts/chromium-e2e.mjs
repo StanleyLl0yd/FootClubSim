@@ -217,7 +217,36 @@ async function run() {
       })()`);
       if (found !== true) throw new Error('Unavailable season button: ' + label);
     }
+    let entryEvidenceCaptured=false;
     async function setupManager(name, custom = false) {
+      if(process.env.FOOTCLUBSIM_UI_EVIDENCE&&!entryEvidenceCaptured){
+        const previous=await evaluate('document.querySelector("#club-theme").value');
+        for(const [theme,width] of [['dark',1440],['light',1440],['dark',390]]){
+          await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+          await evaluate(`(() => {
+            const select=document.querySelector('#club-theme');
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(theme)});
+            select.dispatchEvent(new Event('change',{bubbles:true}));
+          })()`);
+          await until(()=>evaluate(`document.documentElement.dataset.footclubsimTheme===${JSON.stringify(theme)}`),'career entry theme');
+          const layout=await evaluate(`(() => {
+            const primary=document.querySelector('.setup-primary').getBoundingClientRect();
+            const sidebar=document.querySelector('.setup-sidebar').getBoundingClientRect();
+            return {overflow:document.documentElement.scrollWidth>window.innerWidth+2,
+              arranged:window.innerWidth>900?sidebar.left>=primary.right-1:sidebar.top>=primary.bottom-1};
+          })()`);
+          if(layout.overflow||!layout.arranged)throw new Error('Career entry layout '+width+' '+JSON.stringify(layout));
+          await evaluate('window.scrollTo(0,0)');
+          await captureClubView('00-entry-'+width+'-'+theme);
+        }
+        await evaluate(`(() => {
+          const select=document.querySelector('#club-theme');
+          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(previous)});
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+        })()`);
+        await send('Emulation.clearDeviceMetricsOverride');
+        entryEvidenceCaptured=true;
+      }
       const selected = await evaluate(`(() => {
         const input = document.querySelector('#manager-name');
         if (!input || !document.querySelector('#club-select')?.disabled) return false;

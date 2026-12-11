@@ -10,7 +10,7 @@ Status: policy and proposed workflow; no third-party dataset has been imported o
 
 ## Owner update: 2026-10-14, parody prototypes and badges
 
-The owner subsequently approved all 16 exact fictional names and original three-ring badges; real 2026/27 squad/staff memberships, ages, nationalities and role/ability **as factual starting-prototype inputs** with fictional person names. See [ADR-0005](adr/0005-liga-prikolov-brand-and-personnel.md). This **changes the intended future fictional roster design**, but does not confer rights to reproduce a third-party club database or authorize unlicensed bulk scraping. Person-level facts and provenance remain unverified. The 46 approved «Надир» names and a 15-club worklist are stored under `data/drafts/` and are not part of the playable M0 data pack.
+The owner subsequently approved all 16 exact fictional names and original three-ring badges; real 2026/27 squad/staff memberships, ages, nationalities and role/ability **as factual starting-prototype inputs** with fictional person names. See [ADR-0005](adr/0005-liga-prikolov-brand-and-personnel.md). This **changes the intended future fictional roster design**, but does not confer rights to reproduce a third-party club database or authorize unlicensed bulk scraping. Person-level facts and provenance remain unverified. The 46 approved «Надир» names, a 15-club worklist and the separate author-created 15-head-coach identity draft are stored under `data/drafts/` and are not part of the playable M0 data pack. The head-coach draft contains fictional names, club IDs and original reserved person IDs only; no real appointments, biographical facts or rights declarations are imported.
 
 ## Approved «Лига приколов» data scope (2026-10-14)
 

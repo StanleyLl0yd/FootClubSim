@@ -30,7 +30,7 @@ Wikidata's original structured records are generally available under CC0, but av
 5. Run full baseline regression suite; test pack freeze when a saved career is started, and rejection of a mismatched pack. Do not overwrite the M0 seed pack.
 6. Hold external release until rights, effective RFU sporting regulation editions and brand/publicity review pass. M0 completion still requires its separate full-repo two-pass audit.
 
-**Current recorded facts:** the draft contains 46 fictional names for «Надир» with stable IDs and zero asserted verified real roster facts; 15 other clubs have approved identities/badges but no roster facts yet. Do not report a verified 16-club 2026/27 personnel database.
+**Current recorded facts:** the existing blocked personnel manifest contains 46 owner-approved fictional names for «Надир» with stable IDs and zero verified real roster facts. Separately, [the head-coach identity draft](../data/drafts/liga-head-coach-identities-v1.json) preserves the 15 author-created parody names and IDs 0047–0061 recorded in [#91](https://github.com/StanleyLl0yd/FootClubSim/issues/91#issuecomment-7554630098). Together with the existing «Надир» head-coach identity 0027, all 16 clubs now have a proposed fictional head-coach identity. This is not a verified appointment or registration, a rights clearance, or part of the current blocked personnel manifest or playable catalog. Do not report a verified 16-club 2026/27 personnel database.
 
 ## Wikipedia sourcing for future prototype facts (owner instruction 2026-10-14)
 

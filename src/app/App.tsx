@@ -46,6 +46,8 @@ export function App() {
   const ligaCatalog=useMemo(()=>createLigaPrikolovPreviewCatalog(2026),[]);
   const [mode,setMode]=useState<PackMode>('liga');
   const [activeTab,setActiveTab]=useState<'setup'|'season'>('setup');
+  const [entryView,setEntryView]=useState<'menu'|'wizard'|'saves'>('menu');
+  const entryHeading=useRef<HTMLHeadingElement>(null);
   const [clubTheme,setClubTheme]=useState<ClubTheme>(loadClubTheme);
   function changeClubTheme(value:ClubTheme):void{
     setClubTheme(value);
@@ -96,8 +98,31 @@ export function App() {
     return()=>{requestState.generation++;};
   },[refreshStoredCareers]);
   useEffect(() => {
-    if (manager) packSelect.current?.focus();
-  }, [manager]);
+    if (manager&&entryView==='wizard') packSelect.current?.focus();
+  }, [manager,entryView]);
+  useLayoutEffect(()=>{
+    if(!career&&entryView==='wizard'){
+      window.scrollTo({top:0,behavior:'auto'});
+      if(!manager)entryHeading.current?.focus({preventScroll:true});
+    }
+  },[entryView,career,manager]);
+
+  function openSavedCareers():void{
+    if(!career)setEntryView('saves');
+    if(storageRef.current){
+      storageRef.current.open=true;
+      requestAnimationFrame(()=>{
+        storageRef.current?.scrollIntoView({block:'start'});
+        storageRef.current?.querySelector('select')?.focus({preventScroll:true});
+      });
+    }
+  }
+  function returnToMenu():void{
+    setEntryView('menu');
+    if(storageRef.current)storageRef.current.open=false;
+    window.scrollTo({top:0,behavior:'auto'});
+    requestAnimationFrame(()=>document.getElementById('entry-new-game')?.focus({preventScroll:true}));
+  }
 
   function modeForSaved(value:InitialCareerSave):PackMode|null{
     if(value.basePackId===legacyCatalog.packId&&
@@ -121,6 +146,8 @@ export function App() {
 
   function startNewCareer(): void {
     switchWorkspace('setup');
+    setEntryView('wizard');
+    if(storageRef.current)storageRef.current.open=false;
     setMode('liga');
     setSelectedClubId(ligaCatalog.clubs[0]!.id);
     setCareer(null);
@@ -357,7 +384,7 @@ export function App() {
   }
 
   return (
-    <main className={career?'shell has-career':'shell'} data-club-theme={clubTheme} data-active-workspace={activeTab}>
+    <main className={career?'shell has-career':'shell'} data-club-theme={clubTheme} data-active-workspace={activeTab} data-entry-view={entryView}>
       <header className="masthead">
         <div className="brand"><span className="brand-mark" aria-hidden="true">FC</span>
           <span>FootClubSim</span></div>
@@ -380,7 +407,7 @@ export function App() {
         </div>
       </header>
 
-      <nav className="workspace-tabs" role="tablist" aria-label="Разделы карьеры">
+      <nav className="workspace-tabs" role="tablist" aria-label="Разделы карьеры" hidden={!career}>
         <button ref={setupTabRef} id="workspace-setup-tab" type="button"
           role="tab" aria-controls="workspace-setup" aria-selected={activeTab==='setup'}
           tabIndex={activeTab==='setup'?0:-1} onKeyDown={onTabKeyDown}
@@ -391,6 +418,7 @@ export function App() {
           disabled={!career} onClick={()=>switchWorkspace('season')}>Сезон</button>
       </nav>
 
+      {!career&&entryView==='saves'&&<div className="entry-stepbar entry-back"><button type="button" className="secondary-button" disabled={working} onClick={returnToMenu}>Главное меню</button><h1>Загрузить карьеру</h1></div>}
       <details ref={storageRef} className="panel workspace-storage">
         <summary>Сохранения и архивы</summary>
         <div className="workspace-storage-inner">
@@ -438,21 +466,46 @@ export function App() {
 
       <div id="workspace-setup" role="tabpanel" aria-labelledby="workspace-setup-tab"
         hidden={activeTab!=='setup'}>
-      <section className="hero" aria-labelledby="welcome">
+      {!career&&<section className="entry-menu" aria-labelledby="entry-title" hidden={entryView!=='menu'}>
+        <div className="entry-menu-copy">
+          <p className="eyebrow">Футбольный менеджер · Лига приколов</p>
+          <h1 id="entry-title">FootClubSim<span>Начните свою карьеру</span></h1>
+          <p>Ваш клуб. Ваши решения. Ваш сезон.</p>
+          <div className="entry-menu-actions">
+            <button type="button" id="entry-new-game" disabled={working} onClick={()=>{
+              setEntryView('wizard');
+              if(storageRef.current)storageRef.current.open=false;
+            }}>Новая игра <span aria-hidden="true">→</span></button>
+            <button type="button" className="secondary-button" disabled={working} onClick={openSavedCareers}>Загрузить карьеру <span aria-hidden="true">→</span></button>
+          </div>
+          <p className="entry-save-note">{storedPage.ids.length>0?'В браузере есть сохранённые карьеры.':'Начните новый сезон или восстановите карьеру из файла.'}</p>
+          <p className="subtle">Игровая сборка M2 · один сезон. Составы вымышленные.</p>
+        </div>
+        <div className="entry-league" aria-label="Лига приколов">
+          <div className="entry-pitch" aria-hidden="true"><div className="entry-pitch-line"/><div className="entry-pitch-circle"/>
+            <div className="entry-pitch-badges">
+              {LIGA_PRIKOLOV_IDENTITIES.map(identity=><ClubBadge key={identity.id} club={identity} size={48}/>)}
+            </div>
+          </div>
+          <div className="entry-league-meta"><strong>Лига приколов</strong><span>{ligaCatalog.clubs.length} клубов · {rounds.length} туров · {rounds.reduce((sum,round)=>sum+round.fixtures.length,0)} матчей</span></div>
+        </div>
+      </section>}
+      <div className="entry-wizard" data-entry-step={career?'active':manager?'club':'manager'} hidden={!career&&entryView!=='wizard'}>
+      {!career&&<div className="entry-stepbar">
+        <button type="button" className="secondary-button" disabled={working} onClick={returnToMenu}>Главное меню</button>
+        <h1 ref={entryHeading} tabIndex={-1}>Новая карьера</h1>
+        <ol aria-label="Этапы создания карьеры">
+          <li aria-current={!manager?'step':undefined}>1. Тренер</li>
+          <li aria-current={manager?'step':undefined}>2. Клуб</li>
+        </ol>
+      </div>}
+      <section className="hero" aria-labelledby="welcome" hidden={!career}>
         <p className="eyebrow">Карьера · {mode==='liga'?'Лига приколов':'Учебная лига'}</p>
         <h1 id="welcome">{career?'Управление клубом':'Начните свою карьеру'}</h1>
         <p>{career?
           'Ваш тренер, выбранный клуб и настройки карьеры. Вернитесь в раздел «Сезон», чтобы подготовиться к следующему матчу.':
           'Создайте тренера, выберите клуб и проведите сезон «Лиги приколов». Управляйте составом и тактикой, вмешивайтесь в матчи и боритесь за место в чемпионате.'}</p>
-        {!career&&<div className="hero-features" aria-label="Возможности игры">
-          <span>Состав и тактика</span><span>Интерактивные матчи</span>
-          <span>Турнирная таблица</span><span>Локальные карьеры</span>
-        </div>}
-        <button type="button" className="setup-save-shortcut secondary-button" onClick={()=>{
-          if(storageRef.current){storageRef.current.open=true;
-            storageRef.current.scrollIntoView({block:"start"});
-            storageRef.current.querySelector("select")?.focus({preventScroll:true});}
-        }}>Открыть сохранения</button>
+        <button type="button" className="setup-save-shortcut secondary-button" onClick={openSavedCareers}>Открыть сохранения</button>
       </section>
 
       <div className="setup-layout">
@@ -463,7 +516,7 @@ export function App() {
           setMessage('Тренер подтверждён. Теперь выберите клуб.');
         }} />}
 
-      <div className="setup-club">
+      <div className="setup-club" hidden={!career&&!manager}>
         <section className="panel" aria-labelledby="club-title">
           <h2 id="club-title">2. Ваш клуб</h2>
           {!career && !manager && <p className="subtle">Сначала подтвердите профиль тренера.</p>}
@@ -519,7 +572,7 @@ export function App() {
       </div>
 
       </div>
-      <aside className="setup-sidebar" aria-label="Лига и календарь">
+      <aside className="setup-sidebar" aria-label="Лига и календарь" hidden={!career&&!manager}>
       <section className="metrics" aria-label="Чемпионат">
         <div><strong>{catalog.clubs.length}</strong><span>клубов</span></div>
         <div><strong>{catalog.players.length}</strong><span>футболистов</span></div>
@@ -552,6 +605,7 @@ export function App() {
         </ol>
       </section>}
       </aside>
+      </div>
       </div>
       </div>
 

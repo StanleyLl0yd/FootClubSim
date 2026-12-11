@@ -168,6 +168,10 @@ async function run() {
     }
 
     async function click(label) {
+      if(label==='Восстановить из браузера'&&await evaluate('document.querySelector(".shell").dataset.entryView==="menu"&&!document.querySelector(".shell").classList.contains("has-career")')){
+        await click('Загрузить карьеру →');
+        await until(()=>evaluate('document.querySelector(".workspace-storage").open'),'open save management from menu');
+      }
       const found = await evaluate(`(() => {
         const button = Array.from(document.querySelectorAll(${JSON.stringify(label === 'Рассчитать матч' ? '.technical-tests button' : 'button')})).find(
           element => element.textContent.trim() === ${JSON.stringify(label)}
@@ -218,7 +222,41 @@ async function run() {
       if (found !== true) throw new Error('Unavailable season button: ' + label);
     }
     let entryEvidenceCaptured=false;
+    let clubStepEvidenceCaptured=false;
     async function setupManager(name, custom = false) {
+      if(await evaluate('document.querySelector(".shell").dataset.entryView==="menu"')){
+        if(process.env.FOOTCLUBSIM_UI_EVIDENCE&&!entryEvidenceCaptured){
+          for(const [theme,width] of [['dark',1440],['light',1440],['dark',390]]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+            await evaluate(`(() => {const select=document.querySelector('#club-theme');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(theme)});select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+            await until(()=>evaluate(`document.documentElement.dataset.footclubsimTheme===${JSON.stringify(theme)}`),'menu theme');
+            const valid=await evaluate(`(() => {
+              const pitch=document.querySelector('.entry-pitch');
+              const bounds=pitch.getBoundingClientRect();
+              const badges=[...pitch.querySelectorAll('svg')];
+              return document.documentElement.scrollWidth<=window.innerWidth+2&&
+                document.querySelector('.entry-menu').getClientRects().length>0&&
+                document.querySelector('.manager-setup').closest('[hidden]')!==null&&
+                badges.length===16&&badges.every(badge=>{
+                  const box=badge.getBoundingClientRect();
+                  return box.width>0&&box.height>0&&box.left>=bounds.left&&box.right<=bounds.right&&
+                    box.top>=bounds.top&&box.bottom<=bounds.bottom;
+                });
+            })()`);
+            if(!valid)throw new Error('Invalid first-launch menu at '+width);
+            await captureClubView('00-menu-'+width+'-'+theme);
+          }
+          await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+          await click('Загрузить карьеру →');
+          await until(()=>evaluate('document.querySelector(".shell").dataset.entryView==="saves"&&document.querySelector(".workspace-storage").open'),'dedicated load screen');
+          await evaluate('window.scrollTo(0,0)');
+          await captureClubView('00-load-dark');
+          await click('Главное меню');
+          await until(()=>evaluate('document.querySelector(".shell").dataset.entryView==="menu"'),'return to game menu');
+          await send('Emulation.clearDeviceMetricsOverride');
+        }
+        await click('Новая игра →');
+      }
       if(process.env.FOOTCLUBSIM_UI_EVIDENCE&&!entryEvidenceCaptured){
         const previous=await evaluate('document.querySelector("#club-theme").value');
         for(const [theme,width] of [['dark',1440],['light',1440],['dark',390]]){
@@ -231,9 +269,10 @@ async function run() {
           await until(()=>evaluate(`document.documentElement.dataset.footclubsimTheme===${JSON.stringify(theme)}`),'career entry theme');
           const layout=await evaluate(`(() => {
             const primary=document.querySelector('.setup-primary').getBoundingClientRect();
-            const sidebar=document.querySelector('.setup-sidebar').getBoundingClientRect();
+            const layout=document.querySelector('.setup-layout').getBoundingClientRect();
             return {overflow:document.documentElement.scrollWidth>window.innerWidth+2,
-              arranged:window.innerWidth>900?sidebar.left>=primary.right-1:sidebar.top>=primary.bottom-1};
+              arranged:document.querySelector('.setup-sidebar').hidden&&document.querySelector('.setup-club').hidden&&primary.width>0&&
+                Math.abs(primary.width-layout.width)<=1};
           })()`);
           if(layout.overflow||!layout.arranged)throw new Error('Career entry layout '+width+' '+JSON.stringify(layout));
           await evaluate('window.scrollTo(0,0)');
@@ -294,6 +333,14 @@ async function run() {
       }
       await click('Подтвердить тренера');
       await waitText('Тренер подтверждён. Теперь выберите клуб.');
+      if(process.env.FOOTCLUBSIM_UI_EVIDENCE&&!clubStepEvidenceCaptured){
+        await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+        await until(()=>evaluate('!document.querySelector(".setup-club").hidden&&!document.querySelector(".manager-setup")&&document.querySelector(".entry-wizard").dataset.entryStep==="club"'),'distinct club selection step');
+        await evaluate('window.scrollTo(0,0)');
+        await captureClubView('00-club-step-dark');
+        await send('Emulation.clearDeviceMetricsOverride');
+        clubStepEvidenceCaptured=true;
+      }
       return biography;
     }
 
@@ -339,7 +386,7 @@ async function run() {
     if (!body.includes('Игровая сборка · M2') || body.includes('Версия 0.0.0')) {
       throw new Error('Public preview identification is outdated');
     }
-    for (const text of ['Календарь', 'Сохранения', '368', '240']) {
+    for (const text of ['Новая игра', 'Загрузить карьеру', '16 клубов', '240 матчей']) {
       if (!body.includes(text)) throw new Error('Missing M0 UI text: ' + text);
     }
 

@@ -467,6 +467,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   }, label, timeout);
 
   async function click(label, scope = '.shell') {
+    if(label==='Восстановить из браузера'&&await run(()=>document.querySelector('.shell').dataset.entryView==='menu'&&!document.querySelector('.shell').classList.contains('has-career'))){
+      await click('Загрузить карьеру →');
+      await waitFor(()=>run(()=>document.querySelector('.workspace-storage').open),'open save management from menu');
+    }
     assert.equal(await run((name, region) => {
       const button = [...document.querySelectorAll(region + ' button')]
         .find(item => item.textContent.trim() === name);
@@ -539,7 +543,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     'Club selection must be a separate second step');
   assert.equal(await evaluate('document.querySelector(".masthead .edition").textContent.trim()'),
     'Игровая сборка · M2');
-  assert.equal(await evaluate('document.querySelector(".hero-features").children.length'),4);
+  assert.equal(await evaluate('document.querySelector(".entry-menu-actions").children.length'),2);
   assert.equal(await evaluate('document.querySelector("#club-select").disabled'), true);
   assert.deepEqual(await run(() => ({
     selected:document.querySelector('.workspace-tabs [aria-selected="true"]')?.textContent.trim(),

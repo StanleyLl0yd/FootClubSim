@@ -390,9 +390,12 @@ html[data-footclubsim-theme="light"] body {
 .entry-stepbar ol { display:flex; list-style:none; gap:.4rem; padding:0; margin:0 0 0 auto; }
 .entry-stepbar li { padding:.45rem .8rem; border:1px solid var(--entry-border); border-radius:.4rem; color:var(--entry-muted); }
 .entry-stepbar li[aria-current="step"] { border-color:var(--entry-accent); color:var(--entry-accent); font-weight:700; }
-.entry-wizard .setup-layout:has(.manager-setup) { grid-template-columns:minmax(0,1fr); max-width:960px; margin-inline:auto; }
+.entry-wizard[data-entry-step="manager"] .setup-layout { grid-template-columns:minmax(0,1fr); max-width:960px; margin-inline:auto; }
 .entry-back { margin:1rem 0; }
 .shell[data-club-theme="light"] .entry-menu { background:linear-gradient(120deg,#f1f5f8,#dce8f0); color:#243648; border-color:#b9c9d6; }
 .shell[data-club-theme="light"] .entry-menu-copy .eyebrow { color:#17634b; }
 .shell[data-club-theme="light"] .entry-menu-copy h1 span,.shell[data-club-theme="light"] .entry-menu-copy > p:not(.eyebrow) { color:#526678; }
 @media (max-width:760px) { .entry-menu { grid-template-columns:minmax(0,1fr); min-height:0; padding:1.3rem; gap:1.5rem; } .entry-pitch { aspect-ratio:5/3; } .entry-pitch-badges { gap:.35rem; padding:.65rem; } .entry-pitch-badges svg { width:min(100%,35px); } .entry-menu-actions { margin-top:1.25rem; } .entry-stepbar ol { margin-left:0; } }
+
+.entry-back h1 { margin:0; }
+.shell[data-club-theme="dark"] .entry-back button { background:#243648; border-color:#6f879b; color:#f0f5f8; }

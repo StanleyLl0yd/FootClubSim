@@ -135,6 +135,8 @@ def wait_for_enabled_button(session: str, name: str, timeout: int = 20):
 
 
 def click(session: str, name: str):
+    if name == 'Восстановить из браузера' and run_script(session, "return document.querySelector('.shell').dataset.entryView === 'menu' && !document.querySelector('.shell').classList.contains('has-career')") is True:
+        click(session, 'Загрузить карьеру →')
     script = (
         "var label = " + json.dumps(name, ensure_ascii=False) + ";"
         "var button = Array.from(document.querySelectorAll('button')).find("

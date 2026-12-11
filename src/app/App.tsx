@@ -418,6 +418,7 @@ export function App() {
           disabled={!career} onClick={()=>switchWorkspace('season')}>Сезон</button>
       </nav>
 
+      {!career&&entryView==='saves'&&<div className="entry-stepbar entry-back"><button type="button" className="secondary-button" disabled={working} onClick={returnToMenu}>Главное меню</button><h1>Загрузить карьеру</h1></div>}
       <details ref={storageRef} className="panel workspace-storage">
         <summary>Сохранения и архивы</summary>
         <div className="workspace-storage-inner">
@@ -486,11 +487,10 @@ export function App() {
               {LIGA_PRIKOLOV_IDENTITIES.map(identity=><ClubBadge key={identity.id} club={identity} size={48}/>)}
             </div>
           </div>
-          <div className="entry-league-meta"><strong>Лига приколов</strong><span>16 клубов · 30 туров · 240 матчей</span></div>
+          <div className="entry-league-meta"><strong>Лига приколов</strong><span>{ligaCatalog.clubs.length} клубов · {rounds.length} туров · {rounds.reduce((sum,round)=>sum+round.fixtures.length,0)} матчей</span></div>
         </div>
       </section>}
-      {!career&&entryView==='saves'&&<section className="entry-back"><button type="button" className="secondary-button" onClick={returnToMenu}>Главное меню</button></section>}
-      <div className="entry-wizard" hidden={!career&&entryView!=='wizard'}>
+      <div className="entry-wizard" data-entry-step={career?'active':manager?'club':'manager'} hidden={!career&&entryView!=='wizard'}>
       {!career&&<div className="entry-stepbar">
         <button type="button" className="secondary-button" disabled={working} onClick={returnToMenu}>Главное меню</button>
         <h1 ref={entryHeading} tabIndex={-1}>Новая карьера</h1>
@@ -505,10 +505,6 @@ export function App() {
         <p>{career?
           'Ваш тренер, выбранный клуб и настройки карьеры. Вернитесь в раздел «Сезон», чтобы подготовиться к следующему матчу.':
           'Создайте тренера, выберите клуб и проведите сезон «Лиги приколов». Управляйте составом и тактикой, вмешивайтесь в матчи и боритесь за место в чемпионате.'}</p>
-        {!career&&<div className="hero-features" aria-label="Возможности игры">
-          <span>Состав и тактика</span><span>Интерактивные матчи</span>
-          <span>Турнирная таблица</span><span>Локальные карьеры</span>
-        </div>}
         <button type="button" className="setup-save-shortcut secondary-button" onClick={openSavedCareers}>Открыть сохранения</button>
       </section>
 

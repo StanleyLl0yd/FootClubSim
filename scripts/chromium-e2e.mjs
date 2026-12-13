@@ -221,6 +221,15 @@ async function run() {
       })()`);
       if (found !== true) throw new Error('Unavailable season button: ' + label);
     }
+    async function setEntryEvidenceTheme(theme) {
+      if(theme!=='light'&&theme!=='dark')throw new Error('Unexpected entry theme');
+      await evaluate(theme==='light'
+        ? "(() => {const select=document.querySelector('#club-theme');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'light');select.dispatchEvent(new Event('change',{bubbles:true}));})()"
+        : "(() => {const select=document.querySelector('#club-theme');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'dark');select.dispatchEvent(new Event('change',{bubbles:true}));})()");
+      await until(()=>evaluate(theme==='light'
+        ? "document.documentElement.dataset.footclubsimTheme==='light'"
+        : "document.documentElement.dataset.footclubsimTheme==='dark'"),'entry theme');
+    }
     let entryEvidenceCaptured=false;
     let clubStepEvidenceCaptured=false;
     async function setupManager(name, custom = false) {
@@ -228,8 +237,7 @@ async function run() {
         if(process.env.FOOTCLUBSIM_UI_EVIDENCE&&!entryEvidenceCaptured){
           for(const [theme,width] of [['dark',1440],['light',1440],['dark',390]]){
             await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
-            await evaluate(`(() => {const select=document.querySelector('#club-theme');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(theme)});select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-            await until(()=>evaluate(`document.documentElement.dataset.footclubsimTheme===${JSON.stringify(theme)}`),'menu theme');
+            await setEntryEvidenceTheme(theme);
             const valid=await evaluate(`(() => {
               const pitch=document.querySelector('.entry-pitch');
               const bounds=pitch.getBoundingClientRect();
@@ -261,12 +269,7 @@ async function run() {
         const previous=await evaluate('document.querySelector("#club-theme").value');
         for(const [theme,width] of [['dark',1440],['light',1440],['dark',390]]){
           await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
-          await evaluate(`(() => {
-            const select=document.querySelector('#club-theme');
-            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(theme)});
-            select.dispatchEvent(new Event('change',{bubbles:true}));
-          })()`);
-          await until(()=>evaluate(`document.documentElement.dataset.footclubsimTheme===${JSON.stringify(theme)}`),'career entry theme');
+          await setEntryEvidenceTheme(theme);
           const layout=await evaluate(`(() => {
             const primary=document.querySelector('.setup-primary').getBoundingClientRect();
             const layout=document.querySelector('.setup-layout').getBoundingClientRect();
@@ -278,11 +281,7 @@ async function run() {
           await evaluate('window.scrollTo(0,0)');
           await captureClubView('00-entry-'+width+'-'+theme);
         }
-        await evaluate(`(() => {
-          const select=document.querySelector('#club-theme');
-          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(previous)});
-          select.dispatchEvent(new Event('change',{bubbles:true}));
-        })()`);
+        await setEntryEvidenceTheme(previous);
         await send('Emulation.clearDeviceMetricsOverride');
         entryEvidenceCaptured=true;
       }

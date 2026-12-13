@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "asOf": "2026-10-14",
+  "reviewStatus": "author-created-identity-only",
+  "availableForCareerStart": false,
+  "proposedHeadCoaches": [
+    {
+      "clubId": "lp-nizon",
+      "personId": "lp-person-0047",
+      "displayName": "Срджан Добрович"
+    },
+    {
+      "clubId": "lp-uprek",
+      "personId": "lp-person-0048",
+      "displayName": "Станислав Черешнев"
+    },
+    {
+      "clubId": "lp-pacifica",
+      "personId": "lp-person-0049",
+      "displayName": "Андрей Таралаев"
+    },
+    {
+      "clubId": "lp-statika-m2",
+      "personId": "lp-person-0050",
+      "displayName": "Вадим Овсеев"
+    },
+    {
+      "clubId": "lp-statika-m1",
+      "personId": "lp-person-0051",
+      "displayName": "Сандро Вайс"
+    },
+    {
+      "clubId": "lp-zelenober",
+      "personId": "lp-person-0052",
+      "displayName": "Мурад Музеев"
+    },
+    {
+      "clubId": "lp-korni-zapretov",
+      "personId": "lp-person-0053",
+      "displayName": "Сергей Булочкин"
+    },
+    {
+      "clubId": "lp-vagon",
+      "personId": "lp-person-0054",
+      "displayName": "Михаил Орбитонов"
+    },
+    {
+      "clubId": "lp-orendorf",
+      "personId": "lp-person-0055",
+      "displayName": "Ильдар Ахметзаров"
+    },
+    {
+      "clubId": "lp-chuzhbina",
+      "personId": "lp-person-0056",
+      "displayName": "Джонатан Ноче"
+    },
+    {
+      "clubId": "lp-spadov",
+      "personId": "lp-person-0057",
+      "displayName": "Дмитрий Кирпиченко"
+    },
+    {
+      "clubId": "lp-izumrud",
+      "personId": "lp-person-0058",
+      "displayName": "Франк Арктига"
+    },
+    {
+      "clubId": "lp-patriciy",
+      "personId": "lp-person-0059",
+      "displayName": "Хуан Кассето"
+    },
+    {
+      "clubId": "lp-ognetushitel",
+      "personId": "lp-person-0060",
+      "displayName": "Алексей Репкин"
+    },
+    {
+      "clubId": "lp-ogkm",
+      "personId": "lp-person-0061",
+      "displayName": "Дмитрий Игрисамов"
+    }
+  ]
+}

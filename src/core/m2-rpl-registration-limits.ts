@@ -68,6 +68,12 @@ function isPlayer(value:unknown):value is M2RegistrationPlayer{
   if(value.homegrown===false&&
       (value.clubTrained!==false||value.associationTrained!==false))
     return false;
+  if(value.homegrown===true&&value.clubTrained===false&&
+      value.associationTrained===false)return false;
+  // Article 1.1: RFU national-team eligibility excludes legionnaire status,
+  // but the reverse inference is not valid because exemptions exist.
+  if(value.russianNationalTeamEligible===true&&value.legionnaire===true)
+    return false;
   return true;
 }
 function players(raw:unknown):readonly M2RegistrationPlayer[]|null{

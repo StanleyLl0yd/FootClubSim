@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   validatePersonnelDraftPack, validateCandidateEvidence, validateCandidateFact,
-  validateHeadCoachIdentityDraft,
+  validateHeadCoachIdentityDraft, validateZelenoberIdentityDraft,
 } from '../scripts/validate-personnel-draft.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL('../' + path, import.meta.url), 'utf8'));
@@ -144,5 +144,35 @@ test('head coach identity staging rejects duplicate club coverage, changed reser
     const draft = structuredClone(headCoachDraft);
     mutate(draft);
     assert.throws(() => validateHeadCoachIdentityDraft(draft, data));
+  }
+});
+
+const zelenoberDraft = read('data/drafts/zelenober-player-identities-v1.json');
+
+test('stages 16 Zelenober player identities separately from the blocked personnel manifest', () => {
+  assert.deepEqual(validateZelenoberIdentityDraft(zelenoberDraft, { ...data, headCoachDraft }), {
+    proposedIdentities: 16,
+    verifiedFacts: 0,
+    playable: false,
+  });
+  assert.equal(validatePersonnelDraftPack(data.pack, data).stagedIdentities, 46);
+});
+
+test('Zelenober identity draft rejects real facts, collision, altered source and playable claims', () => {
+  for (const mutate of [
+    draft => { draft.proposedPlayers[0].personId = 'lp-person-0047'; },
+    draft => { draft.proposedPlayers[0].displayName = headCoachDraft.proposedHeadCoaches[0].displayName; },
+    draft => { draft.proposedPlayers[1].displayName = draft.proposedPlayers[0].displayName.toLocaleUpperCase('ru'); },
+    draft => { draft.proposedPlayers[0].nationalityCodes = ['RU']; },
+    draft => { draft.proposedPlayers[0].registrationStatus = 'verified'; },
+    draft => { draft.sourceMatchDate = '2026-10-15'; },
+    draft => { draft.sourceMatchUrl = 'https://example.com/roster'; },
+    draft => { draft.proposedPlayers.pop(); },
+    draft => { draft.availableForCareerStart = true; },
+    draft => { draft.reviewStatus = 'human-verified'; },
+  ]) {
+    const draft = structuredClone(zelenoberDraft);
+    mutate(draft);
+    assert.throws(() => validateZelenoberIdentityDraft(draft, { ...data, headCoachDraft }));
   }
 });

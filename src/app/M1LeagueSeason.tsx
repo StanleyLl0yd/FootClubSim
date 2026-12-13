@@ -1811,6 +1811,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               choice={selectedReport.entry.source.managedXI}/>}
           <M1MatchReport entry={selectedReport.entry}
             catalog={career.catalog}/>
+          <button type="button" className="secondary-button"
+            onClick={()=>goToSection('calendar')}>Вернуться в календарь</button>
         </section>}
         {!next&&<p className="season-complete">
           Сезон завершён. Все 240 результатов находятся в локальном журнале.
@@ -1978,7 +1980,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         </section>
         <M1ClubOverview career={career} journal={journal} fixtures={fixtures}
           section={workspaceSection} conditionById={readinessById} inspection={availabilityInspection}
-          scorerRows={scorers?.rows??null}/>
+          scorerRows={scorers?.rows??null} onOpenReport={fixtureId=>{
+            if(!ownReports.some(row=>row.fixture.id===fixtureId))return;
+            setMatchInspectId(fixtureId);
+            goToSection('reports');
+          }}/>
       </>}
     </div>
     <p className="subtle club-workspace-status" role="status" aria-live="polite">{status}</p>

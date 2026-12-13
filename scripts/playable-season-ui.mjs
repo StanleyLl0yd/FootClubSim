@@ -897,6 +897,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   let expectedAdvicePlan=null;
   let expectedPauseAdvice=null;
   let expectedBench=null;
+  const opponentHistoryObservations=[];
 
   while (current.revision < TOTAL) {
     const before = current;
@@ -907,6 +908,24 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       const useInteractivePauses=before.ownNext && before.own===1;
       const shouldPause=pausedAt===null && before.revision>=80 && before.revision<200;
 
+      if(before.ownNext&&(before.own===0||before.own===5)){
+        await selectClubView('match');
+        const observation=await run(()=>{
+          const panel=document.querySelector('[data-opponent-history]');
+          if(!panel)return null;
+          panel.closest('details').open=true;
+          return {clubId:panel.dataset.opponentHistory,
+            rows:[...panel.querySelectorAll('[data-opponent-history-fixture]')].map(row=>({
+              fixtureId:row.dataset.opponentHistoryFixture,
+              cells:[...row.cells].map(cell=>cell.textContent.trim()),
+            }))};
+        });
+        assert.ok(observation,'Opponent history must be available before own match');
+        assert.ok(observation.rows.length<=5);
+        if(before.own===5)assert.equal(observation.rows.length,5,'Established opponent history');
+        opponentHistoryObservations.push({...observation,revision:before.revision});
+        assert.equal((await state()).revision,before.revision,'Scouting must not advance career');
+      }
       if(before.own===1){
         await click('Тренер и клуб','.workspace-tabs');
         assert.equal(await evaluate('document.querySelector("#workspace-season").hidden'),true);
@@ -1215,6 +1234,29 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.ok(expectedPauseAdvice,'In-match advice was not applied');
   verifyArchive(archive.json, careerId, before, expectedPreparationXI, initialStaff.coach,
     expectedAdvicePlan,expectedPauseAdvice,endedAvailability.cautions,expectedBench);
+
+  assert.equal(opponentHistoryObservations.length,2);
+  const scoutingEnvelope=JSON.parse(archive.json);
+  const scoutingInitial=JSON.parse(JSON.parse(scoutingEnvelope.initialPayload).payload);
+  const scoutingJournal=JSON.parse(scoutingEnvelope.journalPayload);
+  const scoutingClubNames=new Map(scoutingInitial.catalog.clubs.map(club=>[club.id,club.displayName]));
+  for(const observation of opponentHistoryObservations){
+    const expected=scoutingJournal.entries.slice(0,observation.revision).filter(entry=>{
+      const fixture=entry.source.prematch.fixture;
+      return fixture.homeClubId===observation.clubId||fixture.awayClubId===observation.clubId;
+    }).slice(-5).map(entry=>{
+      const {fixture,homeTactics,awayTactics}=entry.source.prematch;
+      const home=fixture.homeClubId===observation.clubId;
+      const plan=home?homeTactics:awayTactics;
+      const score=entry.result.report;
+      return {fixtureId:entry.fixtureId,cells:[String(entry.round),
+        scoutingClubNames.get(home?fixture.awayClubId:fixture.homeClubId),
+        home?'Дома':'В гостях',
+        home?score.home.goals+':'+score.away.goals:score.away.goals+':'+score.home.goals,
+        plan.formation,String(plan.mentality),String(plan.pressing),String(plan.tempo)]};
+    });
+    assert.deepEqual(observation.rows,expected,'Scouting must match only the committed archive prefix');
+  }
 
   // The separate OS-selected verification control must verify the actual
   // downloaded file (Chrome/Edge) or a Safari WebDriver File fixture without

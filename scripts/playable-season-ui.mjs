@@ -675,6 +675,32 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     document.activeElement.id==='club-squad'),true,'Squad navigation must open and focus the real roster');
   assert.equal(await run(()=>document.querySelector('#club-home').hidden&&
     document.querySelector('#club-match').hidden),true,'Separate views must hide unrelated screens');
+  const inspectedPlayer=await run(()=>{
+    const row=document.querySelector('.season-squad tbody tr[data-roster-player-id]');
+    const button=row.querySelector('.season-player-link');
+    button.click();
+    return {id:row.dataset.rosterPlayerId,name:button.textContent.trim()};
+  });
+  const inspectedProfile=await waitFor(()=>run(()=>{
+    const panel=document.querySelector('#season-player-profile');
+    if(!panel||document.activeElement.id!=='season-player-profile-title')return null;
+    return {id:panel.dataset.playerProfileId,
+      name:panel.querySelector('h3').textContent.trim(),
+      attributes:Object.fromEntries([...panel.querySelectorAll('[data-player-attribute]')]
+        .map(cell=>[cell.dataset.playerAttribute,Number(cell.textContent)])),
+      count:panel.querySelectorAll('[data-player-attribute]').length,
+      expanded:document.querySelectorAll('.season-player-link[aria-expanded="true"]').length};
+  }),'player profile and keyboard focus');
+  assert.equal(inspectedProfile.id,inspectedPlayer.id);
+  assert.equal(inspectedProfile.name,inspectedPlayer.name);
+  assert.equal(inspectedProfile.count,33);
+  assert.equal(Object.keys(inspectedProfile.attributes).length,33);
+  assert.ok(Object.values(inspectedProfile.attributes).every(value=>Number.isInteger(value)&&value>=1&&value<=20));
+  assert.equal(inspectedProfile.expanded,1);
+  await click('Закрыть карточку','#season-player-profile');
+  await waitFor(()=>run(id=>!document.querySelector('#season-player-profile')&&
+    document.activeElement.closest('tr')?.dataset.rosterPlayerId===id,inspectedPlayer.id),'profile closed and focus restored');
+  assert.equal((await state()).revision,current.revision,'Player inspection must not advance career');
   await selectClubView('calendar');
   assert.equal(await run(()=>document.querySelector('#club-calendar').open&&
     document.querySelector('#club-squad').hidden&&document.activeElement.id==='club-calendar'),true);
@@ -1199,6 +1225,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.ok(expectedPreparationXI,'Readiness-aware XI was not selected');
   assert.ok(expectedAdvicePlan,'Tactical advice was not applied');
   assert.ok(expectedPauseAdvice,'In-match advice was not applied');
+  const profileInitial=JSON.parse(JSON.parse(JSON.parse(archive.json).initialPayload).payload);
+  const archivedPlayer=profileInitial.catalog.players.find(player=>player.id===inspectedPlayer.id);
+  assert.ok(archivedPlayer,'Inspected player missing in canonical saved catalog');
+  assert.deepEqual(inspectedProfile.attributes,archivedPlayer.attributes,'Player profile must show actual saved attributes');
   verifyArchive(archive.json, careerId, before, expectedPreparationXI, initialStaff.coach,
     expectedAdvicePlan,expectedPauseAdvice,endedAvailability.cautions,expectedBench);
 

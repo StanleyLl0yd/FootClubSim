@@ -1,9 +1,9 @@
-import {useState} from 'react';
+import {useLayoutEffect,useRef,useState} from 'react';
 import type {ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
 import type {M1V188Journal,M1V188FictionalHold,M1V188HoldInspection} from '../core/m1-v188-league-source-journal.js';
-import type {Position} from '../core/model.js';
+import {FIELD_ATTRIBUTE_KEYS,GOALKEEPER_ATTRIBUTE_KEYS,type AttributeKey,type Position} from '../core/model.js';
 import {m1V2PositionGroup} from '../core/m1-v2-formation-fit.js';
 import type {M1V188ScorerRow} from '../core/m1-v188-scorers.js';
 import {LigaClubLabel} from './LigaClubLabel.js';
@@ -13,6 +13,26 @@ const POSITION_LABELS:Readonly<Record<Position,string>>={
   DM:'ОП',ML:'ЛП',MC:'ЦП',MR:'ПП',AML:'ЛВ',AMC:'АП',
   AMR:'ПВ',ST:'Н',
 };
+
+const ATTRIBUTE_LABELS:Readonly<Record<AttributeKey,string>>={
+  firstTouch:'Первое касание',shortPassing:'Короткий пас',longPassing:'Длинный пас',
+  dribbling:'Дриблинг',finishing:'Завершение атак',tackling:'Отбор мяча',
+  marking:'Опека',heading:'Игра головой',crossing:'Навесы',setPieces:'Стандарты',
+  decisions:'Принятие решений',anticipation:'Предвидение',composure:'Хладнокровие',
+  defensivePositioning:'Выбор позиции в обороне',offBallMovement:'Игра без мяча',
+  vision:'Видение поля',workRate:'Работоспособность',teamwork:'Командная игра',
+  aggression:'Агрессивность',leadership:'Лидерство',acceleration:'Ускорение',
+  sprintSpeed:'Скорость',agility:'Ловкость',balance:'Баланс',stamina:'Выносливость',
+  strength:'Сила',jumpingReach:'Прыгучесть',naturalFitness:'Естественная форма',
+  handling:'Ловля мяча',reflexes:'Рефлексы',oneOnOnes:'Выходы один на один',
+  aerialCommand:'Игра на выходах',distribution:'Ввод мяча в игру',
+};
+const ATTRIBUTE_GROUPS=[
+  {label:'Техника',keys:FIELD_ATTRIBUTE_KEYS.slice(0,10)},
+  {label:'Ментальные',keys:FIELD_ATTRIBUTE_KEYS.slice(10,20)},
+  {label:'Физические',keys:FIELD_ATTRIBUTE_KEYS.slice(20)},
+  {label:'Вратарские',keys:GOALKEEPER_ATTRIBUTE_KEYS},
+];
 
 const squadGroup=(position:Position)=>{
   const group=m1V2PositionGroup(position);
@@ -44,6 +64,13 @@ export function M1ClubOverview({
   const [rosterGroup,setRosterGroup]=useState('all');
   const [rosterSort,setRosterSort]=useState('default');
   const [rosterAvailability,setRosterAvailability]=useState('all');
+  const [profileId,setProfileId]=useState<string|null>(null);
+  const profileHeading=useRef<HTMLHeadingElement>(null);
+  const profileOpener=useRef<HTMLButtonElement>(null);
+  const rosterSearchInput=useRef<HTMLInputElement>(null);
+  useLayoutEffect(()=>{
+    if(profileId!==null)profileHeading.current?.focus();
+  },[profileId]);
   const team=career.catalog.clubs.find(
     club=>club.id===career.selectedClubId);
   if(!team||journal.careerId!==career.careerId||
@@ -76,6 +103,11 @@ export function M1ClubOverview({
   const availabilityFilter=!availabilityKnown||
     rosterAvailability==='caution-risk'&&!riskKnown?'all':rosterAvailability;
   const unavailable=team.registeredPlayerIds.filter(id=>holdsById.has(id)).length;
+  const profile=profileId!==null&&team.registeredPlayerIds.includes(profileId)?
+    playerById.get(profileId):undefined;
+  const profileHolds=profile?holdsById.get(profile.id)??[]:[];
+  const profileCondition=profile?conditionById.get(profile.id):undefined;
+  const profileScorer=profile?scorerById.get(profile.id):undefined;
   const played=new Map(journal.entries.map(entry=>
     [entry.fixtureId,entry]));
   const ownFixtures=fixtures.filter(f=>
@@ -151,7 +183,7 @@ export function M1ClubOverview({
       <summary>Состав команды · {team.registeredPlayerIds.length} футболистов</summary>
       <div className="season-roster-controls">
         <label htmlFor="season-roster-search">Поиск по имени
-          <input id="season-roster-search" type="search"
+          <input id="season-roster-search" ref={rosterSearchInput} type="search"
             value={rosterSearch}
             onChange={event=>setRosterSearch(event.target.value)}/>
         </label>
@@ -187,6 +219,35 @@ export function M1ClubOverview({
       </div>
       <p className="subtle">Показано: {visibleRoster.length} из{' '}
         {team.registeredPlayerIds.length}</p>
+      {profile&&<section id="season-player-profile" className="club-dashboard-card season-player-profile"
+        aria-labelledby="season-player-profile-title" data-player-profile-id={profile.id}>
+        <div className="season-player-profile-header">
+          <h3 id="season-player-profile-title" ref={profileHeading} tabIndex={-1}>{profile.displayName}</h3>
+          <button type="button" className="secondary-button" onClick={()=>{
+            setProfileId(null);
+            const opener=profileOpener.current;
+            (opener?.isConnected?opener:rosterSearchInput.current)?.focus();
+          }}>Закрыть карточку</button>
+        </div>
+        <p>Позиция: {POSITION_LABELS[profile.primaryPosition]} · Легионер: {profile.foreignerForCompetition?'да':'нет'}</p>
+        <p>Готовность к следующему матчу: {profileCondition===undefined?'—':profileCondition+'%'}.
+          {' '}Доступность: {!availabilityKnown?'не подтверждена':profileHolds.length?'пропускает матч':'без индивидуальных ограничений'}.</p>
+        {availabilityKnown&&profileHolds.length>0&&<ul>{profileHolds.map((hold,index)=>
+          <li key={hold.sourceFixtureId+'-'+hold.reason+'-'+index}>
+            {HOLD_LABELS[hold.reason]}: {hold.remainingOwnFixtures===null?'срок не определён':hold.remainingOwnFixtures+' матч.'}
+          </li>)}</ul>}
+        <p>Голы: {scorerRows===null?'—':profileScorer?.goals??0}.
+          {' '}С пенальти: {scorerRows===null?'—':profileScorer?.penaltyGoals??0}.</p>
+        <p className="subtle">Синтетические игровые характеристики (1–20), не реальные сведения о футболисте.</p>
+        <div className="season-player-attribute-groups">
+          {ATTRIBUTE_GROUPS.map(group=><div key={group.label}>
+            <h4>{group.label}</h4>
+            <dl>{group.keys.map(key=><div key={key}>
+              <dt>{ATTRIBUTE_LABELS[key]}</dt><dd data-player-attribute={key}>{profile.attributes[key]}</dd>
+            </div>)}</dl>
+          </div>)}
+        </div>
+      </section>}
       <div className="season-table-scroll">
         <table className="season-table season-squad">
           <caption className="subtle">
@@ -222,7 +283,14 @@ export function M1ClubOverview({
             const availability=!availabilityKnown?'unknown':
               holds.length?'blocked':'clear';
             return player?<tr key={player.id} data-roster-player-id={player.id} data-roster-status={availability}>
-              <th scope="row">{player.displayName}</th>
+              <th scope="row"><button type="button" className="season-player-link"
+                aria-expanded={profile?.id===id}
+                aria-controls={profile?'season-player-profile':undefined}
+                onClick={event=>{
+                  profileOpener.current=event.currentTarget;
+                  if(profileId===id)profileHeading.current?.focus();
+                  else setProfileId(id);
+                }}>{player.displayName}</button></th>
               <td>{POSITION_LABELS[player.primaryPosition]}</td>
               <td className={holds.length?'season-form-loss':undefined}>
                 {!availabilityKnown?'—':holds.length?

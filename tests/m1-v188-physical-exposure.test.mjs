@@ -9,6 +9,9 @@ import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,
 import {deriveM1V188PhysicalExposure}
   from '../dist/core/m1-v188-physical-exposure.js';
 
+import {deriveM2ClubParticipation}
+  from '../dist/core/m2-club-participation.js';
+
 const catalog=createSyntheticRplScaleCatalog(2026);
 const career=createInitialCareer(catalog,catalog.clubs[0].id,
   11,'v188-exposure-source');
@@ -78,6 +81,12 @@ test('halftime substitution moves only subsequent physical seconds',()=>{
   assert.ok(former.physicalSeconds<=2700);
   assert.ok(incoming.physicalSeconds<=2700);
   assert.equal(former.presentAtFullTime,false);
+  const season=deriveM2ClubParticipation(career,[proposal.fixture],[accepted.entry]);
+  assert.ok(season);
+  assert.deepEqual(season.get(accepted.outgoing),{appearances:1,starts:1,
+    physicalSeconds:former.physicalSeconds});
+  assert.deepEqual(season.get(accepted.incoming),{appearances:1,starts:0,
+    physicalSeconds:incoming.physicalSeconds});
 });
 
 test('broken source event chronology cannot produce exposure',()=>{
@@ -87,4 +96,35 @@ test('broken source event chronology cannot produce exposure',()=>{
   const another=structuredClone(entry);
   another.source.prematch.fixture.id='wrong';
   assert.equal(deriveM1V188PhysicalExposure(another),null);
+});
+
+test('season participation totals come from the committed physical clock, not the bench list',()=>{
+  const club=catalog.clubs.find(c=>c.id===career.selectedClubId);
+  const empty=deriveM2ClubParticipation(career,[proposal.fixture],[]);
+  assert.equal(empty.size,club.registeredPlayerIds.length);
+  assert.ok([...empty.values()].every(row=>row.appearances===0&&
+    row.starts===0&&row.physicalSeconds===0));
+  const before=JSON.stringify(entry);
+  const actual=deriveM2ClubParticipation(career,[proposal.fixture],[entry]);
+  const exposure=deriveM1V188PhysicalExposure(entry);
+  assert.ok(actual&&exposure);
+  const played=new Map(exposure.players.filter(row=>row.teamId===club.id)
+    .map(row=>[row.playerId,row]));
+  assert.equal([...actual.values()].reduce((sum,row)=>sum+row.starts,0),11);
+  for(const id of club.registeredPlayerIds){
+    const row=played.get(id);
+    assert.deepEqual(actual.get(id),{appearances:Number(Boolean(row)),
+      starts:Number(row?.started??false),physicalSeconds:row?.physicalSeconds??0});
+  }
+  assert.ok([...actual.values()].some(row=>row.appearances===0));
+  assert.equal(JSON.stringify(entry),before);
+  const unrelated=catalog.clubs.find(c=>c.id!==proposal.fixture.homeClubId&&
+    c.id!==proposal.fixture.awayClubId);
+  const other=deriveM2ClubParticipation({...career,selectedClubId:unrelated.id},
+    [proposal.fixture],[entry]);
+  assert.ok([...other.values()].every(row=>row.appearances===0));
+  assert.equal(deriveM2ClubParticipation(career,[{...proposal.fixture,id:'wrong'}],[entry]),null);
+  const broken=structuredClone(entry);
+  broken.result.events[0].sequence=999;
+  assert.equal(deriveM2ClubParticipation(career,[proposal.fixture],[broken]),null);
 });

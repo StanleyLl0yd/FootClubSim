@@ -1,4 +1,5 @@
-import {useLayoutEffect,useRef,useState} from 'react';
+import {useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {deriveM2ClubParticipation} from '../core/m2-club-participation.js';
 import type {ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
@@ -72,6 +73,9 @@ export function M1ClubOverview({
   useLayoutEffect(()=>{
     if(profileId!==null)profileHeading.current?.focus();
   },[profileId]);
+  const participation=useMemo(()=>section===undefined||section==='squad'?
+    deriveM2ClubParticipation(career,fixtures,journal.entries):null,
+  [career,fixtures,journal,section]);
   const team=career.catalog.clubs.find(
     club=>club.id===career.selectedClubId);
   if(!team||journal.careerId!==career.careerId||
@@ -109,6 +113,7 @@ export function M1ClubOverview({
   const profileHolds=profile?holdsById.get(profile.id)??[]:[];
   const profileCondition=profile?conditionById.get(profile.id):undefined;
   const profileScorer=profile?scorerById.get(profile.id):undefined;
+  const profileParticipation=profile?participation?.get(profile.id):undefined;
   const profileCautions=profile?cautionsById.get(profile.id):undefined;
   const played=new Map(journal.entries.map(entry=>
     [entry.fixtureId,entry]));
@@ -140,6 +145,8 @@ export function M1ClubOverview({
     (conditionById.get(b)??-1)-(conditionById.get(a)??-1));
   if(rosterSort==='goals'&&scorerRows!==null)visibleRoster.sort((a,b)=>
     (scorerById.get(b)?.goals??0)-(scorerById.get(a)?.goals??0));
+  if(rosterSort==='minutes'&&participation)visibleRoster.sort((a,b)=>
+    (participation.get(b)?.physicalSeconds??0)-(participation.get(a)?.physicalSeconds??0));
   return <div className="season-club-overview" hidden={section!==undefined&&section!=='squad'&&section!=='calendar'}>
     <div className="season-club-summary" hidden={section==='calendar'}>
       <strong>Ваш клуб: {team.displayName}</strong>
@@ -225,6 +232,7 @@ export function M1ClubOverview({
             <option value="default">По списку клуба</option>
             <option value="readiness">По готовности</option>
             <option value="goals" disabled={scorerRows===null}>По голам</option>
+            <option value="minutes" disabled={!participation}>По игровому времени</option>
           </select>
         </label>
       </div>
@@ -250,6 +258,12 @@ export function M1ClubOverview({
         {cautionTallies!==undefined&&<p>Учтено ЖК: {profileCautions?.countedCautions??0}.
           {riskKnown&&<span className={profile&&atRisk(profile.id)?'season-form-loss':undefined}>
             {' '}До дисквалификации: {profileCautions?.cautionsUntilBan??4}.</span>}</p>}
+        <p data-player-participation="true" data-season-appearances={profileParticipation?.appearances}
+          data-season-starts={profileParticipation?.starts} data-season-seconds={profileParticipation?.physicalSeconds}>
+          Матчи: {profileParticipation?.appearances??'—'}.
+          {' '}В основе: {profileParticipation?.starts??'—'}.
+          {' '}Игровое время: {profileParticipation?(profileParticipation.physicalSeconds/60).toFixed(1)+' мин.':'—'}.
+        </p>
         <p>Голы: {scorerRows===null?'—':profileScorer?.goals??0}.
           {' '}С пенальти: {scorerRows===null?'—':profileScorer?.penaltyGoals??0}.</p>
         <p className="subtle">Синтетические игровые характеристики (1–100), не реальные сведения о футболисте.</p>
@@ -268,7 +282,9 @@ export function M1ClubOverview({
             Синтетические характеристики. Готовность — условная
             игровая нагрузка к следующему матчу, не медицинский допуск.
             Голы и пенальти — только из завершённых матчей;
-            автоголы не записываются бомбардиру. Ограничения — из
+            автоголы не записываются бомбардиру. Матчи, старты и игровое
+            время — из сыгранных встреч, без перерывов и остановок.
+            Ограничения — из
             игрового журнала к следующему матчу клуба. {journal.disciplinePolicyVersion===3?
               'Автоматические карточные дисквалификации отбываются последовательно; дополнительные решения КДК не моделируются.':
               'Карточные ограничения по прежним условным правилам.'}
@@ -288,15 +304,21 @@ export function M1ClubOverview({
             <th scope="col" title="Рефлексы вратаря">Реф.</th>
             <th scope="col" title="Голы в сыгранных матчах">Голы</th>
             <th scope="col" title="Голы с пенальти">Пен.</th>
+            <th scope="col" title="Выходы на поле в сыгранных матчах">Матчи</th>
+            <th scope="col" title="Выходы в стартовом составе">Старт</th>
+            <th scope="col" title="Игровые минуты без остановок">Мин.</th>
           </tr></thead>
           <tbody>{visibleRoster.map(id=>{
             const player=playerById.get(id);
             const condition=conditionById.get(id);
             const holds=holdsById.get(id)??[];
             const tally=cautionsById.get(id);
+            const playedStats=participation?.get(id);
             const availability=!availabilityKnown?'unknown':
               holds.length?'blocked':'clear';
-            return player?<tr key={player.id} data-roster-player-id={player.id} data-roster-status={availability}>
+            return player?<tr key={player.id} data-roster-player-id={player.id} data-roster-status={availability}
+              data-season-appearances={playedStats?.appearances} data-season-starts={playedStats?.starts}
+              data-season-seconds={playedStats?.physicalSeconds}>
               <th scope="row"><button type="button" className="season-player-link"
                 aria-expanded={profile?.id===id}
                 aria-controls={profile?'season-player-profile':undefined}
@@ -335,9 +357,12 @@ export function M1ClubOverview({
                 (scorerById.get(id)?.goals??0)}</td>
               <td>{scorerRows===null?'—':
                 (scorerById.get(id)?.penaltyGoals??0)}</td>
+              <td>{playedStats?.appearances??'—'}</td>
+              <td>{playedStats?.starts??'—'}</td>
+              <td>{playedStats?(playedStats.physicalSeconds/60).toFixed(1):'—'}</td>
             </tr>:null;
           })}
-            {!visibleRoster.length&&<tr><td colSpan={12}>
+            {!visibleRoster.length&&<tr><td colSpan={15}>
               По заданным условиям футболисты не найдены.
             </td></tr>}
           </tbody>

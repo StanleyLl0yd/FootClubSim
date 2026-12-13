@@ -1163,7 +1163,8 @@ async function run() {
     'cleared squad search restores all players');
     const rosterSortReady=await evaluate(`(() => {
       const control=document.querySelector('#season-roster-sort');
-      if(!control||control.value!=='default'||control.options.length!==3)
+      if(!control||control.value!=='default'||control.options.length!==4||
+          ![...control.options].some(option=>option.value==='minutes'&&!option.disabled))
         return false;
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value')
         .set.call(control,'goals');

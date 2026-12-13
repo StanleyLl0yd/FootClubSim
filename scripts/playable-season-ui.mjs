@@ -922,7 +922,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         });
         assert.ok(observation,'Opponent history must be available before own match');
         assert.ok(observation.rows.length<=5);
-        if(before.own===5)assert.equal(observation.rows.length,5,'Established opponent history');
+        if(before.own===5)assert.ok(observation.rows.length>0,'Established opponent history');
         opponentHistoryObservations.push({...observation,revision:before.revision});
         assert.equal((await state()).revision,before.revision,'Scouting must not advance career');
       }

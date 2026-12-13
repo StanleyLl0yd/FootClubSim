@@ -421,6 +421,14 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
   font-size: .87rem;
 }
 .season-own-calendar li > strong { text-align: right; }
+.season-own-calendar .season-calendar-report {
+  color: inherit; background: none; border: 0; border-radius: .25rem;
+  padding: .3rem .1rem; text-decoration: underline; text-underline-offset: .2em;
+  font: inherit; white-space: nowrap; min-height: 2rem;
+}
+.season-own-calendar .season-calendar-report:hover:not(:disabled) {
+  color: inherit; background: var(--club-secondary-hover, #e4ebe6);
+}
 .season-upcoming { color: #748579; }
 .season-form-win { color: #187145; }
 .season-form-draw { color: #866b23; }

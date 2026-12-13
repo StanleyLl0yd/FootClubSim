@@ -108,6 +108,7 @@ export function M1ClubOverview({
   const profileHolds=profile?holdsById.get(profile.id)??[]:[];
   const profileCondition=profile?conditionById.get(profile.id):undefined;
   const profileScorer=profile?scorerById.get(profile.id):undefined;
+  const profileCautions=profile?cautionsById.get(profile.id):undefined;
   const played=new Map(journal.entries.map(entry=>
     [entry.fixtureId,entry]));
   const ownFixtures=fixtures.filter(f=>
@@ -236,9 +237,12 @@ export function M1ClubOverview({
           <li key={hold.sourceFixtureId+'-'+hold.reason+'-'+index}>
             {HOLD_LABELS[hold.reason]}: {hold.remainingOwnFixtures===null?'срок не определён':hold.remainingOwnFixtures+' матч.'}
           </li>)}</ul>}
+        {cautionTallies!==undefined&&<p>Учтено ЖК: {profileCautions?.countedCautions??0}.
+          {riskKnown&&<span className={profile&&atRisk(profile.id)?'season-form-loss':undefined}>
+            {' '}До дисквалификации: {profileCautions?.cautionsUntilBan??4}.</span>}</p>}
         <p>Голы: {scorerRows===null?'—':profileScorer?.goals??0}.
           {' '}С пенальти: {scorerRows===null?'—':profileScorer?.penaltyGoals??0}.</p>
-        <p className="subtle">Синтетические игровые характеристики (1–20), не реальные сведения о футболисте.</p>
+        <p className="subtle">Синтетические игровые характеристики (1–100), не реальные сведения о футболисте.</p>
         <div className="season-player-attribute-groups">
           {ATTRIBUTE_GROUPS.map(group=><div key={group.label}>
             <h4>{group.label}</h4>

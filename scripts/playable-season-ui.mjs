@@ -695,7 +695,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(inspectedProfile.name,inspectedPlayer.name);
   assert.equal(inspectedProfile.count,33);
   assert.equal(Object.keys(inspectedProfile.attributes).length,33);
-  assert.ok(Object.values(inspectedProfile.attributes).every(value=>Number.isInteger(value)&&value>=1&&value<=20));
+  assert.ok(Object.values(inspectedProfile.attributes).every(value=>Number.isInteger(value)&&value>=1&&value<=100));
   assert.equal(inspectedProfile.expanded,1);
   await click('Закрыть карточку','#season-player-profile');
   await waitFor(()=>run(id=>!document.querySelector('#season-player-profile')&&

@@ -450,6 +450,16 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
 .season-availability-summary { margin: .45rem 0; }
 .season-squad th:first-child { text-align: left; }
 .season-squad tbody th { font-weight: 550; }
+.season-squad .season-player-link { color:inherit; background:none; border:0; padding:.15rem; text-decoration:underline; text-underline-offset:.2em; text-align:left; font-weight:inherit; }
+.season-squad .season-player-link:hover:not(:disabled) { background:none; color:var(--club-accent,#205e49); }
+.season-player-profile { margin:.75rem 0; }
+.season-player-profile-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
+.season-player-profile-header h3 { margin:0; font-size:1.15rem; }
+.season-player-attribute-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:.8rem; }
+.season-player-attribute-groups h4 { margin:.5rem 0; }
+.season-player-attribute-groups dl { margin:0; }
+.season-player-attribute-groups dl > div { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; padding:.3rem 0; border-bottom:1px solid var(--club-border,#c4d6c9); }
+.season-player-attribute-groups dd { margin:0; font-weight:700; font-variant-numeric:tabular-nums; }
 @media(max-width:570px) {
   .season-own-calendar li { grid-template-columns: 3.5rem minmax(0,1fr) 3rem; gap: .35rem; }
 }

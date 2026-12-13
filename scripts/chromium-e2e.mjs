@@ -1070,13 +1070,22 @@ async function run() {
     if(opening.revision!==0||opening.played!==0||opening.own!==0)
       throw new Error('New managed opening fixture was unexpectedly auto-committed: '+
         JSON.stringify(opening));
-    const opponentBrief=await evaluate(
-      "document.querySelector('.season-opponent-brief')?.textContent ?? ''");
-    if(!/пока не встречались/.test(opponentBrief)||
-        (opponentBrief.match(/пока нет/g)??[])
-          .length!==2)
+    const opponentBrief=await evaluate(`(() => {
+      const brief=document.querySelector('.season-opponent-brief');
+      if(!brief)return null;
+      const history=brief.querySelector('[data-opponent-history]');
+      return {text:brief.textContent,
+        forms:[...brief.querySelectorAll('.season-scoreboard div p strong')]
+          .map(node=>node.textContent.trim()),
+        historyPresent:Boolean(history),
+        historyRows:history?.querySelectorAll('[data-opponent-history-fixture]').length,
+        historyEmpty:history?.textContent.includes('Сыгранных матчей пока нет.')};
+    })()`);
+    if(!opponentBrief||!/пока не встречались/.test(opponentBrief.text)||
+        JSON.stringify(opponentBrief.forms)!==JSON.stringify(['пока нет','пока нет'])||
+        !opponentBrief.historyPresent||opponentBrief.historyRows!==0||!opponentBrief.historyEmpty)
       throw new Error('Opening opponent brief leaked results or is missing: '+
-        opponentBrief.slice(0,400));
+        JSON.stringify(opponentBrief).slice(0,600));
     const managerOverview=await evaluate(`(() => {
       const standings=[...document.querySelectorAll(
         '.season-columns .season-table thead th')]

@@ -11,6 +11,7 @@ import {deriveM1V188ScorerStandings}
   from '../core/m1-v188-scorers.js';
 import {deriveM1V188PrematchBrief,type M1V188RecentResult}
   from '../core/m1-v188-prematch-brief.js';
+import {deriveM2OpponentHistory} from '../core/m2-opponent-history.js';
 import {M1MatchReport} from './M1MatchReport.js';
 import {LigaClubLabel} from './LigaClubLabel.js';
 import {deriveM1V188Champion} from '../core/m1-v188-championship.js';
@@ -236,6 +237,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const prematchBrief=journal&&opponentId?
     deriveM1V188PrematchBrief(
       fixtures,journal.entries,career.selectedClubId,opponentId):null;
+  const opponentHistory=useMemo(()=>journal&&opponentId?
+    deriveM2OpponentHistory(fixtures,journal.entries,opponentId):null,
+  [fixtures,journal,opponentId]);
   const ownStanding=table?.find(row=>row.clubId===career.selectedClubId);
   const opponentStanding=table?.find(row=>row.clubId===opponentId);
   const currentRound=next?.round??30;
@@ -1187,6 +1191,36 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   prematchBrief.headToHead.lost:
                   'пока не встречались'}.
               </p>
+              <section className="season-opponent-history" aria-label="Последние матчи соперника"
+                data-opponent-history={opponentId}>
+                <h4>Последние матчи соперника</h4>
+                {opponentHistory===null?<p className="subtle">История недоступна.</p>:
+                  !opponentHistory.length?<p className="subtle">Сыгранных матчей пока нет.</p>:
+                    <div className="season-table-scroll">
+                      <table className="season-table">
+                        <caption className="subtle">Счёт со стороны соперника. Тактика на начало
+                          прошлых матчей, не прогноз следующего состава или схемы.</caption>
+                        <thead><tr>
+                          <th scope="col">Тур</th><th scope="col">Против кого</th>
+                          <th scope="col">Поле</th><th scope="col">Счёт</th>
+                          <th scope="col">Схема</th><th scope="col">Настрой</th>
+                          <th scope="col">Прессинг</th><th scope="col">Темп</th>
+                        </tr></thead>
+                        <tbody>{opponentHistory.map(row=>
+                          <tr key={row.fixtureId} data-opponent-history-fixture={row.fixtureId}>
+                            <td>{row.round}</td>
+                            <th scope="row">{clubs.get(row.otherClubId)??row.otherClubId}</th>
+                            <td>{row.home?'Дома':'В гостях'}</td>
+                            <td>{row.goalsFor}:{row.goalsAgainst}</td>
+                            <td>{row.plan?.formation??'—'}</td>
+                            <td>{row.plan?row.plan.mentality:'—'}</td>
+                            <td>{row.plan?.pressing??'—'}</td>
+                            <td>{row.plan?.tempo??'—'}</td>
+                          </tr>)}</tbody>
+                      </table>
+                    </div>}
+                <p className="subtle">Настрой: от −2 (оборона) до +2 (атака). Прессинг и темп: 0–100.</p>
+              </section>
               <p className="subtle">
                 Форма — до пяти завершённых матчей, от старого к новому.
                 В: победа, Н: ничья, П: поражение. Только сохранённые

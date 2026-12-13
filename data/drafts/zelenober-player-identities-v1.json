@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "asOf": "2026-10-14",
+  "clubId": "lp-zelenober",
+  "reviewStatus": "author-created-identity-only",
+  "availableForCareerStart": false,
+  "sourceMatchDate": "2026-10-10",
+  "sourceMatchUrl": "https://fckrasnodar.ru/team/news/object/?object_id=154192",
+  "proposedPlayers": [
+    {
+      "personId": "lp-person-0062",
+      "displayName": "Станислав Агатов"
+    },
+    {
+      "personId": "lp-person-0063",
+      "displayName": "Дуглас Августин"
+    },
+    {
+      "personId": "lp-person-0064",
+      "displayName": "Батчо"
+    },
+    {
+      "personId": "lp-person-0065",
+      "displayName": "Хуан Босалло"
+    },
+    {
+      "personId": "lp-person-0066",
+      "displayName": "Илья Вахтов"
+    },
+    {
+      "personId": "lp-person-0067",
+      "displayName": "Жубари"
+    },
+    {
+      "personId": "lp-person-0068",
+      "displayName": "Джон Кордонов"
+    },
+    {
+      "personId": "lp-person-0069",
+      "displayName": "Кристиан Кристалло"
+    },
+    {
+      "personId": "lp-person-0070",
+      "displayName": "Майзонто"
+    },
+    {
+      "personId": "lp-person-0071",
+      "displayName": "Магомед Озеров"
+    },
+    {
+      "personId": "lp-person-0072",
+      "displayName": "Лукас Оласин"
+    },
+    {
+      "personId": "lp-person-0073",
+      "displayName": "Валентин Пальчиков"
+    },
+    {
+      "personId": "lp-person-0074",
+      "displayName": "Сергей Пестров"
+    },
+    {
+      "personId": "lp-person-0075",
+      "displayName": "Витор Торманов"
+    },
+    {
+      "personId": "lp-person-0076",
+      "displayName": "Даниил Уточкин"
+    },
+    {
+      "personId": "lp-person-0077",
+      "displayName": "Александр Черновик"
+    }
+  ]
+}

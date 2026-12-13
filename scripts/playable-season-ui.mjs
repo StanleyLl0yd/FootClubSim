@@ -1055,6 +1055,20 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         assert.match(suggested.fit,/Совпадение линий с амплуа: \d+%/,
           'Formation adviser must show v2 role fit');
         await seasonClick('Настроить замену');
+        assert.ok(await evaluate('document.querySelector("#season-sub-out")!==null'),
+          'Substitution preparation must open');
+        await setValue('#season-pressing','60');
+        await waitFor(()=>evaluate('document.querySelector("#season-sub-out")===null'),
+          'Changed pressing must invalidate prepared substitution');
+        await setValue('#season-pressing','70');
+        await seasonClick('Настроить замену');
+        await run(()=>document.querySelector('#season-plan-coaching').click());
+        await waitFor(()=>evaluate('document.querySelector("#season-sub-out")===null'),
+          'Changed coaching orders must invalidate prepared substitution');
+        await run(()=>document.querySelector('#season-plan-coaching').click());
+        assert.equal((await state()).revision,before.revision,
+          'Changing a prepared substitution must not advance career');
+        await seasonClick('Настроить замену');
         assert.equal(await run(() => {
           const out = document.querySelector('#season-sub-out');
           const incoming = document.querySelector('#season-sub-in');

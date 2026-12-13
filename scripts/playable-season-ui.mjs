@@ -718,6 +718,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   await selectClubView('calendar');
   assert.equal(await run(()=>document.querySelector('#club-calendar').open&&
     document.querySelector('#club-squad').hidden&&document.activeElement.id==='club-calendar'),true);
+  assert.equal(await evaluate('document.querySelectorAll("[data-calendar-report-id]").length'),0,
+    'Unplayed fixtures must not offer a report');
   await selectClubView('league');
   assert.equal(await run(()=>document.querySelector('#club-league').getClientRects().length>0&&
     document.querySelector('#club-calendar').closest('[hidden]')!==null),true);
@@ -1257,6 +1259,24 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(endedAvailability.total,23);
   assert.equal(endedAvailability.unknown,23);
   assert.equal(await evaluate('document.querySelector("#season-roster-availability").disabled'),true);
+  await selectClubView('calendar');
+  const firstCalendarReport=await run(()=>{
+    const buttons=[...document.querySelectorAll('[data-calendar-report-id]')];
+    if(buttons.length!==30)return null;
+    const first=buttons[0];
+    const id=first.dataset.calendarReportId;
+    first.click();
+    return id;
+  });
+  assert.ok(firstCalendarReport,'All 30 committed own matches must offer a report');
+  await waitFor(()=>run(id=>document.activeElement.id==='club-reports'&&
+    document.querySelector('#club-reports select').value===id&&
+    document.querySelector('#club-calendar').closest('[hidden]')!==null,firstCalendarReport),
+    'Calendar selects and focuses the exact committed match report');
+  await click('Вернуться в календарь','#club-reports');
+  await waitFor(()=>run(()=>document.activeElement.id==='club-calendar'&&
+    document.querySelector('#club-calendar').open),'Report returns to calendar');
+  assert.equal((await state()).revision,TOTAL,'Calendar navigation must not advance career');
   await selectClubView('home');
   await click('Протокол последнего матча','#club-home');
   await waitFor(()=>run(()=>document.querySelector('#club-reports').getClientRects().length>0&&

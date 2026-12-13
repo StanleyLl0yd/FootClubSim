@@ -114,3 +114,25 @@ test('registration rejects sparse arrays and accessor-backed facts before counti
   assert.deepEqual(audit(input),invalid);
   assert.equal(accessed,false);
 });
+
+test('article 1.1 rejects contradictory homegrown and legionnaire declarations',()=>{
+  const all=base(),invalid={ok:false,error:'INVALID_INPUT'};
+  const starters=[all[0],...all.slice(2,12)].map(row=>row.personId);
+  for(const [index,patch] of [
+    [4,{homegrown:true,clubTrained:false,associationTrained:false}],
+    [18,{legionnaire:true,russianNationalTeamEligible:true}],
+  ]){
+    const changed=all.map((row,i)=>i===index?{...row,...patch}:row);
+    assert.deepEqual(audit({players:changed}),invalid);
+    assert.deepEqual(field({players:changed,starters}),invalid);
+  }
+  const eligibleYouth={...p(26),list:'3C',birthDate:'2007-01-01',
+    russianNationalTeamEligible:true,legionnaire:true};
+  assert.deepEqual(audit({players:[...all,eligibleYouth]}),invalid);
+  const exempt=all.map((row,i)=>i===18?{...row,legionnaire:false,
+    russianNationalTeamEligible:false}:row);
+  assert.equal(audit({players:exempt}).numericalLimitsPass,true);
+  const unknown=all.map((row,i)=>i===0?{...row,homegrown:true,
+    clubTrained:null,associationTrained:null}:row);
+  assert.ok(audit({players:unknown}).blockers.includes('HOMEGROWN_STATUS_UNKNOWN'));
+});

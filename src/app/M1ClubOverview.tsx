@@ -180,9 +180,9 @@ export function M1ClubOverview({
                 <button type="button" className="season-calendar-report"
                   data-calendar-report-id={fixture.id}
                   aria-label={'Протокол: тур '+fixture.round+', '+
-                    (nameByClub.get(fixture.homeClubId)??fixture.homeClubId)+' — '+
-                    (nameByClub.get(fixture.awayClubId)??fixture.awayClubId)+
-                    ', '+mine+' : '+theirs}
+                    (home?'дома против ':'в гостях против ')+
+                    (nameByClub.get(home?fixture.awayClubId:fixture.homeClubId)??'')+
+                    ', счёт вашего клуба '+mine+' : '+theirs}
                   title="Открыть протокол матча"
                   onClick={()=>onOpenReport(fixture.id)}>{mine} : {theirs}</button>:'—'}
             </strong>

@@ -50,9 +50,10 @@ const HOLD_LABELS:Readonly<Record<M1V188FictionalHold['reason'],string>>={
 };
 
 export function M1ClubOverview({
-  career,journal,fixtures,conditionById,scorerRows,inspection,section,
+  career,journal,fixtures,conditionById,scorerRows,inspection,section,onOpenReport,
 }:{
   readonly section?:ClubWorkspaceSection;
+  readonly onOpenReport:(fixtureId:string)=>void;
   readonly career:InitialCareerSave;
   readonly journal:M1V188Journal;
   readonly fixtures:readonly Fixture[];
@@ -161,6 +162,7 @@ export function M1ClubOverview({
     <details id="club-calendar" className="season-club-details club-view" tabIndex={-1}
       hidden={section==='squad'}>
       <summary>Все матчи вашего клуба · 30 туров</summary>
+      <p className="subtle">Нажмите на счёт сыгранного матча, чтобы открыть его протокол.</p>
       <ol className="season-own-calendar">
         {rows.map(({fixture,home,entry,mine,theirs,outcome})=>
           <li key={fixture.id} className={entry?'season-played':'season-upcoming'}>
@@ -174,7 +176,15 @@ export function M1ClubOverview({
               </strong>
             </span>
             <strong className={outcome?'season-form-'+outcome:undefined}>
-              {mine===null||theirs===null?'—':mine+' : '+theirs}
+              {entry&&mine!==null&&theirs!==null?
+                <button type="button" className="season-calendar-report"
+                  data-calendar-report-id={fixture.id}
+                  aria-label={'Протокол: тур '+fixture.round+', '+
+                    (nameByClub.get(fixture.homeClubId)??fixture.homeClubId)+' — '+
+                    (nameByClub.get(fixture.awayClubId)??fixture.awayClubId)+
+                    ', '+mine+' : '+theirs}
+                  title="Открыть протокол матча"
+                  onClick={()=>onOpenReport(fixture.id)}>{mine} : {theirs}</button>:'—'}
             </strong>
           </li>)}
       </ol>

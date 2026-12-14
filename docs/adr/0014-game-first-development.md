@@ -29,3 +29,7 @@ M1 has been accepted and closed with both complete audits and final exact-main v
 ## Rollout
 
 Apply AGENTS.md and ROADMAP.md, preserve the historical M1 evidence in [#3](https://github.com/StanleyLl0yd/FootClubSim/issues/3), maintain the active M2 checkpoint in [#4](https://github.com/StanleyLl0yd/FootClubSim/issues/4), integrate coherent gameplay slices with fresh applicable CI, and complete each authorized milestone's mandatory audits and verification. Track product outcomes and release limitations in the existing roadmap and issues rather than creating duplicate policy documents.
+
+## 2026-12-14 practical-realism clarification
+
+[ADR-0015](0015-practical-realism-and-personnel-sources.md) records the owner's expanded research-source authorization and the fictional personnel delivery interpretation. It supersedes only the requirement to reconstruct complete actual registration/contract/qualification records as a gate for fictional game-world personnel. Preserve original identities, reliable fact/provenance distinctions, actual applicable competition rules, rights, audits, save integrity and release protection. Earlier evidence and closed milestones remain unchanged.

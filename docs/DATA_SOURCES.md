@@ -20,6 +20,8 @@ This is **not** permission to ship an unlicensed real roster database, real team
 
 ## Source priority for 2026/27 personnel research
 
+**2026-12-14 owner authorization:** [ADR-0015](adr/0015-practical-realism-and-personnel-sources.md) supplements the earlier Wikipedia-first decision. All seven source families below are approved research references. Use the best available date-relevant eligible public facts, not confidential real-world registration paperwork as a prerequisite for fictional personnel. Separate factual research from authored game-world roles, registration and estimates; never label the latter as verified real-world data. Rights review applies to the actual content and collection method, not a blanket license for a provider's database.
+
 **Wikipedia is the primary discovery and research source** for 2026/27 player, coach, board, medical and other club-personnel prototypes. Start with [specific, pinned Wikipedia revisions](WIKIPEDIA_ROSTER_BASELINE.md) and the [16-club research index](../data/drafts/liga-wikipedia-source-map-2026-10-14.json); capture the article revision, section, observation date, fact type and uncertainty.
 
 **Official RFU/RPL documents, dated match protocols and club announcements are authoritative for formal facts** such as competition registration, actual match participation, transfer effectiveness, coaching appointments and sporting-rule validity. Their legal/evidentiary authority is distinct from discovery order: if an official dated record conflicts with Wikipedia on a formal status, record and investigate the conflict instead of treating Wikipedia as a registration certificate.
@@ -34,11 +36,13 @@ Source priority does **not** grant data-use rights. No bulk import, third-party 
 | --- | --- | --- |
 | Wikipedia (primary personnel research) | Revision-pinned player, coach, management and support-personnel prototype facts and leads | Cite exact revisions; article text is generally CC BY-SA 4.0. Do not copy articles, tables or images into the game or repository without a compatible rights plan. Appearance lists do not prove registration. |
 | Wikidata (secondary cross-check only) | Independent entity reconciliation and incomplete structured facts (P54/P569/P27/P413) | CC0 where applicable, but temporal/entity quality and linked-media rights require review. Never treat an open-ended P54 as a verified current registration. |
-| Transfermarkt | Rosters, dates, transfer/contract and valuations context | **No automated scraping or bulk copying.** Its terms prohibit automated access/copying without authorization. Redistribution is not authorized by the fact that a page is public. |
+| [Transfermarkt](https://www.transfermarkt.world/) | Rosters, dates, positions, loan/transfer/contract and valuations context | Owner-approved research; **no prohibited automated extraction or bulk copying**. Do not copy market valuations or roster tables as game data. |
+| [WhoScored](https://ru.whoscored.com/) | Playing styles, strengths/weaknesses, tactical context and reported statistics | Owner-approved research; commercial provider data and proprietary ratings are not licensed by this decision. Author independent attributes, no copied tables/ratings or prohibited automation. |
+| [FBref](https://fbref.com/) | Publicly available football performance and competition statistics | Owner-approved research; verify season/field coverage and applicable access/reuse terms, no unlicensed statistics dataset or bulk extraction. |
 | Official club websites | Player roster, position, appearances, biographies | Review each site's terms and licenses; obtain permission for automated collection and redistribution as appropriate; logos and photos are separately rights-controlled. |
 | RFU/RPL official documents | Competition regulations, published schedules and results | Source authority for rule design, but access/redistribution/automation still need rights review. |
 | Independent licensed sports-data API | Statistics, player identities, schedules | Use only with written subscription/license terms covering client-side redistribution/offline packs and public GitHub where applicable. |
-| Synthetic records | Fictional teams/players, balancing/test fixtures | **Allowed M0/M1 bootstrap**; avoid resemblance to real branded clubs and personnel. |
+| Original fictional records | Fictional personnel, game-world registrations, contracts, qualifications, attributes, balancing/test fixtures | Allowed for M0/M1 bootstrap and the new M2 game-world pack under ADR-0015; independently author, validate, and distinguish from real facts. |
 
 Official regulations for season 2026/27 can be located through [RFU official document list](https://www.rfs.ru/subject/1/documents?cat_id=24&subCategoryId=17). The regulations must be checked **before** treating a particular quota, schedule constraint, disciplinary rule or tiebreaker as authoritative.
 

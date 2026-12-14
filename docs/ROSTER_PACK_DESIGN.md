@@ -1,4 +1,6 @@
-# Proposed M2 factual roster pack contract (design only)
+# Proposed M2 fictional personnel pack contract (design only)
+
+**2026-12-14 clarification:** [ADR-0015](adr/0015-practical-realism-and-personnel-sources.md) controls current delivery. The earlier real-world completeness requirement below is superseded for the fictional game-world pack: use eligible reliable prototype facts, authored original identities and explicitly modeled unavailable fields. Real research claims remain subject to evidence; game-world registration, qualifications and contracts are simulation state checked against applicable rules, not certificates of real persons. The draft manifest and historical source observations remain unchanged. Deliver a new validated pack, not a renamed M0 seed.
 
 **Scope update.** This remains a proposed future M2 contract, not a released personnel pack. M0 closed under [ADR-0010](adr/0010-m0-final-acceptance.md); development-only preview save flexibility is governed by [ADR-0012](adr/0012-owner-approved-architecture-evolution.md). M2 source, rights, official registration and release-grade persistence requirements remain separate.
 

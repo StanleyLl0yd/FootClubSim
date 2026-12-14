@@ -58,7 +58,7 @@ jobs:
           SEEDS=$(node -e 'const s=Number(process.env.SHARD); process.stdout.write([0,1,2,3].map(i=>200000001+30*(4*s+i)).join(","))')
           node --version > node-version.txt
           node scripts/m1-v188-season-diversity.mjs --medical-source=5 --special-goal-source=2 --fictional-calendar-source=2 --seeds="$SEEDS" --output=cohort.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: independent-evaluation-shard-${{ matrix.shard }}
           path: |
@@ -86,7 +86,7 @@ jobs:
         env:
           EXPECTED_REF_PROTECTED: ${{ github.ref_protected }}
         run: python3 scripts/m1_p5_independent_evaluation.py aggregate
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: independent-evaluation-summary
           path: independent-summary.json

@@ -17,3 +17,20 @@ Rechecked the first-party RFU document no. 2164, article 18.1–18.7 (printed pa
 ## Sporting zones in the playable table (2026-12-09)
 
 RFU document 2164, printed pp. 14–15, arts. 4.5.1 and 4.5.3: ordinary direct relegation positions 15–16, transition matches positions 13–14. The preview displays these sporting zones and a manager-facing current/final standing summary. Unresolved equal-place tiers retain their full occupied position interval; tiers crossing a zone boundary are undetermined rather than assigned to a zone by club ID. Arts. 4.5.3.1–4.5.5 and related licensing, participant withdrawal, play-offs and actual season rotation are not simulated by this display; no automatic next-season membership or legal clearance is inferred. The native season archive oracle checks positions and zone classifications independently. Source: https://www.rfs.ru/subject/1/documents/preview?documentId=2164 .
+
+## Modeled prior-season positions for the complete original pack
+
+Article 18.4 already verified in the primary document applies only as the last
+criterion in the current table. For full fictional personnel version 4, a
+fixed original game-world 2025/26 ranking of the same sixteen fictional clubs
+is authored in `m2-playable-standings.ts`. This is not a copy or assertion of
+the real prior RPL season or its promoted clubs. It models missing fictional
+history under ADR-0015, without changing immutable player data, results, RNG,
+career schema or saved match source. The UI explicitly identifies this history
+as fictional and does not apply it to final standings. Earlier packs retain
+unresolved ranks when prior information is absent. A full equal final tier
+still requires an additional match/tournament; no extra-match authority,
+fixture or result is invented. Current ranking remains below points, the
+other Article 18 criteria and actual disciplinary events. The native opening
+table regression checks all sixteen positions and retains the independent
+final-table oracle.

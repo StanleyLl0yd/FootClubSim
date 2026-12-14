@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSyntheticRplScaleCatalog} from '../dist/core/synthetic.js';
 import {createInitialCareer} from '../dist/core/save.js';
+import {createLigaPrikolovFullPersonnelCatalog,createLigaPrikolovTwoClubCatalog}
+  from '../dist/app/ligaPrikolovPersonnelPreviewCatalog.js';
 import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,
   applyM1V188LeagueMatch,inspectM1V188LeagueCalendar}
   from '../dist/core/m1-v188-league-source-journal.js';
@@ -78,4 +80,48 @@ test('Article 4.5 zones classify complete occupied intervals without fictional r
   assert.equal(m2StandingZone(15,16),'relegation');
   for(const [first,last] of [[12,13],[14,15],[1,16],[11,15],[0,2],[16,17],[15,14],[1.5,2]])
     assert.equal(m2StandingZone(first,last),'undetermined');
+});
+
+test('full personnel current table uses frozen fictional prior positions only as last criterion',()=>{
+  const pack=createLigaPrikolovFullPersonnelCatalog();
+  const initial=createInitialCareer(pack,'lp-zelenober',42,'lp-prior-order');
+  const start=startM1V188LeagueJournal(initial);
+  assert.ok(start.ok);
+  const calendar=inspectM1V188LeagueCalendar(initial,start.journal,2);
+  assert.ok(calendar.ok);
+  const order=['lp-nadir','lp-zelenober','lp-ogkm','lp-vagon','lp-patriciy',
+    'lp-statika-m1','lp-izumrud','lp-spadov','lp-pacifica','lp-uprek',
+    'lp-statika-m2','lp-nizon','lp-korni-zapretov','lp-orendorf',
+    'lp-ognetushitel','lp-chuzhbina'];
+  const before=JSON.stringify(start.journal);
+  const opening=deriveM2PlayableStandings(initial,calendar.fixtures,start.journal);
+  assert.deepEqual(opening.map(row=>row.clubId),order);
+  assert.ok(opening.every((row,i)=>row.position===i+1&&row.positionEnd===i+1&&
+    row.previousSeasonPosition===i+1&&row.unresolved===null&&row.points===0));
+  assert.equal(JSON.stringify(start.journal),before);
+  // A real committed first match outranks any prior-season placing.
+  const proposal=prepareM1V188LeagueMatch(initial,start.journal,[],undefined,5,undefined,2,[],2);
+  assert.ok(proposal?.ok);
+  const committed=applyM1V188LeagueMatch(initial,start.journal,proposal.request);
+  assert.ok(committed.ok);
+  const current=deriveM2PlayableStandings(initial,calendar.fixtures,committed.journal);
+  assert.ok(current[0].points>0);
+  assert.ok(current.every(row=>row.previousSeasonPosition===order.indexOf(row.clubId)+1));
+  assert.equal(current.reduce((n,row)=>n+row.played,0),2);
+  // Read-only projection witness, never stored as a real played match:
+  // a complete all-draw final season must still require extra competition.
+  const equalFinal={...start.journal,revision:240,entries:calendar.fixtures.map(f=>({
+    fixtureId:f.id,round:f.round,result:{report:{home:{goals:0},away:{goals:0}},events:[]},
+  }))};
+  const final=deriveM2PlayableStandings(initial,calendar.fixtures,equalFinal);
+  assert.ok(final.every(row=>row.position===1&&row.positionEnd===16&&
+    row.unresolved==='EXTRA_MATCH_REQUIRED'&&row.previousSeasonPosition===undefined));
+  const old=createInitialCareer(createLigaPrikolovTwoClubCatalog(),'lp-zelenober',42,'lp-prior-old');
+  const oldStart=startM1V188LeagueJournal(old);
+  assert.ok(oldStart.ok);
+  const oldCalendar=inspectM1V188LeagueCalendar(old,oldStart.journal,2);
+  assert.ok(oldCalendar.ok);
+  const oldRows=deriveM2PlayableStandings(old,oldCalendar.fixtures,oldStart.journal);
+  assert.ok(oldRows.every(row=>row.unresolved==='MISSING_PREVIOUS_SEASON'&&
+    row.previousSeasonPosition===undefined));
 });

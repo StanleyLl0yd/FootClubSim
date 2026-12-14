@@ -785,6 +785,18 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     'Unplayed fixtures must not offer a report');
   await selectClubView('league');
   if(personnelSeason)assert.match(await evaluate('document.querySelector("#club-league h3").textContent'),/Лига приколов/u);
+  const startingRanks=await run(()=>[...document.querySelectorAll('.season-columns .season-table tbody tr')]
+    .map(row=>({id:row.dataset.standingClub,prior:row.dataset.previousSeasonPosition,
+      place:row.cells[0].textContent.trim()})));
+  assert.equal(startingRanks.length,16);
+  if(fullPersonnelSeason){
+    const originalOrder=['lp-nadir','lp-zelenober','lp-ogkm','lp-vagon','lp-patriciy',
+      'lp-statika-m1','lp-izumrud','lp-spadov','lp-pacifica','lp-uprek',
+      'lp-statika-m2','lp-nizon','lp-korni-zapretov','lp-orendorf',
+      'lp-ognetushitel','lp-chuzhbina'];
+    assert.deepEqual(startingRanks,originalOrder.map((id,i)=>({
+      id,prior:String(i+1),place:String(i+1)})));
+  }else assert.ok(startingRanks.every(row=>row.prior===undefined&&row.place==='1–16*'));
   assert.equal(await run(()=>document.querySelector('#club-league').getClientRects().length>0&&
     document.querySelector('#club-calendar').closest('[hidden]')!==null),true);
   await selectClubView('home');

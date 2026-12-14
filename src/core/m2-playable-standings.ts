@@ -4,9 +4,12 @@ import type {M1V188Journal} from './m1-v188-league-source-journal.js';
 import type {M1V188TableRow} from './m1-v188-provisional-table.js';
 import {deriveM2Rpl2026ResearchStandings}
   from './m2-rpl-2026-standings.js';
+import {M2_PERSONNEL_PREVIEW_PACK_ID} from './m2-nadir-personnel.js';
+import {M2_FULL_LEAGUE_PACK_VERSION} from './m2-personnel-profiles.js';
 
 export type M2PlayableStanding=M1V188TableRow&Readonly<{
   position:number;positionEnd:number;disciplinaryPoints:number;
+  previousSeasonPosition?:number;
   zone:M2StandingZone;
   unresolved:'MISSING_DISCIPLINE'|'MISSING_PREVIOUS_SEASON'|
     'EXTRA_MATCH_REQUIRED'|null;
@@ -24,8 +27,18 @@ export function m2StandingZone(position:number,positionEnd:number):M2StandingZon
   return zone(position)===zone(positionEnd)?zone(position):'undetermined';
 }
 
+// Original authored 2025/26 game-world order, not actual RPL history.
+// Bound to full personnel v4, independent of seed and current results.
+const FICTIONAL_PREVIOUS_ORDER=[
+  'lp-nadir','lp-zelenober','lp-ogkm','lp-vagon','lp-patriciy',
+  'lp-statika-m1','lp-izumrud','lp-spadov','lp-pacifica','lp-uprek',
+  'lp-statika-m2','lp-nizon','lp-korni-zapretov','lp-orendorf',
+  'lp-ognetushitel','lp-chuzhbina',
+] as const;
+
 /** Article 18 ordering of the verified fictional career's committed games.
- * No assumed previous-season ranks or external disciplinary rulings.
+ * The v4 current table has authored previous-season data; no external
+ * historical fact or disciplinary ruling is inferred. Older packs do not.
  * Caller owns the validated journal and its pinned calendar.
  */
 export function deriveM2PlayableStandings(
@@ -38,6 +51,16 @@ export function deriveM2PlayableStandings(
       journal.revision!==journal.entries.length||
       fixtures.length!==240||journal.revision>fixtures.length)return null;
   const clubIds=initial.catalog.clubs.map(club=>club.id);
+  const usesPrevious=journal.revision<240&&
+    initial.basePackId===M2_PERSONNEL_PREVIEW_PACK_ID&&
+    initial.basePackVersion===M2_FULL_LEAGUE_PACK_VERSION;
+  if(usesPrevious&&(initial.catalog.packId!==initial.basePackId||
+      initial.catalog.packVersion!==initial.basePackVersion||
+      clubIds.length!==16||new Set(clubIds).size!==16||
+      FICTIONAL_PREVIOUS_ORDER.some(id=>!clubIds.includes(id))))return null;
+  const previous:Readonly<Record<string,number>>|undefined=usesPrevious?
+    Object.fromEntries(FICTIONAL_PREVIOUS_ORDER.map((id,index)=>[id,index+1])):
+    undefined;
   const discipline=new Map(clubIds.map(id=>[id,0]));
   const playerClub=new Map<string,string>();
   for(const club of initial.catalog.clubs){
@@ -87,6 +110,7 @@ export function deriveM2PlayableStandings(
   const ranked=deriveM2Rpl2026ResearchStandings({
     phase:journal.revision===240?'final':'current',clubIds,played,
     disciplinaryPoints:Object.fromEntries(discipline),
+    ...(previous?{previousSeasonPositions:previous}:{}),
   });
   if(!ranked.ok)return null;
   const byId=new Map(ranked.rows.map(row=>[row.clubId,row]));
@@ -98,6 +122,7 @@ export function deriveM2PlayableStandings(
       position:tier.position,positionEnd:tier.position+tier.clubIds.length-1,
       zone:m2StandingZone(tier.position,tier.position+tier.clubIds.length-1),
       unresolved:tier.unresolved,
-      disciplinaryPoints:discipline.get(id)!};
+      disciplinaryPoints:discipline.get(id)!,
+      ...(previous?{previousSeasonPosition:previous[id]!}:{})};
   }));
 }

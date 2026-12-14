@@ -1053,7 +1053,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           <strong>{journal.revision===240?'Итог сезона':'Ваше место'}:{' '}
             {standingPlace(ownStanding)} · {ownStanding.points} очков</strong>
           <p>{ownStanding.played} из 30 матчей · {ZONE_LABELS[ownStanding.zone]}.
-            {ownStanding.unresolved?' Места внутри группы ещё не определены.':''}</p>
+            {ownStanding.unresolved?' Места внутри группы ещё не определены.':''}
+            {ownStanding.played===0&&ownStanding.previousSeasonPosition!==undefined?
+              ' Стартовая таблица учитывает вымышленные места прошлого игрового сезона.':''}</p>
           <div className="club-standing-stats">
             <div><strong>{ownStanding.won}</strong><span>Победы</span></div>
             <div><strong>{ownStanding.drawn}</strong><span>Ничьи</span></div>
@@ -1178,7 +1180,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 <div>
                   <strong>Ваш клуб</strong>
                   <p className="subtle">
-                    {ownStanding?.played?
+                    {ownStanding&&(ownStanding.played>0||ownStanding.previousSeasonPosition!==undefined)?
                       'Место: '+standingPlace(ownStanding)+(ownStanding.unresolved?' (равенство)':''):
                       'Место пока не определено'}
                     {' · '}{ownStanding?.points??0} очков
@@ -1191,7 +1193,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 <div>
                   <strong>Соперник: {clubs.get(opponentId)??opponentId}</strong>
                   <p className="subtle">
-                    {opponentStanding?.played?
+                    {opponentStanding&&(opponentStanding.played>0||opponentStanding.previousSeasonPosition!==undefined)?
                       'Место: '+standingPlace(opponentStanding)+(opponentStanding.unresolved?' (равенство)':''):
                       'Место пока не определено'}
                     {' · '}{opponentStanding?.points??0} очков
@@ -1950,7 +1952,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   Критерии статьи 18 регламента РПЛ 2026/27,
                   игровые данные. * — равенство не разрешено:
                   нет мест прошлого сезона или нужен дополнительный матч.
-                  13–14 — зона стыков, 15–16 — вылета (ст. 4.5,
+                  {table.some(row=>row.previousSeasonPosition!==undefined)&&
+                    <> При полном равенстве в текущей таблице учитываются
+                      вымышленные места прошлого игрового сезона (п. 18.4).
+                      В итоговой таблице этот критерий не применяется.</>}
+                  {' '}13–14 — зона стыков, 15–16 — вылета (ст. 4.5,
                   без моделирования лицензионных исключений).
                 </caption>
                 <thead><tr>
@@ -1966,10 +1972,13 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   <th scope="col" title="Дисциплинарные очки">ДО</th>
                 </tr></thead>
                 <tbody>{table.map(row=>
-                  <tr key={row.clubId}
+                  <tr key={row.clubId} data-standing-club={row.clubId}
+                    data-previous-season-position={row.previousSeasonPosition}
                     className={row.clubId===career.selectedClubId?
                       'season-my-row':undefined}>
-                    <td data-zone={row.zone} title={ZONE_LABELS[row.zone]}>
+                    <td data-zone={row.zone} title={ZONE_LABELS[row.zone]+
+                      (row.previousSeasonPosition===undefined?'':'; место прошлого игрового сезона: '+
+                        row.previousSeasonPosition)}>
                       {standingPlace(row)}
                     </td>
                     <th scope="row">

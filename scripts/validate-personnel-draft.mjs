@@ -167,3 +167,38 @@ export function validateHeadCoachIdentityDraft(draft, { nadir, worklist }) {
   assert.deepEqual(proposed.map(person => person.clubId).sort(), remaining);
   return { proposedIdentities: proposed.length, headCoachIdentityCoverage: 16, verifiedFacts: 0, playable: false };
 }
+
+export function validateZelenoberIdentityDraft(draft, { nadir, worklist, headCoachDraft }) {
+  exactKeys(draft, [
+    'schemaVersion', 'asOf', 'clubId', 'reviewStatus', 'availableForCareerStart',
+    'sourceMatchDate', 'sourceMatchUrl', 'proposedPlayers',
+  ], 'Zelenober identity draft');
+  assert.equal(draft.schemaVersion, 1);
+  assert.equal(draft.asOf, '2026-10-14');
+  assert.equal(draft.asOf, worklist.asOf);
+  assert.equal(draft.clubId, 'lp-zelenober');
+  assert.ok(worklist.clubs.some(club => club.clubId === draft.clubId));
+  assert.equal(draft.reviewStatus, 'author-created-identity-only');
+  assert.equal(draft.availableForCareerStart, false);
+  assert.equal(draft.sourceMatchDate, '2026-10-10');
+  assert.equal(draft.sourceMatchUrl, 'https://fckrasnodar.ru/team/news/object/?object_id=154192');
+  validateHeadCoachIdentityDraft(headCoachDraft, { nadir, worklist });
+  const known = [...Object.values(nadir.groups).flat(), ...headCoachDraft.proposedHeadCoaches];
+  const ids = new Set(known.map(person => person.personId));
+  const names = new Set(known.map(person => person.displayName.normalize('NFC').toLocaleLowerCase('ru')));
+  assert.ok(Array.isArray(draft.proposedPlayers));
+  assert.equal(draft.proposedPlayers.length, 16);
+  for (const [index, person] of draft.proposedPlayers.entries()) {
+    exactKeys(person, ['personId', 'displayName'], 'proposed player identity');
+    assert.equal(person.personId, 'lp-person-' + String(index + 62).padStart(4, '0'));
+    assert.ok(!ids.has(person.personId), 'duplicate person ID');
+    assert.ok(typeof person.displayName === 'string' &&
+      person.displayName.trim() === person.displayName &&
+      person.displayName.length >= 3 && person.displayName.length <= 100, 'invalid display name');
+    const name = person.displayName.normalize('NFC').toLocaleLowerCase('ru');
+    assert.ok(!names.has(name), 'duplicate display name');
+    ids.add(person.personId);
+    names.add(name);
+  }
+  return { proposedIdentities: 16, verifiedFacts: 0, playable: false };
+}

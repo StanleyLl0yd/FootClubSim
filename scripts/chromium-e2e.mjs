@@ -2402,19 +2402,20 @@ async function run() {
 
     console.log('PASS: browser initial career survives reload, duplicate save, and unavailable storage');
 
-    for(const mode of ['personnel','registered-nadir','registered-two-clubs']){
+    for(const mode of ['personnel','registered-nadir','registered-two-clubs','registered-league']){
+      const fullLeague=mode==='registered-league';
       const zelenober=mode==='registered-two-clubs';
       const registered=mode!=='personnel';
-      const firstId=zelenober?62:1;
-      const youthId=zelenober?'lp-person-0078':'lp-person-0004';
-      const birthDate=zelenober?'2007-09-03':'2007-08-21';
-      const expectedStaff=zelenober?[52,88,89,90,91,92,93,94]:
+      const firstId=fullLeague?95:zelenober?62:1;
+      const youthId=fullLeague?'lp-person-0118':zelenober?'lp-person-0078':'lp-person-0004';
+      const birthDate=fullLeague?'2007-11-11':zelenober?'2007-09-03':'2007-08-21';
+      const expectedStaff=fullLeague?[54,459,460,461,462,463,464,465]:zelenober?[52,88,89,90,91,92,93,94]:
         Array.from({length:20},(_,i)=>i+27);
       const formatId=n=>'lp-person-'+String(n).padStart(4,'0');
       // Reload restores the genuine storage API after the isolated fault probes.
       await send('Page.reload',{ignoreCache:true});
       await waitText('Создайте тренера, выберите клуб');
-      await setupManager(zelenober?'Тренер Зеленобера':
+      await setupManager(fullLeague?'Тренер Вагона':zelenober?'Тренер Зеленобера':
         registered?'Тренер Надира с заявкой':'Тренер нового Надира');
       const personnelSelected=await evaluate(`(() => {
         const select=document.querySelector('#pack-select');
@@ -2424,9 +2425,9 @@ async function run() {
         return true;
       })()`);
       if(!personnelSelected)throw Error('Personnel pilot selection missing');
-      if(zelenober)await evaluate(`(() => {
+      if(zelenober||fullLeague)await evaluate(`(() => {
         const select=document.querySelector('#club-select');
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'lp-zelenober');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(fullLeague?'lp-vagon':'lp-zelenober')});
         select.dispatchEvent(new Event('change',{bubbles:true}));
       })()`);
       await waitText('В составе: 26 футболистов.');
@@ -2446,7 +2447,7 @@ async function run() {
           throw Error('Fictional players missing from actual roster');
         const summary=await evaluate("document.querySelector('[data-club-registration]')?.innerText??''");
         if(registered?(!summary.includes('3А 23/25')||!summary.includes('3Б 3/30')||
-            !summary.includes('легионеры '+(zelenober?9:11)+'/12')):summary!=='')
+            !summary.includes('легионеры '+(fullLeague?6:zelenober?9:11)+'/12')):summary!=='')
           throw Error('Wrong version-bound fictional registration summary');
         await evaluate(`document.querySelector('[data-roster-player-id='+${JSON.stringify(youthId)}+'] button').click()`);
         await until(()=>evaluate(`document.querySelector('[data-player-profile-id='+${JSON.stringify(youthId)}+']')!==null`),
@@ -2455,7 +2456,7 @@ async function run() {
           const row=document.querySelector('[data-player-registration]');
           return row?{list:row.dataset.playerRegistration,text:row.innerText}:null;
         })()`);
-        if(registered?(biography?.list!=='3B'||!biography.text.includes('2026-10-14: 19')||
+        if(registered?(biography?.list!=='3B'||!biography.text.includes('2026-10-14: '+(fullLeague?18:19))||
             !biography.text.includes(birthDate)||!biography.text.includes('RU')):biography!==null)
           throw Error('Wrong version-bound fictional player biography');
         await click('Закрыть карточку');

@@ -6,6 +6,7 @@ import {inspectM2Rpl2026RegistrationLimits,
   type M2RegistrationPlayer} from './m2-rpl-registration-limits.js';
 
 export const M2_TWO_CLUB_PACK_VERSION='3';
+export const M2_FULL_LEAGUE_PACK_VERSION='4';
 export const M2_PERSONNEL_SNAPSHOT_DATE='2026-10-14';
 export type M2PersonnelProfile=readonly [string,string,Position,boolean,number];
 export type M2PersonnelBioRow=readonly [string,string,string,'3A'|'3B',

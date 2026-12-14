@@ -1,5 +1,8 @@
 import type {Catalog} from '../core/model.js';
-import {M2_TWO_CLUB_PACK_VERSION} from '../core/m2-personnel-profiles.js';
+import {M2_TWO_CLUB_PACK_VERSION,M2_FULL_LEAGUE_PACK_VERSION} from '../core/m2-personnel-profiles.js';
+import {createM2LeagueClubPlayers,readM2LeagueRegistration,createM2LeagueStaff}
+  from '../core/m2-league-personnel.js';
+import {validateCatalog,validateLineup} from '../core/validation.js';
 import {M2_ZELENOBER_CLUB_ID,createM2ZelenoberPlayers,readM2ZelenoberRegistration}
   from '../core/m2-zelenober-personnel.js';
 import {M2_REGISTERED_NADIR_PACK_VERSION,readM2NadirRegistration}
@@ -48,5 +51,42 @@ export function createLigaPrikolovTwoClubCatalog():Catalog{
   if(!readM2NadirRegistration(catalog,M2_PERSONNEL_PREVIEW_CLUB_ID)||
       !readM2ZelenoberRegistration(catalog,club.id))
     throw Error('Invalid fictional personnel registration');
+  return catalog;
+}
+
+/** The first complete original fictional 16-club pack. Old revisions are unchanged. */
+export function createLigaPrikolovFullPersonnelCatalog():Catalog{
+  const base=createLigaPrikolovTwoClubCatalog();
+  const clubs:Catalog['clubs'][number][]=[],players:Catalog['players'][number][]=[];
+  const prior=new Map(base.players.map(p=>[p.id,p]));
+  for(const club of base.clubs){
+    const roster=club.id===M2_PERSONNEL_PREVIEW_CLUB_ID||club.id===M2_ZELENOBER_CLUB_ID?
+      club.registeredPlayerIds.map(id=>prior.get(id)!):createM2LeagueClubPlayers(club.id);
+    if(roster.length!==26||roster.some(p=>!p))throw Error('Incomplete original roster '+club.id);
+    clubs.push({...club,registeredPlayerIds:roster.map(p=>p.id)});
+    players.push(...roster);
+  }
+  const catalog={...base,packVersion:M2_FULL_LEAGUE_PACK_VERSION,clubs,players};
+  if(clubs.length!==16||players.length!==416||validateCatalog(catalog).length)
+    throw Error('Invalid full fictional catalog');
+  const allIds=new Set(players.map(p=>p.id));
+  const allNames=new Set(players.map(p=>p.displayName));
+  if(allNames.size!==players.length)throw Error('Duplicate original player name');
+  const byId=new Map(players.map(p=>[p.id,p]));
+  for(const club of clubs){
+    if(!readM2LeagueRegistration(catalog,club.id))throw Error('Invalid fictional registration '+club.id);
+    if(validateLineup({clubId:club.id,starters:club.registeredPlayerIds.slice(0,11),
+        bench:club.registeredPlayerIds.slice(11,23)},club,byId,
+        {starterCount:11,maxBench:12,maxForeignersOnField:7}).length)
+      throw Error('Invalid opening matchday roster '+club.id);
+    const staff=createM2LeagueStaff(club.id);
+    if(staff.length!==(club.id===M2_PERSONNEL_PREVIEW_CLUB_ID?20:8)||
+        staff.filter(p=>p.areas.length>0).length!==3)
+      throw Error('Incomplete original staff '+club.id);
+    for(const person of staff){
+      if(allIds.has(person.id)||allNames.has(person.name))throw Error('Duplicate personnel '+person.id);
+      allIds.add(person.id);allNames.add(person.name);
+    }
+  }
   return catalog;
 }

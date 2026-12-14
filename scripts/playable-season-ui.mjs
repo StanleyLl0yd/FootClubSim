@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const managerName = 'Тренер полного сезона';
-const personnelSeason=process.env.FOOTCLUBSIM_PERSONNEL_SEASON==='1';
+const fullPersonnelSeason=process.env.FOOTCLUBSIM_PERSONNEL_SEASON==='2';
+const personnelSeason=fullPersonnelSeason||process.env.FOOTCLUBSIM_PERSONNEL_SEASON==='1';
 const clubId=personnelSeason?'lp-zelenober':'lp-vagon';
 const rosterSize=personnelSeason?26:23;
 const foreignCount=personnelSeason?9:6;
@@ -108,7 +109,14 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   assert.equal(initial.careerId, careerId);
   assert.equal(initial.selectedClubId, clubId);
   assert.equal(initial.basePackId,personnelSeason?'liga-prikolov-personnel-preview':'liga-prikolov-preview');
-  assert.equal(initial.basePackVersion,personnelSeason?'3':'1-seed-2026');
+  assert.equal(initial.basePackVersion,fullPersonnelSeason?'4':personnelSeason?'3':'1-seed-2026');
+  if(fullPersonnelSeason){
+    assert.equal(initial.catalog.players.length,416);
+    assert.equal(initial.catalog.clubs.length,16);
+    assert.ok(initial.catalog.clubs.every(c=>c.registeredPlayerIds.length===26));
+    assert.equal(new Set(initial.catalog.players.map(p=>p.id)).size,416);
+    assert.ok(initial.catalog.players.every(p=>/^lp-person-\d{4}$/u.test(p.id)));
+  }
   if(personnelSeason){
     const expected=Array.from({length:26},(_,i)=>'lp-person-'+String(62+i).padStart(4,'0'));
     assert.deepEqual(initial.catalog.clubs.find(c=>c.id===clubId).registeredPlayerIds.slice().sort(),expected);
@@ -615,7 +623,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   await click('Подтвердить тренера');
   await waitFor(()=>run(()=>!document.querySelector('.setup-club').hidden&&
     document.querySelector('.entry-stepbar [aria-current="step"]').textContent.includes('Клуб')),'club selection step');
-  if(personnelSeason)await setValue('#pack-select','registered-two-clubs');
+  if(personnelSeason)await setValue('#pack-select',fullPersonnelSeason?'registered-league':'registered-two-clubs');
   await setValue('#club-select', clubId);
   await click('Создать стартовую карьеру');
   const careerId = await evaluate('document.querySelector("#career-saved-select").value');

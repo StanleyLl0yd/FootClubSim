@@ -1,7 +1,7 @@
 import type {Catalog} from './model.js';
 import {createM2NadirPlayers,M2_PERSONNEL_PREVIEW_PACK_ID,
   M2_PERSONNEL_PREVIEW_CLUB_ID} from './m2-nadir-personnel.js';
-import {M2_TWO_CLUB_PACK_VERSION,readM2ProfileRegistration,
+import {M2_TWO_CLUB_PACK_VERSION,M2_FULL_LEAGUE_PACK_VERSION,readM2ProfileRegistration,
   type M2PersonnelBioRow,type M2PersonnelBiography} from './m2-personnel-profiles.js';
 export {M2_PERSONNEL_SNAPSHOT_DATE} from './m2-personnel-profiles.js';
 
@@ -42,7 +42,8 @@ const BIO:readonly M2PersonnelBioRow[]=[
 export function readM2NadirRegistration(catalog:Catalog,clubId:string){
   if(catalog.packId!==M2_PERSONNEL_PREVIEW_PACK_ID||
       (catalog.packVersion!==M2_REGISTERED_NADIR_PACK_VERSION&&
-        catalog.packVersion!==M2_TWO_CLUB_PACK_VERSION)||
+        catalog.packVersion!==M2_TWO_CLUB_PACK_VERSION&&
+        catalog.packVersion!==M2_FULL_LEAGUE_PACK_VERSION)||
       clubId!==M2_PERSONNEL_PREVIEW_CLUB_ID)return null;
   return readM2ProfileRegistration(catalog,clubId,createM2NadirPlayers(),BIO);
 }

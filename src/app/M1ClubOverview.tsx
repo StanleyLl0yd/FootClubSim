@@ -1,7 +1,7 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {deriveM2ClubParticipation} from '../core/m2-club-participation.js';
-import {readM2NadirRegistration,M2_PERSONNEL_SNAPSHOT_DATE} from '../core/m2-nadir-registration.js';
-import {readM2ZelenoberRegistration} from '../core/m2-zelenober-personnel.js';
+import {M2_PERSONNEL_SNAPSHOT_DATE} from '../core/m2-personnel-profiles.js';
+import {readM2LeagueRegistration} from '../core/m2-league-personnel.js';
 import type {ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
@@ -78,8 +78,7 @@ export function M1ClubOverview({
   const participation=useMemo(()=>section===undefined||section==='squad'?
     deriveM2ClubParticipation(career,fixtures,journal.entries):null,
   [career,fixtures,journal,section]);
-  const registration=useMemo(()=>readM2NadirRegistration(career.catalog,career.selectedClubId)??
-    readM2ZelenoberRegistration(career.catalog,career.selectedClubId),[career]);
+  const registration=useMemo(()=>readM2LeagueRegistration(career.catalog,career.selectedClubId),[career]);
   const team=career.catalog.clubs.find(
     club=>club.id===career.selectedClubId);
   if(!team||journal.careerId!==career.careerId||

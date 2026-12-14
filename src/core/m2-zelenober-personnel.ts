@@ -1,6 +1,7 @@
 import type {Catalog,Player,Position} from './model.js';
 import {M2_PERSONNEL_PREVIEW_PACK_ID} from './m2-nadir-personnel.js';
-import {M2_TWO_CLUB_PACK_VERSION,createM2ProfilePlayers,readM2ProfileRegistration,
+import {M2_TWO_CLUB_PACK_VERSION,M2_FULL_LEAGUE_PACK_VERSION,
+  createM2ProfilePlayers,readM2ProfileRegistration,
   type M2PersonnelProfile,type M2PersonnelBioRow} from './m2-personnel-profiles.js';
 import type {M2PreviewStaff} from './m2-staff-delegation.js';
 
@@ -49,7 +50,8 @@ export function createM2ZelenoberPlayers():Player[]{
 }
 export function readM2ZelenoberRegistration(catalog:Catalog,clubId:string){
   if(catalog.packId!==M2_PERSONNEL_PREVIEW_PACK_ID||
-      catalog.packVersion!==M2_TWO_CLUB_PACK_VERSION||
+      (catalog.packVersion!==M2_TWO_CLUB_PACK_VERSION&&
+        catalog.packVersion!==M2_FULL_LEAGUE_PACK_VERSION)||
       clubId!==M2_ZELENOBER_CLUB_ID)return null;
   return readM2ProfileRegistration(catalog,clubId,createM2ZelenoberPlayers(),biographies);
 }

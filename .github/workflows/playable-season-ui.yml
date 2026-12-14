@@ -48,7 +48,7 @@ jobs:
         shell: pwsh
         env:
           SEASON_BROWSER: ${{ matrix.browser }}
-          FOOTCLUBSIM_PERSONNEL_SEASON: ${{ matrix.browser == 'Chrome' && '1' || '0' }}
+          FOOTCLUBSIM_PERSONNEL_SEASON: '2'
         run: |
           $ErrorActionPreference = 'Stop'
           $browserPaths = if ($env:SEASON_BROWSER -eq 'Chrome') {
@@ -106,4 +106,6 @@ jobs:
       - name: Enable local Safari WebDriver
         run: sudo /usr/bin/safaridriver --enable
       - name: Play, pause, resume, export, and restore 240 fixtures
+        env:
+          FOOTCLUBSIM_PERSONNEL_SEASON: '2'
         run: python3 scripts/macos-safari-smoke.py --playable-season

@@ -63,8 +63,10 @@ const compare=(a:readonly number[],b:readonly number[])=>{
 export function deriveM2Rpl2026ResearchStandings(
   raw:unknown,
 ):M2RplStandingResult{
-  if(!record(raw)||!hasExactDataKeys(raw,Object.keys(raw))||
-     !['phase','clubIds','played'].every(key=>Object.hasOwn(raw,key))||
+  if(!record(raw))return fail('INVALID_INPUT');
+  const keys=['phase','clubIds','played',
+    ...['disciplinaryPoints','previousSeasonPositions'].filter(key=>Object.hasOwn(raw,key))];
+  if(!hasExactDataKeys(raw,keys)||
      (raw.phase!=='current'&&raw.phase!=='final')||
      !isDenseDataArray(raw.clubIds,16)||raw.clubIds.length!==16||
      !raw.clubIds.every((x:unknown)=>typeof x==='string'&&isStableId(x))||

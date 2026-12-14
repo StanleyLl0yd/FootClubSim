@@ -117,3 +117,27 @@ test('standings rejects sparse arrays and accessor-backed claims without reading
   assert.deepEqual(rank(input),invalid);
   assert.equal(accessed,false);
 });
+
+test('unsupported administrative standings claims cannot be silently ignored',()=>{
+  const base={phase:'current',clubIds:ids,played:[fixture('x',A,B,1,0)]};
+  const invalid={ok:false,error:'INVALID_INPUT'};
+  assert.equal(rank(base).ok,true);
+  for(const extra of [
+    {pointDeductions:{[A]:3}},
+    {administrativeResults:[]},
+    {annulledFixtureIds:['x']},
+    {effectiveDate:'2026-10-14'},
+    {unknown:undefined},
+  ]){
+    assert.deepEqual(rank({...base,...extra}),invalid);
+  }
+  let read=false;
+  const accessor={...base};
+  Object.defineProperty(accessor,'pointDeductions',{
+    enumerable:true,get(){read=true;return {[A]:3};},
+  });
+  assert.deepEqual(rank(accessor),invalid);
+  assert.equal(read,false);
+  assert.equal(rank({...base,disciplinaryPoints:blankCards(),
+    previousSeasonPositions:Object.fromEntries(ids.map((id,i)=>[id,i+1]))}).ok,true);
+});

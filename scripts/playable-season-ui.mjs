@@ -689,6 +689,14 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     document.activeElement.id==='club-squad'),true,'Squad navigation must open and focus the real roster');
   assert.equal(await run(()=>document.querySelector('#club-home').hidden&&
     document.querySelector('#club-match').hidden),true,'Separate views must hide unrelated screens');
+  const participationSnapshot=()=>run(()=>[...document.querySelectorAll('.season-squad tbody tr[data-roster-player-id]')]
+    .map(row=>({id:row.dataset.rosterPlayerId,
+      appearances:Number(row.dataset.seasonAppearances),
+      starts:Number(row.dataset.seasonStarts),seconds:Number(row.dataset.seasonSeconds)})));
+  const openingParticipation=await participationSnapshot();
+  assert.equal(openingParticipation.length,23);
+  assert.ok(openingParticipation.every(row=>row.appearances===0&&row.starts===0&&row.seconds===0),
+    'No season participation before any committed match');
   const inspectedPlayer=await run(()=>{
     const row=document.querySelector('.season-squad tbody tr[data-roster-player-id]');
     const button=row.querySelector('.season-player-link');
@@ -1264,6 +1272,21 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(rememberedVerified,true,'Last XI was not checked');
   assert.equal(current.own, OWN);
   await selectClubView('squad');
+  const endedParticipation=await participationSnapshot();
+  assert.equal(endedParticipation.length,23);
+  assert.equal(endedParticipation.reduce((sum,row)=>sum+row.starts,0),OWN*11);
+  assert.ok(endedParticipation.every(row=>Number.isSafeInteger(row.appearances)&&
+    Number.isSafeInteger(row.starts)&&Number.isSafeInteger(row.seconds)&&
+    row.starts>=0&&row.starts<=row.appearances&&row.appearances<=OWN&&
+    row.seconds>=0&&row.seconds<=row.appearances*5400));
+  assert.ok(endedParticipation.reduce((sum,row)=>sum+row.seconds,0)>0);
+  assert.ok(endedParticipation.reduce((sum,row)=>sum+row.seconds,0)<=OWN*11*5400);
+  await setValue('#season-roster-sort','minutes');
+  await waitFor(async()=>{
+    const rows=await participationSnapshot();
+    return rows.length===23&&rows.every((row,i)=>i===0||rows[i-1].seconds>=row.seconds);
+  },'Squad sorts by actual running match time');
+  await setValue('#season-roster-sort','default');
   const endedAvailability=await availabilitySnapshot();
   assert.equal(endedAvailability.total,23);
   assert.equal(endedAvailability.unknown,23);
@@ -1312,6 +1335,18 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const scoutingEnvelope=JSON.parse(archive.json);
   const scoutingInitial=JSON.parse(JSON.parse(scoutingEnvelope.initialPayload).payload);
   const scoutingJournal=JSON.parse(scoutingEnvelope.journalPayload);
+  const startsById=new Map(endedParticipation.map(row=>[row.id,0]));
+  for(const entry of scoutingJournal.entries){
+    const {fixture,homeLineup,awayLineup}=entry.source.prematch;
+    const lineup=fixture.homeClubId===clubId?homeLineup:
+      fixture.awayClubId===clubId?awayLineup:null;
+    if(lineup)for(const id of lineup.starters){
+      assert.ok(startsById.has(id));
+      startsById.set(id,startsById.get(id)+1);
+    }
+  }
+  for(const row of endedParticipation)
+    assert.equal(row.starts,startsById.get(row.id),'Season starts match actual saved XIs');
   const scoutingClubNames=new Map(scoutingInitial.catalog.clubs.map(club=>[club.id,club.displayName]));
   const scoutingPlayerNames=new Map(scoutingInitial.catalog.players.map(player=>[player.id,player.displayName]));
   for(const observation of opponentHistoryObservations){

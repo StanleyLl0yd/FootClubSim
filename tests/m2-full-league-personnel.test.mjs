@@ -5,7 +5,7 @@ import {webcrypto} from 'node:crypto';
 import {createLigaPrikolovTwoClubCatalog as oldPack,
   createLigaPrikolovFullPersonnelCatalog as newPack}
   from '../dist/app/ligaPrikolovPersonnelPreviewCatalog.js';
-import {readM2LeagueRegistration,createM2LeagueStaff}
+import {readM2LeagueRegistration,createM2LeagueStaff,matchesM2FullLeaguePersonnel}
   from '../dist/core/m2-league-personnel.js';
 import {inspectM2Rpl2026OnFieldLimit} from '../dist/core/m2-rpl-registration-limits.js';
 import {createInitialCareer} from '../dist/core/save.js';
@@ -13,7 +13,8 @@ import {importSyntheticCatalog} from '../dist/core/import.js';
 import {validateLineup} from '../dist/core/validation.js';
 import {m2PreviewStaff,readM2Delegation} from '../dist/core/m2-staff-delegation.js';
 import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,applyM1V188LeagueMatch,
-  changeM2LeagueDelegation} from '../dist/core/m1-v188-league-source-journal.js';
+  changeM2LeagueDelegation,validateM1V188LeagueJournal,inspectM1V188LeagueCalendar}
+  from '../dist/core/m1-v188-league-source-journal.js';
 import {encodeM1V188FullCareerBackup,decodeM1V188FullCareerBackup}
   from '../dist/browser/m1-v188-full-career-backup.js';
 
@@ -130,4 +131,45 @@ test('full league archive restores exact version, registration and staff decisio
   assert.deepEqual(m2PreviewStaff(restored.initial),staff);
   assert.deepEqual(readM2LeagueRegistration(restored.initial.catalog,clubId),
     readM2LeagueRegistration(pack,clubId));
+});
+
+test('version 4 personnel is enforced at actual season admission and replay, not only in the UI',()=>{
+  const initial=createInitialCareer(pack,'lp-nadir',42,'lp-full-personnel-admission');
+  const zero=startM1V188LeagueJournal(initial);
+  assert.ok(zero.ok);
+  assert.equal(matchesM2FullLeaguePersonnel(initial.catalog),true);
+  const variants=[
+    c=>{c.players.find(p=>p.id==='lp-person-0095').attributes.handling=1;},
+    c=>{const p=c.players.find(p=>p.id==='lp-person-0095');p.foreignerForCompetition=!p.foreignerForCompetition;},
+    c=>{c.players.find(p=>p.id==='lp-person-0095').displayName='Changed fictional identity';},
+    c=>{const ids=c.clubs.find(c=>c.id==='lp-vagon').registeredPlayerIds;
+      [ids[0],ids[1]]=[ids[1],ids[0]];},
+    c=>{const club=c.clubs.find(c=>c.id==='lp-vagon');
+      const id=club.registeredPlayerIds.pop();c.players=c.players.filter(p=>p.id!==id);},
+    c=>{const x=c.clubs.find(c=>c.id==='lp-vagon'),y=c.clubs.find(c=>c.id==='lp-patriciy');
+      [x.registeredPlayerIds[1],y.registeredPlayerIds[1]]=
+        [y.registeredPlayerIds[1],x.registeredPlayerIds[1]];},
+  ];
+  for(const mutate of variants){
+    const candidate=structuredClone(initial);
+    mutate(candidate.catalog);
+    assert.ok(importSyntheticCatalog(JSON.stringify(candidate.catalog)).ok,
+      'Witness must remain a structurally valid synthetic catalog');
+    assert.equal(matchesM2FullLeaguePersonnel(candidate.catalog),false);
+    assert.deepEqual(startM1V188LeagueJournal(candidate),{ok:false,error:'INVALID_INITIAL'});
+    assert.deepEqual(validateM1V188LeagueJournal(candidate,zero.journal),
+      {ok:false,error:'INVALID_INITIAL'});
+    assert.deepEqual(prepareM1V188LeagueMatch(candidate,zero.journal),
+      {ok:false,error:'INVALID_INITIAL'});
+    assert.deepEqual(inspectM1V188LeagueCalendar(candidate,zero.journal,2),
+      {ok:false,error:'INVALID_INITIAL'});
+  }
+  // Candidate identity is not a cache key; mutation after a successful check
+  // is rejected too, even on the same initial object and career ID.
+  const changed=structuredClone(initial);
+  assert.ok(startM1V188LeagueJournal(changed).ok);
+  changed.catalog.players.find(p=>p.id==='lp-person-0095').attributes.handling=1;
+  assert.equal(startM1V188LeagueJournal(changed).ok,false);
+  assert.ok(validateM1V188LeagueJournal(initial,zero.journal).ok);
+  assert.ok(startM1V188LeagueJournal(createInitialCareer(old,'lp-vagon',42,'lp-old-guard')).ok);
 });

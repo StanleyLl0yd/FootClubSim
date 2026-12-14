@@ -12,6 +12,8 @@ import {deriveM1V188ScorerStandings}
 import {deriveM1V188PrematchBrief,type M1V188RecentResult}
   from '../core/m1-v188-prematch-brief.js';
 import {deriveM2OpponentHistory} from '../core/m2-opponent-history.js';
+import {deriveM2OpponentSquad} from '../core/m2-opponent-squad.js';
+import {M2OpponentSquad} from './M2OpponentSquad.js';
 import {M1MatchReport} from './M1MatchReport.js';
 import {LigaClubLabel} from './LigaClubLabel.js';
 import {deriveM1V188Champion} from '../core/m1-v188-championship.js';
@@ -249,6 +251,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       new Set(availabilityInspection.holds.filter(hold=>
         hold.clubId===opponentId&&hold.remainingOwnFixtures!==0)
         .map(hold=>hold.playerId)):null;
+  const opponentSquad=opponentId&&next&&
+    (next.homeClubId===career.selectedClubId||next.awayClubId===career.selectedClubId)?
+    deriveM2OpponentSquad(career.catalog,opponentId,opponentHeldIds,scorers?.rows??null):null;
   const currentRound=next?.round??30;
   const visibleRound=calendarRound??currentRound;
   const roundFixtures=journal?fixtures.filter(f=>f.round===visibleRound):[];
@@ -1262,6 +1267,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                       </table>
                     </div>}
               </section>
+              <M2OpponentSquad key={opponentId} clubId={opponentId} rows={opponentSquad}/>
               <p className="subtle">
                 Форма — до пяти завершённых матчей, от старого к новому.
                 В: победа, Н: ничья, П: поражение. Только сохранённые

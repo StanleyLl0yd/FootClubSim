@@ -969,9 +969,20 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         const observation=await run(()=>{
           const panel=document.querySelector('[data-opponent-history]');
           const scorers=document.querySelector('[data-opponent-scorers]');
-          if(!panel||!scorers||scorers.dataset.opponentScorers!==panel.dataset.opponentHistory)return null;
+          const squad=document.querySelector('[data-opponent-squad]');
+          if(!panel||!scorers||!squad||scorers.dataset.opponentScorers!==panel.dataset.opponentHistory||
+              squad.dataset.opponentSquad!==panel.dataset.opponentHistory)return null;
           panel.closest('details').open=true;
+          squad.querySelector('details').open=true;
           return {clubId:panel.dataset.opponentHistory,
+            squad:[...squad.querySelectorAll('[data-opponent-player-id]')].map(row=>({
+              id:row.dataset.opponentPlayerId,name:row.cells[0].textContent.trim(),
+              position:row.dataset.opponentPlayerPosition,foreign:row.dataset.opponentPlayerForeign==='true',
+              status:row.dataset.opponentPlayerStatus,age:row.dataset.opponentPlayerAge===undefined?null:Number(row.dataset.opponentPlayerAge),
+              goals:row.dataset.opponentPlayerGoals===undefined?null:Number(row.dataset.opponentPlayerGoals),
+              skills:Object.fromEntries([...row.querySelectorAll('[data-opponent-skill]')].map(cell=>
+                [cell.dataset.opponentSkill,Number(cell.textContent)])),
+            })),
             scorers:[...scorers.querySelectorAll('[data-opponent-scorer-id]')].map(row=>({
               playerId:row.dataset.opponentScorerId,
               status:row.dataset.opponentScorerStatus,
@@ -987,6 +998,17 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         assert.ok(observation.rows.length<=5);
         assert.ok(observation.scorers.length<=5);
         assert.ok(observation.scorers.every(row=>row.status==='clear'||row.status==='blocked'));
+        assert.ok(observation.squad.length>=23);
+        assert.ok(observation.squad.every(row=>row.status==='clear'||row.status==='blocked'));
+        if(fullPersonnelSeason)assert.ok(observation.squad.every(row=>Number.isInteger(row.age)));
+        await setValue('#opponent-roster-filter','keepers');
+        await waitFor(()=>run(()=>{
+          const rows=[...document.querySelectorAll('[data-opponent-player-id]')];
+          return rows.length>=2&&rows.every(row=>row.dataset.opponentPlayerPosition==='GK');
+        }),'opponent goalkeeper filter');
+        await setValue('#opponent-roster-filter','all');
+        await waitFor(()=>run(n=>document.querySelectorAll('[data-opponent-player-id]').length===n,
+          observation.squad.length),'restore complete opponent squad');
         if(before.own===5)assert.ok(observation.rows.length>0,'Established opponent history');
         opponentHistoryObservations.push({...observation,revision:before.revision});
         assert.equal((await state()).revision,before.revision,'Scouting must not advance career');
@@ -1386,6 +1408,17 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         counted.set(row.playerId,row);
       }
     }
+    const opponentClub=scoutingInitial.catalog.clubs.find(c=>c.id===observation.clubId);
+    assert.deepEqual(observation.squad.map(row=>row.id),opponentClub.registeredPlayerIds,
+      'Scouting shows exactly the registered opponent roster');
+    for(const row of observation.squad){
+      const p=scoutingInitial.catalog.players.find(p=>p.id===row.id);
+      assert.equal(row.name,p.displayName);assert.equal(row.position,p.primaryPosition);
+      assert.equal(row.foreign,p.foreignerForCompetition);
+      assert.equal(row.goals,counted.get(row.id)?.goals??0);
+      assert.equal(Object.keys(row.skills).length,2);
+      for(const [key,value] of Object.entries(row.skills))assert.equal(value,p.attributes[key]);
+    }
     const expectedScorers=[...counted.values()].sort((a,b)=>
       b.goals-a.goals||a.playerId.localeCompare(b.playerId)).slice(0,5);
     assert.deepEqual(observation.scorers.map(({status,...row})=>row),expectedScorers,
@@ -1395,6 +1428,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       nextSource.fixture.awayClubId===observation.clubId);
     const nextXI=nextSource.fixture.homeClubId===observation.clubId?
       nextSource.homeLineup:nextSource.awayLineup;
+    for(const row of observation.squad){
+      if(row.status==='blocked')assert.ok(!nextXI.starters.includes(row.id)&&!nextXI.bench.includes(row.id),
+        'A blocked opponent cannot enter the actual matchday squad');
+    }
     for(const scorer of observation.scorers){
       if(scorer.status==='blocked')assert.ok(
         !nextXI.starters.includes(scorer.playerId)&&!nextXI.bench.includes(scorer.playerId),

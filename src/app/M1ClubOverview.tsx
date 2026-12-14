@@ -4,6 +4,7 @@ import {M2_PERSONNEL_SNAPSHOT_DATE} from '../core/m2-personnel-profiles.js';
 import {readM2LeagueRegistration} from '../core/m2-league-personnel.js';
 import type {M2FixtureDate} from '../core/m2-fictional-fixture-dates.js';
 import {M2FixtureDateLabel} from './M2FixtureDateLabel.js';
+import {M2RegistrationPeriods} from './M2RegistrationPeriods.js';
 import type {ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
@@ -71,6 +72,7 @@ export function M1ClubOverview({
   const [rosterGroup,setRosterGroup]=useState('all');
   const [rosterSort,setRosterSort]=useState('default');
   const [rosterAvailability,setRosterAvailability]=useState('all');
+  const [rosterRegistration,setRosterRegistration]=useState('all');
   const [profileId,setProfileId]=useState<string|null>(null);
   const profileHeading=useRef<HTMLHeadingElement>(null);
   const profileOpener=useRef<HTMLButtonElement>(null);
@@ -82,6 +84,9 @@ export function M1ClubOverview({
     deriveM2ClubParticipation(career,fixtures,journal.entries):null,
   [career,fixtures,journal,section]);
   const registration=useMemo(()=>readM2LeagueRegistration(career.catalog,career.selectedClubId),[career]);
+  const bioById=useMemo(()=>new Map((registration?.biographies??[])
+    .map(row=>[row.personId,row])),[registration]);
+  const registrationFilter=registration?rosterRegistration:'all';
   const team=career.catalog.clubs.find(
     club=>club.id===career.selectedClubId);
   if(!team||journal.careerId!==career.careerId||
@@ -141,7 +146,13 @@ export function M1ClubOverview({
   const query=rosterSearch.trim().toLocaleLowerCase('ru');
   const visibleRoster=team.registeredPlayerIds.filter(id=>{
     const player=playerById.get(id);
-    return player&&(availabilityFilter==='all'||
+    const bio=bioById.get(id);
+    const registrationMatch=registrationFilter==='all'||bio&&(
+      registrationFilter==='foreign'?player?.foreignerForCompetition:
+      registrationFilter==='homegrown'?bio.training!=='none':
+      registrationFilter==='club'||registrationFilter==='association'?
+        bio.training===registrationFilter:bio.list===registrationFilter);
+    return player&&registrationMatch&&(availabilityFilter==='all'||
       (availabilityFilter==='caution-risk'?atRisk(id):
         (availabilityFilter==='blocked')===holdsById.has(id)))&&
       (rosterGroup==='all'||
@@ -211,10 +222,15 @@ export function M1ClubOverview({
       {registration&&<p data-club-registration={career.selectedClubId} className="subtle">
         Игровая заявка: 3А {registration.counts.form3A}/25 · 3Б {registration.counts.form3B}/30 ·
         {' '}легионеры {registration.counts.legionnaires3A3B}/12 ·
-        {' '}воспитанники {registration.counts.homegrown3A} (клуба {registration.counts.clubTrained3A},
-        {' '}ассоциации {registration.counts.associationTrained3A}).
+        {' '}3С {registration.counts.form3C}/50 ·
+        {' '}воспитанники {registration.counts.homegrown3A} (минимум 12; клуба {registration.counts.clubTrained3A}/4,
+        {' '}ассоциации {registration.counts.associationTrained3A}/8) ·
+        {' '}вратари 3А/3Б {registration.counts.goalkeepers3A3B} (минимум 2) ·
+        {' '}аренды из клубов лиги {registration.counts.rplLoans}/2.
         {' '}Численные лимиты проверены; это вымышленная заявка, не регистрация РФС.
       </p>}
+      {registration&&fixtureDates?.size===240&&
+        <M2RegistrationPeriods nextMatch={nextOwn?fixtureDates.get(nextOwn.id):undefined}/>}
       <div className="season-roster-controls">
         <label htmlFor="season-roster-search">Поиск по имени
           <input id="season-roster-search" ref={rosterSearchInput} type="search"
@@ -242,6 +258,18 @@ export function M1ClubOverview({
             {riskKnown&&<option value="caution-risk">Одна жёлтая до дисквалификации</option>}
           </select>
         </label>
+        {registration&&<label htmlFor="season-roster-registration">Заявка
+          <select id="season-roster-registration" value={registrationFilter}
+            onChange={event=>setRosterRegistration(event.target.value)}>
+            <option value="all">Все игроки</option>
+            <option value="3A">Основной список 3А</option>
+            <option value="3B">Дополнительный список 3Б</option>
+            <option value="homegrown">Воспитанники</option>
+            <option value="club">Воспитанники клуба</option>
+            <option value="association">Воспитанники ассоциации</option>
+            <option value="foreign">Легионеры</option>
+          </select>
+        </label>}
         <label htmlFor="season-roster-sort">Сортировка
           <select id="season-roster-sort" value={rosterSort}
             onChange={event=>setRosterSort(event.target.value)}>
@@ -311,6 +339,8 @@ export function M1ClubOverview({
             игрового журнала к следующему матчу клуба. {journal.disciplinePolicyVersion===3?
               'Автоматические карточные дисквалификации отбываются последовательно; дополнительные решения КДК не моделируются.':
               'Карточные ограничения по прежним условным правилам.'}
+            {registration&&<> Возраст на {M2_PERSONNEL_SNAPSHOT_DATE}, гражданство и
+              категория подготовки — исходные вымышленные сведения.</>}
             {' '}Это не официальный медицинский допуск или полный регламент РПЛ. Легионер — статус для
             игрового лимита, а не указание гражданства.
           </caption>
@@ -333,6 +363,7 @@ export function M1ClubOverview({
           </tr></thead>
           <tbody>{visibleRoster.map(id=>{
             const player=playerById.get(id);
+            const bio=bioById.get(id);
             const condition=conditionById.get(id);
             const holds=holdsById.get(id)??[];
             const tally=cautionsById.get(id);
@@ -340,6 +371,8 @@ export function M1ClubOverview({
             const availability=!availabilityKnown?'unknown':
               holds.length?'blocked':'clear';
             return player?<tr key={player.id} data-roster-player-id={player.id} data-roster-status={availability}
+              data-roster-list={bio?.list} data-roster-training={bio?.training}
+              data-roster-age={bio?.ageAtSnapshot} data-roster-nationality={bio?.nationalityCode}
               data-season-appearances={playedStats?.appearances} data-season-starts={playedStats?.starts}
               data-season-seconds={playedStats?.physicalSeconds}>
               <th scope="row"><button type="button" className="season-player-link"
@@ -349,7 +382,13 @@ export function M1ClubOverview({
                   profileOpener.current=event.currentTarget;
                   if(profileId===id)profileHeading.current?.focus();
                   else setProfileId(id);
-                }}>{player.displayName}</button></th>
+                }}>{player.displayName}</button>
+                {bio&&<div className="subtle season-roster-biography">
+                  {bio.ageAtSnapshot} лет · {bio.nationalityCode} · {bio.list}
+                  {bio.training==='club'?' · воспит. клуба':
+                    bio.training==='association'?' · воспит. ассоциации':''}
+                </div>}
+              </th>
               <td>{POSITION_LABELS[player.primaryPosition]}</td>
               <td className={holds.length?'season-form-loss':undefined}>
                 {!availabilityKnown?'—':holds.length?

@@ -716,7 +716,36 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       starts:Number(row.dataset.seasonStarts),seconds:Number(row.dataset.seasonSeconds)})));
   const openingParticipation=await participationSnapshot();
   assert.equal(openingParticipation.length,rosterSize);
-  if(personnelSeason)assert.match(await evaluate('document.querySelector("[data-club-registration]").textContent'),/3А 23\/25.*3Б 3\/30/u);
+  if(personnelSeason){
+    const summary=await evaluate('document.querySelector("[data-club-registration]").textContent');
+    assert.match(summary,/3А 23\/25.*3Б 3\/30/u);
+    assert.match(summary,/3С 0\/50/u);
+    assert.match(summary,/вратари 3А\/3Б 4 \(минимум 2\)/u);
+    assert.match(summary,/аренды из клубов лиги 0\/2/u);
+    const allRegistered=await run(()=>[...document.querySelectorAll('.season-squad [data-roster-player-id]')]
+      .map(row=>({id:row.dataset.rosterPlayerId,list:row.dataset.rosterList,
+        training:row.dataset.rosterTraining,age:Number(row.dataset.rosterAge),
+        nationality:row.dataset.rosterNationality})));
+    assert.equal(allRegistered.length,26);
+    assert.equal(allRegistered.filter(row=>row.list==='3B').length,3);
+    assert.ok(allRegistered.every(row=>Number.isInteger(row.age)&&row.nationality));
+    for(const filter of ['3B','3A','club','association','homegrown']){
+      const expected=allRegistered.filter(row=>filter==='homegrown'?row.training!=='none':
+        filter==='club'||filter==='association'?row.training===filter:row.list===filter).map(row=>row.id);
+      assert.ok(expected.length>0&&expected.length<26);
+      await setValue('#season-roster-registration',filter);
+      await waitFor(async()=>JSON.stringify(await run(()=>[...document.querySelectorAll('.season-squad [data-roster-player-id]')]
+        .map(row=>row.dataset.rosterPlayerId)))===JSON.stringify(expected),'registration filter '+filter);
+    }
+    await setValue('#season-roster-registration','all');
+    await waitFor(async()=>(await participationSnapshot()).length===26,'registration filter reset');
+    if(fullPersonnelSeason){
+      const period=await run(()=>{const row=document.querySelector('[data-registration-period]');
+        return {state:row.dataset.registrationPeriod,date:row.dataset.registrationDate};});
+      assert.equal(period.state,'summer');
+      assert.ok(period.date>='2026-07-24'&&period.date<='2026-09-10');
+    }else assert.equal(await evaluate('document.querySelector("[data-registration-period]")'),null);
+  }else assert.equal(await evaluate('document.querySelector("#season-roster-registration")'),null);
   assert.ok(openingParticipation.every(row=>row.appearances===0&&row.starts===0&&row.seconds===0),
     'No season participation before any committed match');
   const inspectedPlayer=await run(()=>{
@@ -1342,6 +1371,12 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(await evaluate('document.querySelector("#season-roster-availability").disabled'),true);
   await selectClubView('calendar');
   assert.deepEqual(await readOwnDates(),openingDates,'Calendar dates must survive play and native reload');
+  if(fullPersonnelSeason){
+    await selectClubView('squad');
+    assert.equal(await evaluate('document.querySelector("[data-registration-period]").dataset.registrationPeriod'),'unknown',
+      'No next match after the completed season');
+    await selectClubView('calendar');
+  }
   const firstCalendarReport=await run(()=>{
     const buttons=[...document.querySelectorAll('[data-calendar-report-id]')];
     if(buttons.length!==30)return null;

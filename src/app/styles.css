@@ -454,6 +454,10 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
   gap: .65rem; align-items: end; margin: .8rem 0;
 }
 .season-roster-controls label { display: grid; gap: .25rem; }
+.season-registration-periods { margin: .6rem 0; }
+.season-registration-periods h4 { margin: 0 0 .25rem; }
+.season-registration-periods p { margin: .25rem 0; }
+.season-roster-biography { font-weight: normal; font-size: .82rem; }
 .season-roster-controls input[type="search"],
 .season-roster-controls select { min-width: 0; width: 100%; }
 @media (max-width: 620px) {

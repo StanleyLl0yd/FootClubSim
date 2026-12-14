@@ -34,3 +34,7 @@ The creative identity draft now gives each of the 46 characters an immutable `lp
 - Verify season snapshot, source terms, rights, minors, duplicate identities, ages, affiliations and roster eligibility before importing each club. Avoid bulk scraping restricted databases.
 - Perform an original crest/name/trademark/publicity review before any external release. Satirical name transformation and abstract colors do not by themselves prove clearance.
 - M0 audit and acceptance subsequently completed under [ADR-0010](0010-m0-final-acceptance.md). M1 was subsequently authorized. The prototype uses original synthetic personnel; formal M2 data, rules and rights acceptance remains separate.
+
+## 2026-12-14 practical-realism clarification
+
+[ADR-0015](0015-practical-realism-and-personnel-sources.md) records the owner's expanded research-source authorization and the fictional personnel delivery interpretation. It supersedes only the requirement to reconstruct complete actual registration/contract/qualification records as a gate for fictional game-world personnel. Preserve original identities, reliable fact/provenance distinctions, actual applicable competition rules, rights, audits, save integrity and release protection. Earlier evidence and closed milestones remain unchanged.

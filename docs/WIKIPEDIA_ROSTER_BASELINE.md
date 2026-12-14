@@ -2,7 +2,7 @@
 
 **Source policy:** Per owner instruction on 14 October 2026, begin prototype identification for all 16 «Лига приколов» clubs with **Wikipedia** for player identity, reported date of birth, citizenship, position, loan context, coaching, leadership and other publicly described roles. Use a **specific revision**, not a drifting current article, for reproducible research. Use official dated RFU/RPL/club documents selectively to adjudicate appearance, effective registration, transfer, loan, coach appointment and disciplinary conflicts. Wikipedia is a research starting point, **not** automatically the 14 October league eligibility authority.
 
-This document changes **no** approved fictional name, badge, M0 synthetic career catalog, gameplay rating, save shape or M1 authorization.
+This document changes **no** approved fictional name, badge, M0 synthetic career catalog, gameplay rating, save shape or M1 authorization. [ADR-0015](adr/0015-practical-realism-and-personnel-sources.md) now authorizes additional research references and explicit modeling of unknown fictional-world attributes; the historical factual research findings remain unchanged.
 
 ## Three concrete Wikipedia revisions
 

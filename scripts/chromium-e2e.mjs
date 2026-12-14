@@ -1010,6 +1010,11 @@ async function run() {
         if (status.startsWith('Сохранение отклонено:')) return 'rejected';
         return null;
       }, 'explicit private-session storage success or rejection');
+      // Success is reported before the asynchronous saved-career list refresh.
+      // Wait for the operation to finish, not just for its status message.
+      await until(()=>evaluate(`Array.from(document.querySelectorAll('button')).some(
+        button=>button.textContent.trim()==='Сохранить в браузере'&&!button.disabled)`),
+      'private-session save operation completed');
 
       if (outcome === 'saved') {
         // Private browsers may permit temporary same-session IndexedDB.

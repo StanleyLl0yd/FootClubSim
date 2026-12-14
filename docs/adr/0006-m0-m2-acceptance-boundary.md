@@ -38,3 +38,7 @@ This decision is **not** approval of pending product choices D03-D05/D07-D11, un
 - No original synthetic pack, its manifest, any revision-0 saved career or approved fictional name/ID is rewritten.
 - No source-derived fact is promoted from research-only `data/drafts` to `data/packs` merely by satisfying this ADR.
 - Unknown registration, rights, rules or testing status remains unknown. No extra checkbox may be marked complete without positive evidence.
+
+## 2026-12-14 practical-realism clarification
+
+[ADR-0015](0015-practical-realism-and-personnel-sources.md) records the owner's expanded research-source authorization and the fictional personnel delivery interpretation. It supersedes only the requirement to reconstruct complete actual registration/contract/qualification records as a gate for fictional game-world personnel. Preserve original identities, reliable fact/provenance distinctions, actual applicable competition rules, rights, audits, save integrity and release protection. Earlier evidence and closed milestones remain unchanged.

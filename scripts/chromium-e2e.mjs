@@ -2401,6 +2401,99 @@ async function run() {
     if (!stillActive) throw new Error('Active career lost after IndexedDB became unavailable');
 
     console.log('PASS: browser initial career survives reload, duplicate save, and unavailable storage');
+
+    for(const mode of ['personnel','registered-nadir','registered-two-clubs','registered-league']){
+      const fullLeague=mode==='registered-league';
+      const zelenober=mode==='registered-two-clubs';
+      const registered=mode!=='personnel';
+      const firstId=fullLeague?95:zelenober?62:1;
+      const youthId=fullLeague?'lp-person-0118':zelenober?'lp-person-0078':'lp-person-0004';
+      const birthDate=fullLeague?'2007-11-11':zelenober?'2007-09-03':'2007-08-21';
+      const expectedStaff=fullLeague?[54,459,460,461,462,463,464,465]:zelenober?[52,88,89,90,91,92,93,94]:
+        Array.from({length:20},(_,i)=>i+27);
+      const formatId=n=>'lp-person-'+String(n).padStart(4,'0');
+      // Reload restores the genuine storage API after the isolated fault probes.
+      await send('Page.reload',{ignoreCache:true});
+      await waitText('Создайте тренера, выберите клуб');
+      await setupManager(fullLeague?'Тренер Вагона':zelenober?'Тренер Зеленобера':
+        registered?'Тренер Надира с заявкой':'Тренер нового Надира');
+      const personnelSelected=await evaluate(`(() => {
+        const select=document.querySelector('#pack-select');
+        if(!select||!Array.from(select.options).some(option=>option.value===${JSON.stringify(mode)}))return false;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(mode)});
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+        return true;
+      })()`);
+      if(!personnelSelected)throw Error('Personnel pilot selection missing');
+      if(zelenober||fullLeague)await evaluate(`(() => {
+        const select=document.querySelector('#club-select');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(fullLeague?'lp-vagon':'lp-zelenober')});
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+      })()`);
+      await waitText('В составе: 26 футболистов.');
+      await click('Создать стартовую карьеру');
+      const personnelId=await evaluate("document.querySelector('#career-saved-select').value");
+      if(!personnelId.startsWith('lp-career-'))throw Error('Invalid personnel career identity');
+      await clickSeason('Начать или продолжить сезон');
+      await waitText('Сезон проверен и загружен. Сыграно матчей: 0 из 240.');
+      const checkPersonnel=async()=>{
+        await selectClubView('squad');
+        const roster=await evaluate(`[...document.querySelectorAll('.season-squad tbody tr[data-roster-player-id]')]
+          .map(row=>row.dataset.rosterPlayerId).sort()`);
+        const expected=zelenober?[...Array.from({length:16},(_,i)=>formatId(62+i)),
+          ...Array.from({length:10},(_,i)=>formatId(78+i))]:
+          Array.from({length:26},(_,i)=>formatId(firstId+i));
+        if(JSON.stringify(roster)!==JSON.stringify(expected))
+          throw Error('Fictional players missing from actual roster');
+        const summary=await evaluate("document.querySelector('[data-club-registration]')?.innerText??''");
+        if(registered?(!summary.includes('3А 23/25')||!summary.includes('3Б 3/30')||
+            !summary.includes('легионеры '+(fullLeague?6:zelenober?9:11)+'/12')):summary!=='')
+          throw Error('Wrong version-bound fictional registration summary');
+        await evaluate(`document.querySelector('[data-roster-player-id='+${JSON.stringify(youthId)}+'] button').click()`);
+        await until(()=>evaluate(`document.querySelector('[data-player-profile-id='+${JSON.stringify(youthId)}+']')!==null`),
+          'fictional youth player profile');
+        const biography=await evaluate(`(() => {
+          const row=document.querySelector('[data-player-registration]');
+          return row?{list:row.dataset.playerRegistration,text:row.innerText}:null;
+        })()`);
+        if(registered?(biography?.list!=='3B'||!biography.text.includes('2026-10-14: '+(fullLeague?18:19))||
+            !biography.text.includes(birthDate)||!biography.text.includes('RU')):biography!==null)
+          throw Error('Wrong version-bound fictional player biography');
+        await click('Закрыть карточку');
+        await selectClubView('staff');
+        const staff=await evaluate(`[...document.querySelectorAll('[data-staff-person-id]')]
+          .map(row=>row.dataset.staffPersonId).sort()`);
+        if(JSON.stringify(staff)!==JSON.stringify(expectedStaff.map(formatId)))
+          throw Error('Fictional staff missing from club workspace');
+      };
+      await checkPersonnel();
+      await clickSeason('Рассчитать матч');
+      await waitText('Результат рассчитан. Подтвердите запись');
+      await clickSeason('Подтвердить и сохранить');
+      const personnelRevision=await until(async()=>{
+        const status=await evaluate("document.querySelector('.season-panel > p[role=status]')?.innerText ?? ''");
+        if(status.includes('Запись не подтверждена')||status.includes('Автоматический расчёт не завершён'))
+          throw Error('Personnel career failed: '+status);
+        if(!status.includes('Теперь очередь вашего клуба'))return null;
+        const n=await evaluate("Number(document.querySelector('.season-progress')?.value)");
+        return n>1&&n<240?n:null;
+      },'personnel career first committed match and opponent advance',120_000);
+      await send('Page.reload',{ignoreCache:true});
+      await waitText('Создайте тренера, выберите клуб');
+      await until(()=>evaluate(`(() => {
+        const select=document.querySelector('#career-saved-select');
+        if(!select||!Array.from(select.options).some(option=>option.value===${JSON.stringify(personnelId)}))return false;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(personnelId)});
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+        return true;
+      })()`),'saved personnel career');
+      await click('Восстановить из браузера');
+      await waitText('Стартовая карьера восстановлена и проверена по SHA-256');
+      await clickSeason('Начать или продолжить сезон');
+      await waitText('Сезон проверен и загружен. Сыграно матчей: '+personnelRevision+' из 240.');
+      await checkPersonnel();
+      console.log('PASS: '+mode+' exact fictional identities, version-bound biography, playable match and native career restore');
+    }
   } finally {
     socket?.close();
     browser.kill();

@@ -25,10 +25,12 @@ export function M2StaffDelegation({career,authority,disabled,onChange,hidden}:{
       и административные обязанности. Их нельзя назначить сотруднику,
       пока соответствующие игровые функции не реализованы.</p>
     <div className="club-staff-cards">
-      {staff.map(person=><article key={person.id} className="club-dashboard-card">
+      {staff.map(person=><article key={person.id} className="club-dashboard-card"
+        data-staff-person-id={person.id}>
         <h3>{person.name}</h3><p className="subtle">{person.role}</p>
-        <p>Подготовка: {person.preparation}/20 · Тактика: {person.tactics}/20</p>
-        <p className="subtle">{person.areas.map(area=>labels[area]).join(' · ')}</p>
+        {person.areas.length>0?<><p>Подготовка: {person.preparation}/20 · Тактика: {person.tactics}/20</p>
+          <p className="subtle">{person.areas.map(area=>labels[area]).join(' · ')}</p></>:
+          <p className="subtle">Обязанности пока недоступны.</p>}
       </article>)}
     </div>
     <div className="staff-delegation-grid">

@@ -1,5 +1,7 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {deriveM2ClubParticipation} from '../core/m2-club-participation.js';
+import {M2_PERSONNEL_SNAPSHOT_DATE} from '../core/m2-personnel-profiles.js';
+import {readM2LeagueRegistration} from '../core/m2-league-personnel.js';
 import type {ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
@@ -76,6 +78,7 @@ export function M1ClubOverview({
   const participation=useMemo(()=>section===undefined||section==='squad'?
     deriveM2ClubParticipation(career,fixtures,journal.entries):null,
   [career,fixtures,journal,section]);
+  const registration=useMemo(()=>readM2LeagueRegistration(career.catalog,career.selectedClubId),[career]);
   const team=career.catalog.clubs.find(
     club=>club.id===career.selectedClubId);
   if(!team||journal.careerId!==career.careerId||
@@ -110,6 +113,7 @@ export function M1ClubOverview({
   const unavailable=team.registeredPlayerIds.filter(id=>holdsById.has(id)).length;
   const profile=profileId!==null&&team.registeredPlayerIds.includes(profileId)?
     playerById.get(profileId):undefined;
+  const profileBio=profile?registration?.biographies.find(row=>row.personId===profile.id):undefined;
   const profileHolds=profile?holdsById.get(profile.id)??[]:[];
   const profileCondition=profile?conditionById.get(profile.id):undefined;
   const profileScorer=profile?scorerById.get(profile.id):undefined;
@@ -199,6 +203,13 @@ export function M1ClubOverview({
     <details id="club-squad" className="season-club-details club-view" tabIndex={-1}
       hidden={section==='calendar'}>
       <summary>Состав команды · {team.registeredPlayerIds.length} футболистов</summary>
+      {registration&&<p data-club-registration={career.selectedClubId} className="subtle">
+        Игровая заявка: 3А {registration.counts.form3A}/25 · 3Б {registration.counts.form3B}/30 ·
+        {' '}легионеры {registration.counts.legionnaires3A3B}/12 ·
+        {' '}воспитанники {registration.counts.homegrown3A} (клуба {registration.counts.clubTrained3A},
+        {' '}ассоциации {registration.counts.associationTrained3A}).
+        {' '}Численные лимиты проверены; это вымышленная заявка, не регистрация РФС.
+      </p>}
       <div className="season-roster-controls">
         <label htmlFor="season-roster-search">Поиск по имени
           <input id="season-roster-search" ref={rosterSearchInput} type="search"
@@ -249,6 +260,13 @@ export function M1ClubOverview({
           }}>Закрыть карточку</button>
         </div>
         <p>Позиция: {POSITION_LABELS[profile.primaryPosition]} · Легионер: {profile.foreignerForCompetition?'да':'нет'}</p>
+        {profileBio&&<p data-player-registration={profileBio.list}>
+          Возраст на {M2_PERSONNEL_SNAPSHOT_DATE}: {profileBio.ageAtSnapshot} ·
+          {' '}Дата рождения: {profileBio.birthDate} · Гражданство: {profileBio.nationalityCode} ·
+          {' '}Список: {profileBio.list} · {profileBio.training==='club'?'Воспитанник клуба':
+            profileBio.training==='association'?'Воспитанник ассоциации':'Без статуса воспитанника'}.
+          {' '}Вымышленные игровые сведения.
+        </p>}
         <p>Готовность к следующему матчу: {profileCondition===undefined?'—':profileCondition+'%'}.
           {' '}Доступность: {!availabilityKnown?'не подтверждена':profileHolds.length?'пропускает матч':'без индивидуальных ограничений'}.</p>
         {availabilityKnown&&profileHolds.length>0&&<ul>{profileHolds.map((hold,index)=>

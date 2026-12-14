@@ -761,6 +761,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   function reviewStaffChoice():void{
     if(busy||disabled||!journal||!xiChoice||!next||!xiLegal||
         !ownNextNow||preview||halfTime)return;
+    setManagerSetup(null);
     const choice=inspectM2StaffPrematch(career,journal,xiChoice,calendarVersion,
       journal.revision===0?1:journal.opponentTacticsVersion);
     if(!choice){
@@ -806,6 +807,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
 
   function configureHalfTime():void{
     if(busy||disabled||!journal||!ownNextNow||preview||halfTime)return;
+    setManagerSetup(null);
     try{
       if(!xiLegal)return;
       const base=prepareSource(journal,[],undefined,coachingChoices);
@@ -1255,6 +1257,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             <button type="button" disabled={busy||disabled||!!preview}
               className="secondary-button"
               onClick={()=>void connect()}>Обновить сохранение</button>
+            <p className="subtle">После изменения состава или тактики настройте замену заново.</p>
           </div>
         </div>}
         {xiSetup&&ownNextNow&&!preview&&!halfTime&&<fieldset
@@ -1432,7 +1435,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           <div className="season-tactics-grid">
             <label>Настрой
               <select value={xiMentality} disabled={delegatedTactics}
-                onChange={event=>setXiMentality(Number(event.target.value))}>
+                onChange={event=>{setXiMentality(Number(event.target.value));setManagerSetup(null);}}>
                 <option value={-2}>Осторожный</option>
                 <option value={-1}>Сдержанный</option>
                 <option value={0}>Сбалансированный</option>
@@ -1453,12 +1456,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             <label>Прессинг · {xiPressing}
               <input id="season-pressing" type="range" min="0" max="100" step="10"
                 value={xiPressing} disabled={delegatedTactics}
-                onChange={event=>setXiPressing(Number(event.target.value))}/>
+                onChange={event=>{setXiPressing(Number(event.target.value));setManagerSetup(null);}}/>
             </label>
             <label>Темп · {xiTempo}
               <input id="season-tempo" type="range" min="0" max="100" step="10"
                 value={xiTempo} disabled={delegatedTactics}
-                onChange={event=>setXiTempo(Number(event.target.value))}/>
+                onChange={event=>{setXiTempo(Number(event.target.value));setManagerSetup(null);}}/>
             </label>
           </div>
 
@@ -1473,27 +1476,27 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           </section>}
           <h4 className="season-editor-title">Изменение тактики в игре</h4>
           <label>
-            <input type="checkbox" checked={coachEnabled}
-              onChange={e=>setCoachEnabled(e.target.checked)}/>
+            <input id="season-plan-coaching" type="checkbox" checked={coachEnabled}
+              onChange={e=>{setCoachEnabled(e.target.checked);setManagerSetup(null);}}/>
             {' '}Запланировать тактический приказ на пятиминутной границе
           </label>
           {coachEnabled&&<div className="season-tactics-grid">
             <label>Минута изменения
               <select value={coachMinute}
-                onChange={e=>setCoachMinute(Number(e.target.value))}>
+                onChange={e=>{setCoachMinute(Number(e.target.value));setManagerSetup(null);}}>
                 {[15,30,45,60,75,85].map(minute=>
                   <option key={minute} value={minute}>{minute}-я</option>)}
               </select>
             </label>
             <label>Новая схема
               <select value={coachFormation}
-                onChange={e=>setCoachFormation(e.target.value)}>
+                onChange={e=>{setCoachFormation(e.target.value);setManagerSetup(null);}}>
                 {FORMATIONS.map(v=><option key={v} value={v}>{v}</option>)}
               </select>
             </label>
             <label>Новый настрой
               <select value={coachMentality}
-                onChange={e=>setCoachMentality(Number(e.target.value))}>
+                onChange={e=>{setCoachMentality(Number(e.target.value));setManagerSetup(null);}}>
                 <option value={-2}>Осторожный</option>
                 <option value={-1}>Сдержанный</option>
                 <option value={0}>Сбалансированный</option>
@@ -1504,17 +1507,17 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             <label>Новый прессинг · {coachPressing}
               <input type="range" min="0" max="100" step="10"
                 value={coachPressing}
-                onChange={e=>setCoachPressing(Number(e.target.value))}/>
+                onChange={e=>{setCoachPressing(Number(e.target.value));setManagerSetup(null);}}/>
             </label>
             <label>Новый темп · {coachTempo}
               <input type="range" min="0" max="100" step="10"
                 value={coachTempo}
-                onChange={e=>setCoachTempo(Number(e.target.value))}/>
+                onChange={e=>{setCoachTempo(Number(e.target.value));setManagerSetup(null);}}/>
             </label>
             <label>
               <input type="checkbox" checked={focusEnabled&&focusCandidates.length>0}
                 disabled={focusCandidates.length===0}
-                onChange={e=>setFocusEnabled(e.target.checked)}/>
+                onChange={e=>{setFocusEnabled(e.target.checked);setManagerSetup(null);}}/>
               {' '}Индивидуальное указание
             </label>
             {focusCandidates.length===0&&<p className="subtle">
@@ -1523,14 +1526,14 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             {focusEnabled&&focusCandidates.length>0&&<>
               <label>Игрок
                 <select value={actualFocusId}
-                  onChange={e=>setFocusId(e.target.value)}>
+                  onChange={e=>{setFocusId(e.target.value);setManagerSetup(null);}}>
                   {focusCandidates.map(id=><option key={id} value={id}>
                     {playerNames.get(id)??id}</option>)}
                 </select>
               </label>
               <label>Приоритет
                 <select value={focusMode}
-                  onChange={e=>setFocusMode(e.target.value)}>
+                  onChange={e=>{setFocusMode(e.target.value);setManagerSetup(null);}}>
                   <option value="attack">Атака</option>
                   <option value="balanced">Баланс</option>
                   <option value="defend">Защита</option>

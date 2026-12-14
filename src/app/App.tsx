@@ -8,6 +8,8 @@ import { ManagerProfileSetup, SavedManagerProfile } from './ManagerProfileSetup.
 import type { ManagerProfile } from '../core/manager-profile.js';
 import {createLigaPrikolovPreviewCatalog}
   from './ligaPrikolovPreviewCatalog.js';
+import {createLigaPrikolovPersonnelPreviewCatalog}
+  from './ligaPrikolovPersonnelPreviewCatalog.js';
 import {sameCanonicalValue} from '../core/canonical-value.js';
 import { createSyntheticRplScaleCatalog } from '../core/synthetic.js';
 import { generateDoubleRoundRobin } from '../core/fixtures.js';
@@ -21,7 +23,7 @@ import {exportM1V188FullCareerBackup,restoreM1V188FullCareerBackup,
 
 const CAREER_ID = 'm0-ui-initial-career';
 const WELCOME_MESSAGE = 'Создайте тренера, выберите клуб и начните сезон.';
-type PackMode='liga'|'demo';
+type PackMode='liga'|'demo'|'personnel';
 type ClubTheme='dark'|'light';
 const THEME_KEY='footclubsim:workspace-theme';
 function loadClubTheme():ClubTheme{
@@ -44,6 +46,8 @@ function errorMessage(error: unknown): string {
 export function App() {
   const legacyCatalog=useMemo(()=>createSyntheticRplScaleCatalog(2026),[]);
   const ligaCatalog=useMemo(()=>createLigaPrikolovPreviewCatalog(2026),[]);
+  const personnelCatalog=useMemo(()=>createLigaPrikolovPersonnelPreviewCatalog(),[]);
+  const catalogs={liga:ligaCatalog,demo:legacyCatalog,personnel:personnelCatalog};
   const [mode,setMode]=useState<PackMode>('liga');
   const [activeTab,setActiveTab]=useState<'setup'|'season'>('setup');
   const [entryView,setEntryView]=useState<'menu'|'wizard'|'saves'>('menu');
@@ -57,7 +61,7 @@ export function App() {
   const storageRef=useRef<HTMLDetailsElement>(null);
   const setupTabRef=useRef<HTMLButtonElement>(null);
   const seasonTabRef=useRef<HTMLButtonElement>(null);
-  const catalog=mode==='liga'?ligaCatalog:legacyCatalog;
+  const catalog=catalogs[mode];
   const rounds = useMemo(() => generateDoubleRoundRobin(catalog.clubs.map(club => club.id)), [catalog]);
   const fixtureErrors = useMemo(
     () => validateDoubleRoundRobin(rounds, catalog.clubs.map(club => club.id)), [rounds, catalog],
@@ -131,13 +135,16 @@ export function App() {
     if(value.basePackId===ligaCatalog.packId&&
         value.basePackVersion===ligaCatalog.packVersion&&
         sameCanonicalValue(value.catalog,ligaCatalog))return 'liga';
+    if(value.basePackId===personnelCatalog.packId&&
+        value.basePackVersion===personnelCatalog.packVersion&&
+        sameCanonicalValue(value.catalog,personnelCatalog))return 'personnel';
     return null;
   }
   function switchPack(next:PackMode):void{
     switchWorkspace('setup');
     setMode(next);
     setSelectedClubId(
-      (next==='liga'?ligaCatalog:legacyCatalog).clubs[0]!.id);
+      catalogs[next].clubs[0]!.id);
     setCareer(null);
     setStoredId('');
     setMessage('Выбран другой набор клубов. Существующие сохранения не удалены.');
@@ -159,7 +166,7 @@ export function App() {
   function createCareer(): void {
     if (!manager || working || fixtureErrors.length > 0) return;
     try {
-      const careerId=mode==='liga'?
+      const careerId=mode!=='demo'?
         'lp-career-'+crypto.randomUUID():CAREER_ID;
       // Secure per-career seed, persisted inside the immutable initial snapshot.
       // Old saves keep their original seed and exact source-replayed results.
@@ -209,7 +216,7 @@ export function App() {
         setMessage('Восстановление отклонено: неизвестная или изменённая версия игрового набора.');
         return;
       }
-      const restoredCatalog=restoredMode==='liga'?ligaCatalog:legacyCatalog;
+      const restoredCatalog=catalogs[restoredMode];
       if (!restoredCatalog.clubs.some(entry => entry.id === restored.selectedClubId)) {
         setMessage('Восстановление отклонено: клуб отсутствует в тестовой базе. Текущее состояние не изменено.');
         return;
@@ -282,7 +289,7 @@ export function App() {
     setWorking(true);
     try{
       const result=await decodeM1V188FullCareerBackup(
-        await file.text(),[legacyCatalog,ligaCatalog]);
+        await file.text(),[legacyCatalog,ligaCatalog,personnelCatalog]);
       setMessage('Выбранный полный архив проверен: '+
         result.journal.revision+' из 240 матчей. SHA-256 и журнал совпали. '+
         'Данные браузера не изменены. Проверка не подтверждает, что Safari сохранил файл на диске.');
@@ -303,7 +310,7 @@ export function App() {
     setWorking(true);
     try{
       const restored=await restoreM1V188FullCareerBackup(
-        await file.text(),[legacyCatalog,ligaCatalog]);
+        await file.text(),[legacyCatalog,ligaCatalog,personnelCatalog]);
       const restoredMode=modeForSaved(restored.initial);
       if(restoredMode===null)throw Error('Неверный игровой набор');
       setMode(restoredMode);setCareer(restored.initial);
@@ -341,12 +348,12 @@ export function App() {
         return;
       }
       if(importedMode==='demo'&&imported.value.careerId!==CAREER_ID||
-          importedMode==='liga'&&
+          importedMode!=='demo'&&
           !imported.value.careerId.startsWith('lp-career-')){
         setMessage('Импорт отклонён: идентификатор карьеры отличается. Текущее состояние не изменено.');
         return;
       }
-      const importedCatalog=importedMode==='liga'?ligaCatalog:legacyCatalog;
+      const importedCatalog=catalogs[importedMode];
       if (!importedCatalog.clubs.some(entry => entry.id === imported.value.selectedClubId)) {
         setMessage('Импорт отклонён: клуб отсутствует в тестовой базе. Текущее состояние не изменено.');
         return;
@@ -390,7 +397,7 @@ export function App() {
           <span>FootClubSim</span></div>
         <div className="workspace-context">
           {career&&<span className="workspace-club">
-            {mode==='liga'&&LIGA_PRIKOLOV_IDENTITIES.filter(identity=>
+            {mode!=='demo'&&LIGA_PRIKOLOV_IDENTITIES.filter(identity=>
               identity.id===career.selectedClubId).map(identity=>
               <ClubBadge key={identity.id} club={identity} size={30}/>)}
             <strong>{club.displayName} · Сезон 1</strong>
@@ -500,7 +507,7 @@ export function App() {
         </ol>
       </div>}
       <section className="hero" aria-labelledby="welcome" hidden={!career}>
-        <p className="eyebrow">Карьера · {mode==='liga'?'Лига приколов':'Учебная лига'}</p>
+        <p className="eyebrow">Карьера · {mode!=='demo'?'Лига приколов':'Учебная лига'}</p>
         <h1 id="welcome">{career?'Управление клубом':'Начните свою карьеру'}</h1>
         <p>{career?
           'Ваш тренер, выбранный клуб и настройки карьеры. Вернитесь в раздел «Сезон», чтобы подготовиться к следующему матчу.':
@@ -525,10 +532,12 @@ export function App() {
           <select id="pack-select" ref={packSelect} value={mode} disabled={working || !manager}
             onChange={event=>switchPack(event.target.value as PackMode)}>
             <option value="liga">Лига приколов · оригинальные клубы</option>
+            <option value="personnel">Лига приколов · новый состав «Надира» (тест)</option>
             <option value="demo">Учебная лига (совместимость)</option>
           </select>
-          <p className="subtle">{mode==='liga'?
-            'Основная игровая лига. Имена и характеристики футболистов пока вымышленные.':
+          <p className="subtle">{mode==='personnel'?
+            'Новый тестовый состав «Надира»: 26 утверждённых вымышленных футболистов и 20 сотрудников. Позиции, навыки и допуск — игровые параметры. Остальные клубы пока используют прежние вымышленные составы.':
+            mode==='liga'?'Основная игровая лига. Имена и характеристики футболистов пока вымышленные.':
             'Отдельный учебный набор для ранее созданных карьер.'}</p>
           <label htmlFor="club-select">Выберите команду</label>
           <select id="club-select" value={selectedClubId} disabled={working || !manager}
@@ -541,7 +550,7 @@ export function App() {
             {catalog.clubs.map(entry =>
               <option key={entry.id} value={entry.id}>{entry.displayName}</option>)}
           </select>
-          {mode==='liga'&&<div className="selected-club-badge">
+          {mode!=='demo'&&<div className="selected-club-badge">
             {LIGA_PRIKOLOV_IDENTITIES.filter(identity=>
               identity.id===selectedClubId).map(identity=>
               <ClubBadge key={identity.id} club={identity} size={66} />)}
@@ -582,7 +591,7 @@ export function App() {
 
       <details className="panel identities-details">
         <summary>Клубы «Лиги приколов» · утверждённые эмблемы</summary>
-        <p className="subtle">{mode==='liga'?
+        <p className="subtle">{mode!=='demo'?
           'Шестнадцать вымышленных клубов с оригинальными эмблемами. Футболисты пока вымышленные, не реальные заявки РПЛ.':
           'Эмблемы основной игровой лиги. Учебная карьера использует отдельный набор команд.'}</p>
         <div className="club-identity-grid">

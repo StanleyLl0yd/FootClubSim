@@ -141,3 +141,85 @@ test('unsupported administrative standings claims cannot be silently ignored',()
   assert.equal(rank({...base,disciplinaryPoints:blankCards(),
     previousSeasonPositions:Object.fromEntries(ids.map((id,i)=>[id,i+1]))}).ok,true);
 });
+
+test('Article 22 standard one-team defeats correct totals without changing played results',()=>{
+  const played=[
+    fixture('a',A,B,2,1), // home awarded defeat: 0:3
+    fixture('b',B,C,1,1), // away awarded defeat: 3:0
+    fixture('c',C,D,1,5), // larger actual losing margin retained
+    fixture('d',D,E,4,1), // equal losing margin becomes standard 3:0
+  ];
+  const awards=[
+    {decisionId:'ruling-1',fixtureId:'a',losingClubId:A},
+    {decisionId:'ruling-2',fixtureId:'b',losingClubId:C},
+    {decisionId:'ruling-3',fixtureId:'c',losingClubId:C},
+    {decisionId:'ruling-4',fixtureId:'d',losingClubId:E},
+  ];
+  const input={phase:'current',clubIds:ids,played,disciplinaryPoints:blankCards()};
+  input.disciplinaryPoints[C]=7;
+  const before=JSON.stringify({input,awards});
+  const result=rank(input,awards);
+  const expected=rank({...input,played:[
+    fixture('a',A,B,0,3),fixture('b',B,C,3,0),
+    fixture('c',C,D,1,5),fixture('d',D,E,3,0),
+  ]});
+  assert.equal(result.ok,true);
+  assert.deepEqual(result,expected);
+  assert.equal(result.rows.find(row=>row.clubId===B).points,6);
+  assert.equal(result.rows.find(row=>row.clubId===B).awayGoals,3);
+  assert.equal(result.rows.find(row=>row.clubId===C).goalsFor,1);
+  assert.equal(JSON.stringify({input,awards}),before);
+  assert.deepEqual(rank(input,awards),result);
+  assert.notDeepEqual(rank(input),result);
+});
+
+test('Article 22 corrected result controls head-to-head ordering in current and final tables',()=>{
+  const played=[
+    fixture('a',A,B,4,0),
+    fixture('b',B,C,1,0),
+    fixture('c',D,A,0,1),
+  ];
+  const awards=[{decisionId:'ruling-1',fixtureId:'a',losingClubId:A}];
+  const current={phase:'current',clubIds:ids,played};
+  const corrected=rank(current,awards);
+  assert.deepEqual(corrected,rank({...current,played:[
+    fixture('a',A,B,0,3),...played.slice(1),
+  ]}));
+  // A and B finish level on points after the correction in this fixture set.
+  const balanced={...current,played:[played[0],played[2]]};
+  const ranked=rank(balanced,awards);
+  assert.equal(ranked.rows.find(row=>row.clubId===A).points,3);
+  assert.equal(ranked.rows.find(row=>row.clubId===B).points,3);
+  assert.equal(ranked.tiers.find(tier=>tier.clubIds.includes(B)).position,1);
+  assert.equal(ranked.tiers.find(tier=>tier.clubIds.includes(A)).position,2);
+  const calendar=generateDoubleRoundRobin(ids).flatMap(r=>r.fixtures);
+  const all=calendar.map(f=>fixture(f.id,f.homeClubId,f.awayClubId,0,0));
+  const target=all[0];
+  const final={phase:'final',clubIds:ids,played:all,disciplinaryPoints:blankCards()};
+  const decision={decisionId:'final-ruling',fixtureId:target.fixtureId,losingClubId:target.awayClubId};
+  assert.deepEqual(rank(final,[decision]),rank({...final,played:[
+    {...target,homeGoals:3,awayGoals:0},...all.slice(1),
+  ]}));
+});
+
+test('Article 22 only admits explicit effective standard single-team claims for played fixtures',()=>{
+  const input={phase:'current',clubIds:ids,played:[fixture('x',A,B,0,0),fixture('y',B,C,0,0)]};
+  const award={decisionId:'ruling-1',fixtureId:'x',losingClubId:A};
+  const invalid={ok:false,error:'INVALID_INPUT'};
+  assert.equal(rank(input,[award]).ok,true);
+  for(const bad of [
+    null,{},Array(1),[award,award],[award,{...award,decisionId:'ruling-2',losingClubId:B}],
+    [award,{...award,fixtureId:'y',losingClubId:B}],
+    [{...award,fixtureId:'future'}],[{...award,losingClubId:C}],
+    [{...award,decisionId:''}],[{...award,effective:false}],
+    [{...award,score:'0:5'}],[{...award,losingClubId:'both'}],
+  ])assert.deepEqual(rank(input,bad),invalid);
+  let accessed=false;
+  const accessor={...award};
+  Object.defineProperty(accessor,'decisionId',{
+    enumerable:true,get(){accessed=true;return 'ruling-1';},
+  });
+  assert.deepEqual(rank(input,[accessor]),invalid);
+  assert.equal(accessed,false);
+  assert.deepEqual(rank({...input,administrativeResults:[award]}),invalid);
+});

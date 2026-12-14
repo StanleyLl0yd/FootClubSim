@@ -150,11 +150,11 @@ def click(session: str, name: str):
 
 
 def select_nondefault_club(session: str):
-    # Preserve the original M0 compatibility smoke while the public UI uses
-    # the approved but fully synthetic fictional competition by default.
+    # Preserve the M0 smoke after asserting the full fictional personnel default.
     switched = run_script(session, """
         const select = document.querySelector('#pack-select');
-        if (!select || !Array.from(select.options).some(x => x.value === 'demo'))
+        if (!select || select.value !== 'registered-league' ||
+            !Array.from(select.options).some(x => x.value === 'demo'))
             return false;
         const setter = Object.getOwnPropertyDescriptor(
             HTMLSelectElement.prototype, 'value'

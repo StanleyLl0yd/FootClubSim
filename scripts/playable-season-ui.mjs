@@ -623,7 +623,9 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   await click('Подтвердить тренера');
   await waitFor(()=>run(()=>!document.querySelector('.setup-club').hidden&&
     document.querySelector('.entry-stepbar [aria-current="step"]').textContent.includes('Клуб')),'club selection step');
-  if(personnelSeason)await setValue('#pack-select',fullPersonnelSeason?'registered-league':'registered-two-clubs');
+  assert.equal(await evaluate('document.querySelector("#pack-select").value'),'registered-league',
+    'The complete personnel league is the default for new careers');
+  if(!fullPersonnelSeason)await setValue('#pack-select',personnelSeason?'registered-two-clubs':'liga');
   await setValue('#club-select', clubId);
   await click('Создать стартовую карьеру');
   const careerId = await evaluate('document.querySelector("#career-saved-select").value');

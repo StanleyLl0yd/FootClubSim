@@ -1025,10 +1025,13 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         </div>
         <section id="club-home" className="club-dashboard club-view" tabIndex={-1}
           aria-label="Главная клуба" hidden={workspaceSection!=='home'}>
-        {champion&&champion.clubId===career.selectedClubId&&
-          <section className="season-champion" aria-label="Чемпионство">
-            <h3>🏆 Поздравляем! {clubs.get(champion.clubId)}
-              {' '}— чемпион «Лиги приколов»!</h3>
+        {champion&&(champion.clubId===career.selectedClubId||journal.revision===240)&&
+          <section className="season-champion" aria-label="Чемпионство"
+            data-champion-club={champion.clubId}>
+            <h3>{champion.clubId===career.selectedClubId?
+              <>🏆 Поздравляем! {clubs.get(champion.clubId)}
+                {' '}— чемпион «Лиги приколов»!</>:
+              <>Чемпион «Лиги приколов»: {clubs.get(champion.clubId)}</>}</h3>
             <p>{champion.ruleTieBreak?
               'Первое место определено по реализованным критериям статьи 18.':
               champion.remainingRounds>0?
@@ -1036,11 +1039,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   '-м туре, за '+champion.remainingRounds+' туров до конца.':
                 'Победа подтверждена по очкам после 30 туров.'}</p>
             {champion.seasonComplete&&
-              <p>Сезон завершён: {champion.points} очков. Кубок ваш!</p>}
+              <p>Сезон завершён: {champion.points} очков.
+                {champion.clubId===career.selectedClubId?' Кубок ваш!':''}</p>}
           </section>}
         {journal.revision===240&&!champion&&
-          table?.some(row=>row.position===1&&row.unresolved&&
-            row.clubId===career.selectedClubId)&&
+          table?.some(row=>row.position===1&&row.unresolved)&&
           <section className="season-champion"
             aria-label="Равенство лидеров">
             <h3>Равенство лидеров</h3>

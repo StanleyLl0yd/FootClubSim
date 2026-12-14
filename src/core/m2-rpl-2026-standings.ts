@@ -59,9 +59,32 @@ const compare=(a:readonly number[],b:readonly number[])=>{
   return 0;
 };
 
-/** Do not break unresolved ties by club ID or by an invented RPL ruling. */
+/** Article 22.1–4: only completed fixtures with caller-verified,
+ * already effective, single-team standard 0:3 defeats are supported.
+ * Decisions are separate inputs, not authority to change the source journal.
+ * No pending decisions, alternate scores, double defeats or deductions.
+ */
+function standardDefeats(raw:unknown):Map<string,string>|null{
+  if(!isDenseDataArray(raw,240))return null;
+  const byFixture=new Map<string,string>(),decisionIds=new Set<string>();
+  for(const item of raw){
+    if(!record(item)||!hasExactDataKeys(item,
+        ['decisionId','fixtureId','losingClubId'])||
+        !isStableId(item.decisionId)||!isStableId(item.fixtureId)||
+        !isStableId(item.losingClubId)||decisionIds.has(item.decisionId)||
+        byFixture.has(item.fixtureId))return null;
+    decisionIds.add(item.decisionId);
+    byFixture.set(item.fixtureId,item.losingClubId);
+  }
+  return byFixture;
+}
+
+/** Do not break unresolved ties by club ID or by an invented RPL ruling.
+ * The optional separate input is a research-only table correction. The
+ * caller must establish the decision's scope, effectiveness and authority.
+ */
 export function deriveM2Rpl2026ResearchStandings(
-  raw:unknown,
+  raw:unknown,effectiveStandardDefeats:unknown=[],
 ):M2RplStandingResult{
   if(!record(raw))return fail('INVALID_INPUT');
   const keys=['phase','clubIds','played',
@@ -83,8 +106,11 @@ export function deriveM2Rpl2026ResearchStandings(
   if(input.disciplinaryPoints!==undefined&&!discipline||
      input.previousSeasonPositions!==undefined&&!previous)
     return fail('INVALID_INPUT');
+  const awards=standardDefeats(effectiveStandardDefeats);
+  if(!awards)return fail('INVALID_INPUT');
   const byId=new Map(ids.map(id=>[id,empty(id)]));
   const knownFixtures=new Set<string>(),directed=new Set<string>();
+  const countedFixtures:Played[]=[];
   for(const candidate of input.played){
     if(!record(candidate)||!hasExactDataKeys(candidate,
          ['fixtureId','homeClubId','awayClubId','homeGoals','awayGoals'])||
@@ -96,11 +122,24 @@ export function deriveM2Rpl2026ResearchStandings(
        !byId.has(candidate.homeClubId)||!byId.has(candidate.awayClubId)||
        !score(candidate.homeGoals)||!score(candidate.awayGoals))
       return fail('INVALID_INPUT');
-    const f=candidate as Played;
+    let f=candidate as Played;
     const pair=JSON.stringify([f.homeClubId,f.awayClubId]);
     if(knownFixtures.has(f.fixtureId)||directed.has(pair))
       return fail('DUPLICATE_FIXTURE');
     knownFixtures.add(f.fixtureId);directed.add(pair);
+    const losingClub=awards.get(f.fixtureId);
+    if(losingClub!==undefined){
+      if(losingClub!==f.homeClubId&&losingClub!==f.awayClubId)
+        return fail('INVALID_INPUT');
+      const homeLoses=losingClub===f.homeClubId;
+      const actualLosingMargin=homeLoses?
+        f.awayGoals-f.homeGoals:f.homeGoals-f.awayGoals;
+      // Article 22.3 retains an actual loss only when its margin is larger.
+      if(actualLosingMargin<=3)f={...f,
+        homeGoals:homeLoses?0:3,awayGoals:homeLoses?3:0};
+      awards.delete(f.fixtureId);
+    }
+    countedFixtures.push(f);
     const home=byId.get(f.homeClubId)!,away=byId.get(f.awayClubId)!;
     home.played++;away.played++;
     home.goalsFor+=f.homeGoals;home.goalsAgainst+=f.awayGoals;
@@ -114,6 +153,7 @@ export function deriveM2Rpl2026ResearchStandings(
       away.wins++;home.losses++;away.points+=3;away.awayWins++;
     }
   }
+  if(awards.size!==0)return fail('INVALID_INPUT');
   if(phase==='final'&&(input.played.length!==240||
       [...byId.values()].some(r=>r.played!==30)))
     return fail('INCOMPLETE_FINAL_CALENDAR');
@@ -129,7 +169,7 @@ export function deriveM2Rpl2026ResearchStandings(
     const tiedIds=new Set(tied.map(t=>t.clubId));
     const head=new Map(tied.map(t=>[t.clubId,
       {games:0,points:0,wins:0,diff:0,goals:0}]));
-    for(const fixture of input.played){
+    for(const fixture of countedFixtures){
       if(!tiedIds.has(fixture.homeClubId)||
          !tiedIds.has(fixture.awayClubId))continue;
       const home=head.get(fixture.homeClubId)!;

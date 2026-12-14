@@ -940,9 +940,16 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         await selectClubView('match');
         const observation=await run(()=>{
           const panel=document.querySelector('[data-opponent-history]');
-          if(!panel)return null;
+          const scorers=document.querySelector('[data-opponent-scorers]');
+          if(!panel||!scorers||scorers.dataset.opponentScorers!==panel.dataset.opponentHistory)return null;
           panel.closest('details').open=true;
           return {clubId:panel.dataset.opponentHistory,
+            scorers:[...scorers.querySelectorAll('[data-opponent-scorer-id]')].map(row=>({
+              playerId:row.dataset.opponentScorerId,
+              status:row.dataset.opponentScorerStatus,
+              name:row.cells[0].textContent.trim(),goals:Number(row.cells[1].textContent),
+              penaltyGoals:Number(row.cells[2].textContent),
+            })),
             rows:[...panel.querySelectorAll('[data-opponent-history-fixture]')].map(row=>({
               fixtureId:row.dataset.opponentHistoryFixture,
               cells:[...row.cells].map(cell=>cell.textContent.trim()),
@@ -950,6 +957,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         });
         assert.ok(observation,'Opponent history must be available before own match');
         assert.ok(observation.rows.length<=5);
+        assert.ok(observation.scorers.length<=5);
+        assert.ok(observation.scorers.every(row=>row.status==='clear'||row.status==='blocked'));
         if(before.own===5)assert.ok(observation.rows.length>0,'Established opponent history');
         opponentHistoryObservations.push({...observation,revision:before.revision});
         assert.equal((await state()).revision,before.revision,'Scouting must not advance career');
@@ -1304,7 +1313,38 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const scoutingInitial=JSON.parse(JSON.parse(scoutingEnvelope.initialPayload).payload);
   const scoutingJournal=JSON.parse(scoutingEnvelope.journalPayload);
   const scoutingClubNames=new Map(scoutingInitial.catalog.clubs.map(club=>[club.id,club.displayName]));
+  const scoutingPlayerNames=new Map(scoutingInitial.catalog.players.map(player=>[player.id,player.displayName]));
   for(const observation of opponentHistoryObservations){
+    const counted=new Map();
+    for(const entry of scoutingJournal.entries.slice(0,observation.revision)){
+      for(const event of entry.result.events){
+        const shot=event.type==='source'&&event.source.type==='shot'&&event.source.outcome==='goal'?
+          event.source:null;
+        const penalty=event.type!=='source'&&event.decision.kind!=='own-goal'&&
+          event.decision.outcome==='scored'?event.decision:null;
+        const goal=shot??penalty;
+        if(!goal||goal.teamId!==observation.clubId)continue;
+        const row=counted.get(goal.playerId)??{playerId:goal.playerId,
+          name:scoutingPlayerNames.get(goal.playerId),goals:0,penaltyGoals:0};
+        row.goals++;
+        if(penalty)row.penaltyGoals++;
+        counted.set(row.playerId,row);
+      }
+    }
+    const expectedScorers=[...counted.values()].sort((a,b)=>
+      b.goals-a.goals||a.playerId.localeCompare(b.playerId)).slice(0,5);
+    assert.deepEqual(observation.scorers.map(({status,...row})=>row),expectedScorers,
+      'Opponent scoring leaders must match only the committed archive prefix');
+    const nextSource=scoutingJournal.entries[observation.revision].source.prematch;
+    assert.ok(nextSource.fixture.homeClubId===observation.clubId||
+      nextSource.fixture.awayClubId===observation.clubId);
+    const nextXI=nextSource.fixture.homeClubId===observation.clubId?
+      nextSource.homeLineup:nextSource.awayLineup;
+    for(const scorer of observation.scorers){
+      if(scorer.status==='blocked')assert.ok(
+        !nextXI.starters.includes(scorer.playerId)&&!nextXI.bench.includes(scorer.playerId),
+        'A blocked scoring leader must not appear in the actual next matchday selection');
+    }
     const expected=scoutingJournal.entries.slice(0,observation.revision).filter(entry=>{
       const fixture=entry.source.prematch.fixture;
       return fixture.homeClubId===observation.clubId||fixture.awayClubId===observation.clubId;

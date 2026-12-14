@@ -93,7 +93,7 @@ jobs:
             appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join("\n")+"\n");
           '
       - name: Upload verified cohort shard
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: new-career-v191-shard-${{ matrix.shard }}
           path: new-career-v191-hypothesis.json
@@ -230,7 +230,7 @@ jobs:
           print("M1_P5_PLAYABLE_FULL_COHORT", json.dumps(report))
           PY
       - name: Upload source-replayed 48-career statistics
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: current-playable-source-11520-summary
           path: current-playable-source-11520.json

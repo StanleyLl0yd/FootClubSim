@@ -1,4 +1,5 @@
 import type {Catalog,Player} from './model.js';
+import {LIGA_PRIKOLOV_IDENTITIES} from '../branding/identities.js';
 import {sameCanonicalDataValue} from './canonical-value.js';
 import {M2_PERSONNEL_PREVIEW_PACK_ID,M2_PERSONNEL_PREVIEW_CLUB_ID,
   createM2NadirPlayers,createM2NadirStaff}
@@ -56,33 +57,31 @@ export function createM2LeagueStaff(clubId:string):readonly M2PreviewStaff[]{
     areas:[],preparation:0,tactics:0},...staff];
 }
 
-/** Fixed version-4 personnel only. The caller has already checked the
- * catalog's canonical data shape. Compare every player and ordered roster,
- * including other clubs, not just the currently managed team.
- * Cache only privately generated expectations, never candidate validity. */
-let expectedFullRosters:ReadonlyMap<string,readonly Player[]>|undefined;
+/** Compare the complete fixed version-4 catalog, including order.
+ * Club order determines the calendar, so even a permutation is not the
+ * same immutable pack. Cache only private generated expectations. */
+let expectedFullCatalog:Catalog|undefined;
 export function matchesM2FullLeaguePersonnel(catalog:Catalog):boolean{
   if(catalog.packId!==M2_PERSONNEL_PREVIEW_PACK_ID||
       catalog.packVersion!==M2_FULL_LEAGUE_PACK_VERSION||
       catalog.clubs.length!==16||catalog.players.length!==416)return false;
-  expectedFullRosters??=new Map([
-    [M2_PERSONNEL_PREVIEW_CLUB_ID,createM2NadirPlayers()],
-    [M2_ZELENOBER_CLUB_ID,createM2ZelenoberPlayers()],
-    ...M2_LEAGUE_CLUB_ROWS.map(c=>[c.clubId,createM2LeagueClubPlayers(c.clubId)] as const),
-  ]);
-  if(expectedFullRosters.size!==16||
-      new Set(catalog.clubs.map(c=>c.id)).size!==16)return false;
-  const players=new Map(catalog.players.map(p=>[p.id,p]));
-  if(players.size!==416)return false;
-  const used=new Set<string>();
-  for(const club of catalog.clubs){
-    const expected=expectedFullRosters.get(club.id);
-    if(!expected||expected.length!==26||
-        !sameCanonicalDataValue(expected.map(p=>p.id),club.registeredPlayerIds))return false;
-    for(const p of expected){
-      if(used.has(p.id)||!sameCanonicalDataValue(p,players.get(p.id)))return false;
-      used.add(p.id);
+  if(!expectedFullCatalog){
+    const clubs:Catalog['clubs'][number][]=[],players:Player[]=[];
+    for(const identity of LIGA_PRIKOLOV_IDENTITIES){
+      const roster=identity.id===M2_PERSONNEL_PREVIEW_CLUB_ID?createM2NadirPlayers():
+        identity.id===M2_ZELENOBER_CLUB_ID?createM2ZelenoberPlayers():
+          createM2LeagueClubPlayers(identity.id);
+      if(roster.length!==26)return false;
+      clubs.push({id:identity.id,displayName:identity.name,
+        registeredPlayerIds:roster.map(p=>p.id)});
+      players.push(...roster);
     }
+    if(clubs.length!==16||players.length!==416||
+        new Set(clubs.map(c=>c.id)).size!==16||
+        new Set(players.map(p=>p.id)).size!==416)return false;
+    expectedFullCatalog={schemaVersion:1,source:'synthetic',
+      packId:M2_PERSONNEL_PREVIEW_PACK_ID,packVersion:M2_FULL_LEAGUE_PACK_VERSION,
+      clubs,players};
   }
-  return used.size===416;
+  return sameCanonicalDataValue(expectedFullCatalog,catalog);
 }

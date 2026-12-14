@@ -139,6 +139,9 @@ test('version 4 personnel is enforced at actual season admission and replay, not
   assert.ok(zero.ok);
   assert.equal(matchesM2FullLeaguePersonnel(initial.catalog),true);
   const variants=[
+    c=>{c.clubs[0].displayName='Changed fictional club';},
+    c=>{[c.clubs[0],c.clubs[1]]=[c.clubs[1],c.clubs[0]];},
+    c=>{[c.players[0],c.players[1]]=[c.players[1],c.players[0]];},
     c=>{c.players.find(p=>p.id==='lp-person-0095').attributes.handling=1;},
     c=>{const p=c.players.find(p=>p.id==='lp-person-0095');p.foreignerForCompetition=!p.foreignerForCompetition;},
     c=>{c.players.find(p=>p.id==='lp-person-0095').displayName='Changed fictional identity';},

@@ -25,6 +25,7 @@ import {exportM1V188FullCareerBackup,restoreM1V188FullCareerBackup,
 const CAREER_ID = 'm0-ui-initial-career';
 const WELCOME_MESSAGE = 'Создайте тренера, выберите клуб и начните сезон.';
 type PackMode='liga'|'demo'|'personnel'|'registered-nadir'|'registered-two-clubs'|'registered-league';
+const DEFAULT_PACK_MODE:PackMode='registered-league';
 type ClubTheme='dark'|'light';
 const THEME_KEY='footclubsim:workspace-theme';
 function loadClubTheme():ClubTheme{
@@ -54,7 +55,7 @@ export function App() {
   const catalogs={liga:ligaCatalog,demo:legacyCatalog,personnel:personnelCatalog,
     'registered-nadir':registeredNadirCatalog,'registered-two-clubs':twoClubCatalog,
     'registered-league':fullPersonnelCatalog};
-  const [mode,setMode]=useState<PackMode>('liga');
+  const [mode,setMode]=useState<PackMode>(DEFAULT_PACK_MODE);
   const [activeTab,setActiveTab]=useState<'setup'|'season'>('setup');
   const [entryView,setEntryView]=useState<'menu'|'wizard'|'saves'>('menu');
   const entryHeading=useRef<HTMLHeadingElement>(null);
@@ -72,7 +73,7 @@ export function App() {
   const fixtureErrors = useMemo(
     () => validateDoubleRoundRobin(rounds, catalog.clubs.map(club => club.id)), [rounds, catalog],
   );
-  const [selectedClubId, setSelectedClubId] = useState(ligaCatalog.clubs[0]!.id);
+  const [selectedClubId, setSelectedClubId] = useState(fullPersonnelCatalog.clubs[0]!.id);
   const [storedPage,setStoredPage]=useState<StoredInitialCareerPage & {
     after:string|null;
   }>({ids:[],nextAfter:null,after:null});
@@ -170,8 +171,8 @@ export function App() {
     switchWorkspace('setup');
     setEntryView('wizard');
     if(storageRef.current)storageRef.current.open=false;
-    setMode('liga');
-    setSelectedClubId(ligaCatalog.clubs[0]!.id);
+    setMode(DEFAULT_PACK_MODE);
+    setSelectedClubId(catalogs[DEFAULT_PACK_MODE].clubs[0]!.id);
     setCareer(null);
     setManager(null);
     setStoredId('');
@@ -546,22 +547,24 @@ export function App() {
           <label htmlFor="pack-select">Игровой набор</label>
           <select id="pack-select" ref={packSelect} value={mode} disabled={working || !manager}
             onChange={event=>switchPack(event.target.value as PackMode)}>
-            <option value="liga">Лига приколов · прежний тестовый состав</option>
-            <option value="registered-league">Лига приколов · все 16 обновлённых клубов (тест)</option>
-            <option value="registered-two-clubs">Лига приколов · «Надир» и «Зеленобер» с заявками (тест)</option>
-            <option value="registered-nadir">Лига приколов · «Надир» с заявкой (тест)</option>
-            <option value="personnel">Лига приколов · новый состав «Надира» (тест)</option>
-            <option value="demo">Учебная лига (совместимость)</option>
+            <option value="registered-league">Лига приколов · полный состав (рекомендуется)</option>
+            <optgroup label="Предыдущие тестовые наборы">
+              <option value="registered-two-clubs">Лига приколов · «Надир» и «Зеленобер» с заявками</option>
+              <option value="registered-nadir">Лига приколов · «Надир» с заявкой</option>
+              <option value="personnel">Лига приколов · новый состав «Надира»</option>
+              <option value="liga">Лига приколов · прежний тестовый состав</option>
+              <option value="demo">Учебная лига (совместимость)</option>
+            </optgroup>
           </select>
           <p className="subtle">{mode==='registered-league'?
-            '416 вымышленных футболистов и 140 сотрудников всех 16 клубов. Игровые биографии, заявки и характеристики. Численные лимиты проверены; полная приёмка правил и состава ещё впереди.':
+            'Основной игровой набор: 416 вымышленных футболистов и 140 сотрудников всех 16 клубов. Игровые биографии, заявки и характеристики. Численные лимиты проверены; полная приёмка правил ещё впереди.':
             mode==='registered-two-clubs'?
             'Два обновлённых клуба: «Надир» и «Зеленобер», игровые заявки и персонал. Остальные 14 клубов используют прежние вымышленные составы.':
             mode==='registered-nadir'?
             'Игровая заявка «Надира»: даты рождения, гражданство и списки 3А/3Б. Проверены численные лимиты; остальные клубы пока используют прежние вымышленные составы.':
             mode==='personnel'?
             'Новый тестовый состав «Надира»: 26 утверждённых вымышленных футболистов и 20 сотрудников. Позиции, навыки и допуск — игровые параметры. Остальные клубы пока используют прежние вымышленные составы.':
-            mode==='liga'?'Основная игровая лига. Имена и характеристики футболистов пока вымышленные.':
+            mode==='liga'?'Прежний тестовый состав: 23 вымышленных футболиста в каждом клубе. Для совместимости с предыдущими карьерами.':
             'Отдельный учебный набор для ранее созданных карьер.'}</p>
           <label htmlFor="club-select">Выберите команду</label>
           <select id="club-select" value={selectedClubId} disabled={working || !manager}

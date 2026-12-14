@@ -623,7 +623,9 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   await click('Подтвердить тренера');
   await waitFor(()=>run(()=>!document.querySelector('.setup-club').hidden&&
     document.querySelector('.entry-stepbar [aria-current="step"]').textContent.includes('Клуб')),'club selection step');
-  if(personnelSeason)await setValue('#pack-select',fullPersonnelSeason?'registered-league':'registered-two-clubs');
+  assert.equal(await evaluate('document.querySelector("#pack-select").value'),'registered-league',
+    'The complete personnel league is the default for new careers');
+  if(!fullPersonnelSeason)await setValue('#pack-select',personnelSeason?'registered-two-clubs':'liga');
   await setValue('#club-select', clubId);
   await click('Создать стартовую карьеру');
   const careerId = await evaluate('document.querySelector("#career-saved-select").value');
@@ -714,7 +716,36 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       starts:Number(row.dataset.seasonStarts),seconds:Number(row.dataset.seasonSeconds)})));
   const openingParticipation=await participationSnapshot();
   assert.equal(openingParticipation.length,rosterSize);
-  if(personnelSeason)assert.match(await evaluate('document.querySelector("[data-club-registration]").textContent'),/3А 23\/25.*3Б 3\/30/u);
+  if(personnelSeason){
+    const summary=await evaluate('document.querySelector("[data-club-registration]").textContent');
+    assert.match(summary,/3А 23\/25.*3Б 3\/30/u);
+    assert.match(summary,/3С 0\/50/u);
+    assert.match(summary,/вратари 3А\/3Б 4 \(минимум 2\)/u);
+    assert.match(summary,/аренды из клубов лиги 0\/2/u);
+    const allRegistered=await run(()=>[...document.querySelectorAll('.season-squad [data-roster-player-id]')]
+      .map(row=>({id:row.dataset.rosterPlayerId,list:row.dataset.rosterList,
+        training:row.dataset.rosterTraining,age:Number(row.dataset.rosterAge),
+        nationality:row.dataset.rosterNationality})));
+    assert.equal(allRegistered.length,26);
+    assert.equal(allRegistered.filter(row=>row.list==='3B').length,3);
+    assert.ok(allRegistered.every(row=>Number.isInteger(row.age)&&row.nationality));
+    for(const filter of ['3B','3A','club','association','homegrown']){
+      const expected=allRegistered.filter(row=>filter==='homegrown'?row.training!=='none':
+        filter==='club'||filter==='association'?row.training===filter:row.list===filter).map(row=>row.id);
+      assert.ok(expected.length>0&&expected.length<26);
+      await setValue('#season-roster-registration',filter);
+      await waitFor(async()=>JSON.stringify(await run(()=>[...document.querySelectorAll('.season-squad [data-roster-player-id]')]
+        .map(row=>row.dataset.rosterPlayerId)))===JSON.stringify(expected),'registration filter '+filter);
+    }
+    await setValue('#season-roster-registration','all');
+    await waitFor(async()=>(await participationSnapshot()).length===26,'registration filter reset');
+    if(fullPersonnelSeason){
+      const period=await run(()=>{const row=document.querySelector('[data-registration-period]');
+        return {state:row.dataset.registrationPeriod,date:row.dataset.registrationDate};});
+      assert.equal(period.state,'summer');
+      assert.ok(period.date>='2026-07-24'&&period.date<='2026-09-10');
+    }else assert.equal(await evaluate('document.querySelector("[data-registration-period]")'),null);
+  }else assert.equal(await evaluate('document.querySelector("#season-roster-registration")'),null);
   assert.ok(openingParticipation.every(row=>row.appearances===0&&row.starts===0&&row.seconds===0),
     'No season participation before any committed match');
   const inspectedPlayer=await run(()=>{
@@ -746,9 +777,14 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   await selectClubView('calendar');
   assert.equal(await run(()=>document.querySelector('#club-calendar').open&&
     document.querySelector('#club-squad').hidden&&document.activeElement.id==='club-calendar'),true);
+  const readOwnDates=()=>run(()=>[...document.querySelectorAll('.season-own-calendar time[data-fictional-fixture-id]')]
+    .map(row=>({id:row.dataset.fictionalFixtureId,kickoff:row.dateTime})));
+  const openingDates=await readOwnDates();
+  assert.equal(openingDates.length,fullPersonnelSeason?OWN:0);
   assert.equal(await evaluate('document.querySelectorAll("[data-calendar-report-id]").length'),0,
     'Unplayed fixtures must not offer a report');
   await selectClubView('league');
+  if(personnelSeason)assert.match(await evaluate('document.querySelector("#club-league h3").textContent'),/Лига приколов/u);
   assert.equal(await run(()=>document.querySelector('#club-league').getClientRects().length>0&&
     document.querySelector('#club-calendar').closest('[hidden]')!==null),true);
   await selectClubView('home');
@@ -969,9 +1005,20 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         const observation=await run(()=>{
           const panel=document.querySelector('[data-opponent-history]');
           const scorers=document.querySelector('[data-opponent-scorers]');
-          if(!panel||!scorers||scorers.dataset.opponentScorers!==panel.dataset.opponentHistory)return null;
+          const squad=document.querySelector('[data-opponent-squad]');
+          if(!panel||!scorers||!squad||scorers.dataset.opponentScorers!==panel.dataset.opponentHistory||
+              squad.dataset.opponentSquad!==panel.dataset.opponentHistory)return null;
           panel.closest('details').open=true;
+          squad.querySelector('details').open=true;
           return {clubId:panel.dataset.opponentHistory,
+            squad:[...squad.querySelectorAll('[data-opponent-player-id]')].map(row=>({
+              id:row.dataset.opponentPlayerId,name:row.cells[0].textContent.trim(),
+              position:row.dataset.opponentPlayerPosition,foreign:row.dataset.opponentPlayerForeign==='true',
+              status:row.dataset.opponentPlayerStatus,age:row.dataset.opponentPlayerAge===undefined?null:Number(row.dataset.opponentPlayerAge),
+              goals:row.dataset.opponentPlayerGoals===undefined?null:Number(row.dataset.opponentPlayerGoals),
+              skills:Object.fromEntries([...row.querySelectorAll('[data-opponent-skill]')].map(cell=>
+                [cell.dataset.opponentSkill,Number(cell.textContent)])),
+            })),
             scorers:[...scorers.querySelectorAll('[data-opponent-scorer-id]')].map(row=>({
               playerId:row.dataset.opponentScorerId,
               status:row.dataset.opponentScorerStatus,
@@ -987,6 +1034,17 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         assert.ok(observation.rows.length<=5);
         assert.ok(observation.scorers.length<=5);
         assert.ok(observation.scorers.every(row=>row.status==='clear'||row.status==='blocked'));
+        assert.ok(observation.squad.length>=23);
+        assert.ok(observation.squad.every(row=>row.status==='clear'||row.status==='blocked'));
+        if(fullPersonnelSeason)assert.ok(observation.squad.every(row=>Number.isInteger(row.age)));
+        await setValue('#opponent-roster-filter','keepers');
+        await waitFor(()=>run(()=>{
+          const rows=[...document.querySelectorAll('[data-opponent-player-id]')];
+          return rows.length>=2&&rows.every(row=>row.dataset.opponentPlayerPosition==='GK');
+        }),'opponent goalkeeper filter');
+        await setValue('#opponent-roster-filter','all');
+        await waitFor(()=>run(n=>document.querySelectorAll('[data-opponent-player-id]').length===n,
+          observation.squad.length),'restore complete opponent squad');
         if(before.own===5)assert.ok(observation.rows.length>0,'Established opponent history');
         opponentHistoryObservations.push({...observation,revision:before.revision});
         assert.equal((await state()).revision,before.revision,'Scouting must not advance career');
@@ -1312,6 +1370,13 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(endedAvailability.unknown,rosterSize);
   assert.equal(await evaluate('document.querySelector("#season-roster-availability").disabled'),true);
   await selectClubView('calendar');
+  assert.deepEqual(await readOwnDates(),openingDates,'Calendar dates must survive play and native reload');
+  if(fullPersonnelSeason){
+    await selectClubView('squad');
+    assert.equal(await evaluate('document.querySelector("[data-registration-period]").dataset.registrationPeriod'),'unknown',
+      'No next match after the completed season');
+    await selectClubView('calendar');
+  }
   const firstCalendarReport=await run(()=>{
     const buttons=[...document.querySelectorAll('[data-calendar-report-id]')];
     if(buttons.length!==30)return null;
@@ -1355,6 +1420,26 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const scoutingEnvelope=JSON.parse(archive.json);
   const scoutingInitial=JSON.parse(JSON.parse(scoutingEnvelope.initialPayload).payload);
   const scoutingJournal=JSON.parse(scoutingEnvelope.journalPayload);
+  if(fullPersonnelSeason){
+    const dayMs=86_400_000;
+    const start=Date.UTC(2026,6,24)/dayMs,spring=Date.UTC(2027,1,26)/dayMs;
+    const last=new Map(),expected=[];
+    let chronological=start;
+    for(const entry of scoutingJournal.entries){
+      const f=entry.source.prematch.fixture;
+      const base=f.round<=17?start+(f.round-1)*7:spring+(f.round-18)*7;
+      const matchDay=Math.max(base,chronological,...[f.homeClubId,f.awayClubId].map(c=>(last.get(c)??start-3)+3));
+      for(const c of [f.homeClubId,f.awayClubId]){
+        if(last.has(c))assert.ok((matchDay-last.get(c))*24>=48,'Every club has at least 48 hours between matches');
+        last.set(c,matchDay);
+      }
+      chronological=matchDay;
+      if(f.homeClubId===clubId||f.awayClubId===clubId)expected.push({id:f.id,
+        kickoff:new Date(matchDay*dayMs).toISOString().slice(0,10)+'T19:00:00+03:00'});
+    }
+    assert.deepEqual(openingDates,expected,'Visible calendar dates match archived chronological fixtures');
+    assert.ok(chronological<=Date.UTC(2027,4,31)/dayMs);
+  }
   const startsById=new Map(endedParticipation.map(row=>[row.id,0]));
   for(const entry of scoutingJournal.entries){
     const {fixture,homeLineup,awayLineup}=entry.source.prematch;
@@ -1386,6 +1471,17 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         counted.set(row.playerId,row);
       }
     }
+    const opponentClub=scoutingInitial.catalog.clubs.find(c=>c.id===observation.clubId);
+    assert.deepEqual(observation.squad.map(row=>row.id),opponentClub.registeredPlayerIds,
+      'Scouting shows exactly the registered opponent roster');
+    for(const row of observation.squad){
+      const p=scoutingInitial.catalog.players.find(p=>p.id===row.id);
+      assert.equal(row.name,p.displayName);assert.equal(row.position,p.primaryPosition);
+      assert.equal(row.foreign,p.foreignerForCompetition);
+      assert.equal(row.goals,counted.get(row.id)?.goals??0);
+      assert.equal(Object.keys(row.skills).length,2);
+      for(const [key,value] of Object.entries(row.skills))assert.equal(value,p.attributes[key]);
+    }
     const expectedScorers=[...counted.values()].sort((a,b)=>
       b.goals-a.goals||a.playerId.localeCompare(b.playerId)).slice(0,5);
     assert.deepEqual(observation.scorers.map(({status,...row})=>row),expectedScorers,
@@ -1395,6 +1491,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
       nextSource.fixture.awayClubId===observation.clubId);
     const nextXI=nextSource.fixture.homeClubId===observation.clubId?
       nextSource.homeLineup:nextSource.awayLineup;
+    for(const row of observation.squad){
+      if(row.status==='blocked')assert.ok(!nextXI.starters.includes(row.id)&&!nextXI.bench.includes(row.id),
+        'A blocked opponent cannot enter the actual matchday squad');
+    }
     for(const scorer of observation.scorers){
       if(scorer.status==='blocked')assert.ok(
         !nextXI.starters.includes(scorer.playerId)&&!nextXI.bench.includes(scorer.playerId),

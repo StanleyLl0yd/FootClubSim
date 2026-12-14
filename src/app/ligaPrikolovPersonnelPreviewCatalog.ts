@@ -1,6 +1,7 @@
 import type {Catalog} from '../core/model.js';
 import {M2_TWO_CLUB_PACK_VERSION,M2_FULL_LEAGUE_PACK_VERSION} from '../core/m2-personnel-profiles.js';
-import {createM2LeagueClubPlayers,readM2LeagueRegistration,createM2LeagueStaff}
+import {createM2LeagueClubPlayers,readM2LeagueRegistration,createM2LeagueStaff,
+  matchesM2FullLeaguePersonnel}
   from '../core/m2-league-personnel.js';
 import {validateCatalog,validateLineup} from '../core/validation.js';
 import {M2_ZELENOBER_CLUB_ID,createM2ZelenoberPlayers,readM2ZelenoberRegistration}
@@ -67,7 +68,8 @@ export function createLigaPrikolovFullPersonnelCatalog():Catalog{
     players.push(...roster);
   }
   const catalog={...base,packVersion:M2_FULL_LEAGUE_PACK_VERSION,clubs,players};
-  if(clubs.length!==16||players.length!==416||validateCatalog(catalog).length)
+  if(clubs.length!==16||players.length!==416||validateCatalog(catalog).length||
+      !matchesM2FullLeaguePersonnel(catalog))
     throw Error('Invalid full fictional catalog');
   const allIds=new Set(players.map(p=>p.id));
   const allNames=new Set(players.map(p=>p.displayName));

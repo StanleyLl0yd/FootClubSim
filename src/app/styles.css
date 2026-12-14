@@ -421,6 +421,12 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
   font-size: .87rem;
 }
 .season-own-calendar li > strong { text-align: right; }
+.season-own-calendar li > .season-fixture-date {
+  grid-column: 2 / -1; margin-top: -.45rem;
+}
+.season-fixtures.has-dates li { flex-wrap: wrap; }
+.season-fixtures li > .season-fixture-date { flex-basis: 100%; }
+.season-fixture-date { font-variant-numeric: tabular-nums; }
 .season-own-calendar .season-calendar-report {
   color: inherit; background: none; border: 0; border-radius: .25rem;
   padding: .3rem .1rem; text-decoration: underline; text-underline-offset: .2em;
@@ -448,6 +454,10 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
   gap: .65rem; align-items: end; margin: .8rem 0;
 }
 .season-roster-controls label { display: grid; gap: .25rem; }
+.season-registration-periods { margin: .6rem 0; }
+.season-registration-periods h4 { margin: 0 0 .25rem; }
+.season-registration-periods p { margin: .25rem 0; }
+.season-roster-biography { font-weight: normal; font-size: .82rem; }
 .season-roster-controls input[type="search"],
 .season-roster-controls select { min-width: 0; width: 100%; }
 @media (max-width: 620px) {

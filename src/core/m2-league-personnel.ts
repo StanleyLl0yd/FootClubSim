@@ -1,8 +1,11 @@
 import type {Catalog,Player} from './model.js';
-import {M2_PERSONNEL_PREVIEW_PACK_ID,M2_PERSONNEL_PREVIEW_CLUB_ID,createM2NadirStaff}
+import {LIGA_PRIKOLOV_IDENTITIES} from '../branding/identities.js';
+import {sameCanonicalDataValue} from './canonical-value.js';
+import {M2_PERSONNEL_PREVIEW_PACK_ID,M2_PERSONNEL_PREVIEW_CLUB_ID,
+  createM2NadirPlayers,createM2NadirStaff}
   from './m2-nadir-personnel.js';
 import {readM2NadirRegistration} from './m2-nadir-registration.js';
-import {M2_ZELENOBER_CLUB_ID,readM2ZelenoberRegistration,createM2ZelenoberStaff}
+import {M2_ZELENOBER_CLUB_ID,readM2ZelenoberRegistration,createM2ZelenoberPlayers,createM2ZelenoberStaff}
   from './m2-zelenober-personnel.js';
 import {M2_FULL_LEAGUE_PACK_VERSION,createM2ProfilePlayers,readM2ProfileRegistration,
   type M2PersonnelProfile,type M2PersonnelBioRow} from './m2-personnel-profiles.js';
@@ -52,4 +55,33 @@ export function createM2LeagueStaff(clubId:string):readonly M2PreviewStaff[]{
   }));
   return [{id:personId(rows.coach[0]),name:rows.coach[1],role:'Старший тренер',
     areas:[],preparation:0,tactics:0},...staff];
+}
+
+/** Compare the complete fixed version-4 catalog, including order.
+ * Club order determines the calendar, so even a permutation is not the
+ * same immutable pack. Cache only private generated expectations. */
+let expectedFullCatalog:Catalog|undefined;
+export function matchesM2FullLeaguePersonnel(catalog:Catalog):boolean{
+  if(catalog.packId!==M2_PERSONNEL_PREVIEW_PACK_ID||
+      catalog.packVersion!==M2_FULL_LEAGUE_PACK_VERSION||
+      catalog.clubs.length!==16||catalog.players.length!==416)return false;
+  if(!expectedFullCatalog){
+    const clubs:Catalog['clubs'][number][]=[],players:Player[]=[];
+    for(const identity of LIGA_PRIKOLOV_IDENTITIES){
+      const roster=identity.id===M2_PERSONNEL_PREVIEW_CLUB_ID?createM2NadirPlayers():
+        identity.id===M2_ZELENOBER_CLUB_ID?createM2ZelenoberPlayers():
+          createM2LeagueClubPlayers(identity.id);
+      if(roster.length!==26)return false;
+      clubs.push({id:identity.id,displayName:identity.name,
+        registeredPlayerIds:roster.map(p=>p.id)});
+      players.push(...roster);
+    }
+    if(clubs.length!==16||players.length!==416||
+        new Set(clubs.map(c=>c.id)).size!==16||
+        new Set(players.map(p=>p.id)).size!==416)return false;
+    expectedFullCatalog={schemaVersion:1,source:'synthetic',
+      packId:M2_PERSONNEL_PREVIEW_PACK_ID,packVersion:M2_FULL_LEAGUE_PACK_VERSION,
+      clubs,players};
+  }
+  return sameCanonicalDataValue(expectedFullCatalog,catalog);
 }

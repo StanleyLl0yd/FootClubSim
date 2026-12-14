@@ -389,11 +389,24 @@ async function run() {
       if (!body.includes(text)) throw new Error('Missing M0 UI text: ' + text);
     }
 
-    // The real player-facing preview starts with approved fictional clubs.
-    // Old M0 fixtures remain available only through the technical pack mode.
+    // Verify the new default, then explicitly select the old catalog for
+    // existing historical storage and isolation regressions.
+    async function selectLegacyLiga(){
+      const chosen=await evaluate(`(() => {
+        const select=document.querySelector('#pack-select');
+        if(!select||select.value!=='registered-league'||select.disabled||
+            !Array.from(select.options).some(option=>option.value==='liga'))return false;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'liga');
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+        return true;
+      })()`);
+      if(!chosen)throw new Error('Full personnel pack must be the new-career default');
+      await until(()=>evaluate("document.querySelector('#pack-select').value==='liga'"),'explicit legacy Liga');
+    }
     if (!privateFlag) {
       const managerName = 'Тренер Проверки';
       const biography = await setupManager(managerName, true);
+      await selectLegacyLiga();
       const verifyManager = async () => {
         const restored = await evaluate(`({
           manager: document.querySelector('.manager-saved summary')?.textContent,
@@ -740,6 +753,7 @@ async function run() {
       // either the first career or its already played match.
       await click('Новая карьера');
       await setupManager('Второй тренер');
+      await selectLegacyLiga();
       await click('Создать стартовую карьеру');
       await waitText('Карьера создана. При запуске сезона она автоматически сохранится в браузере.');
       await click('Сохранить в браузере');
@@ -2419,7 +2433,9 @@ async function run() {
         registered?'Тренер Надира с заявкой':'Тренер нового Надира');
       const personnelSelected=await evaluate(`(() => {
         const select=document.querySelector('#pack-select');
-        if(!select||!Array.from(select.options).some(option=>option.value===${JSON.stringify(mode)}))return false;
+        if(!select||select.value!=='registered-league'||
+            !Array.from(select.options).some(option=>option.value===${JSON.stringify(mode)}))return false;
+        if(${JSON.stringify(fullLeague)})return true;
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(mode)});
         select.dispatchEvent(new Event('change',{bubbles:true}));
         return true;

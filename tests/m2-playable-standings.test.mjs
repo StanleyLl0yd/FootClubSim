@@ -99,6 +99,33 @@ test('full personnel current table uses frozen fictional prior positions only as
   assert.ok(opening.every((row,i)=>row.position===i+1&&row.positionEnd===i+1&&
     row.previousSeasonPosition===i+1&&row.unresolved===null&&row.points===0));
   assert.equal(JSON.stringify(start.journal),before);
+  // This projection must not apply v4 history to an inconsistent pack.
+  for(const catalog of [
+    {...initial.catalog,packVersion:'3'},
+    {...initial.catalog,clubs:initial.catalog.clubs.slice(0,15)},
+    {...initial.catalog,clubs:[...initial.catalog.clubs.slice(0,15),initial.catalog.clubs[0]]},
+    {...initial.catalog,clubs:initial.catalog.clubs.map((club,i)=>
+      i===15?{...club,id:'unexpected-club'}:club)},
+  ]) assert.equal(deriveM2PlayableStandings({...initial,catalog},
+    calendar.fixtures,start.journal),null);
+  // Read-only witness: a 0:0 draw with a caution for the better prior
+  // club must rank the other club first, not apply historical priority.
+  const fixture=calendar.fixtures[0];
+  const betterPrior=order.indexOf(fixture.homeClubId)<order.indexOf(fixture.awayClubId)?
+    fixture.homeClubId:fixture.awayClubId;
+  const worsePrior=betterPrior===fixture.homeClubId?fixture.awayClubId:fixture.homeClubId;
+  const playerId=initial.catalog.clubs.find(club=>club.id===betterPrior).registeredPlayerIds[0];
+  const witness={...start.journal,revision:1,entries:[{
+    fixtureId:fixture.id,round:fixture.round,
+    result:{report:{home:{goals:0},away:{goals:0}},events:[{
+      type:'source',source:{type:'physical-transition',source:{type:'availability',
+        source:{entry:{effect:'yellow',action:{teamId:betterPrior,playerId}}}}},
+    }]},
+  }]};
+  const discipline=deriveM2PlayableStandings(initial,calendar.fixtures,witness);
+  assert.equal(discipline[0].clubId,worsePrior);
+  assert.equal(discipline[1].clubId,betterPrior);
+  assert.equal(discipline[1].disciplinaryPoints,1);
   // A real committed first match outranks any prior-season placing.
   const proposal=prepareM1V188LeagueMatch(initial,start.journal,[],undefined,5,undefined,2,[],2);
   assert.ok(proposal?.ok);

@@ -1,17 +1,16 @@
 import type {Catalog} from './model.js';
-import {sameCanonicalValue} from './canonical-value.js';
 import {createM2NadirPlayers,M2_PERSONNEL_PREVIEW_PACK_ID,
   M2_PERSONNEL_PREVIEW_CLUB_ID} from './m2-nadir-personnel.js';
-import {inspectM2Rpl2026RegistrationLimits,
-  type M2RegistrationPlayer} from './m2-rpl-registration-limits.js';
+import {M2_TWO_CLUB_PACK_VERSION,readM2ProfileRegistration,
+  type M2PersonnelBioRow,type M2PersonnelBiography} from './m2-personnel-profiles.js';
+export {M2_PERSONNEL_SNAPSHOT_DATE} from './m2-personnel-profiles.js';
 
 export const M2_REGISTERED_NADIR_PACK_VERSION='2';
-export const M2_PERSONNEL_SNAPSHOT_DATE='2026-10-14';
+export type M2NadirBiography=M2PersonnelBiography;
 
 // Original fictional birth dates, nationality and training histories.
 // Competition eligibility is independently modeled, never inferred from nationality.
-const BIO:readonly (readonly [string,string,string,'3A'|'3B',
-  'club'|'association'|'none',boolean])[]=[
+const BIO:readonly M2PersonnelBioRow[]=[
   ['lp-person-0001','1997-04-16','RU','3A','club',true],
   ['lp-person-0002','1994-11-08','RU','3A','association',true],
   ['lp-person-0003','2002-03-19','RU','3A','club',true],
@@ -40,43 +39,10 @@ const BIO:readonly (readonly [string,string,string,'3A'|'3B',
   ['lp-person-0026','2004-10-22','RU','3A','club',true],
 ];
 
-export type M2NadirBiography=Readonly<{
-  personId:string;birthDate:string;nationalityCode:string;ageAtSnapshot:number;
-  list:'3A'|'3B';training:'club'|'association'|'none';
-}>;
-const ageAtSnapshot=(birthDate:string)=>
-  Number(M2_PERSONNEL_SNAPSHOT_DATE.slice(0,4))-Number(birthDate.slice(0,4))-
-    Number(M2_PERSONNEL_SNAPSHOT_DATE.slice(5)<birthDate.slice(5));
-
-/** A fixed, version-bound game-world projection. It never authenticates real registrations. */
 export function readM2NadirRegistration(catalog:Catalog,clubId:string){
   if(catalog.packId!==M2_PERSONNEL_PREVIEW_PACK_ID||
-      catalog.packVersion!==M2_REGISTERED_NADIR_PACK_VERSION||
+      (catalog.packVersion!==M2_REGISTERED_NADIR_PACK_VERSION&&
+        catalog.packVersion!==M2_TWO_CLUB_PACK_VERSION)||
       clubId!==M2_PERSONNEL_PREVIEW_CLUB_ID)return null;
-  const expected=createM2NadirPlayers();
-  const club=catalog.clubs.find(c=>c.id===clubId);
-  if(!club||!sameCanonicalValue(club.registeredPlayerIds,expected.map(p=>p.id)))return null;
-  const ids=new Set(club.registeredPlayerIds);
-  const players=catalog.players.filter(p=>ids.has(p.id));
-  const byId=new Map(players.map(p=>[p.id,p]));
-  if(players.length!==expected.length||
-      !expected.every(p=>sameCanonicalValue(p,byId.get(p.id))))return null;
-  const biographies:M2NadirBiography[]=[];
-  const registration:M2RegistrationPlayer[]=[];
-  for(const [personId,birthDate,nationalityCode,list,training,eligible] of BIO){
-    const player=byId.get(personId);
-    if(!player)return null;
-    biographies.push({personId,birthDate,nationalityCode,list,training,
-      ageAtSnapshot:ageAtSnapshot(birthDate)});
-    registration.push({personId,birthDate,list,
-      position:player.primaryPosition==='GK'?'GK':'outfield',
-      legionnaire:player.foreignerForCompetition,homegrown:training!=='none',
-      clubTrained:training==='club',associationTrained:training==='association',
-      loanFromRplClub:false,russianNationalTeamEligible:eligible});
-  }
-  if(biographies.length!==expected.length||
-      new Set(biographies.map(p=>p.personId)).size!==expected.length)return null;
-  const limits=inspectM2Rpl2026RegistrationLimits({players:registration});
-  if(!limits.ok||!limits.numericalLimitsPass)return null;
-  return {biographies,registration,counts:limits.counts};
+  return readM2ProfileRegistration(catalog,clubId,createM2NadirPlayers(),BIO);
 }

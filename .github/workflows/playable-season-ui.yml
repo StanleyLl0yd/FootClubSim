@@ -48,6 +48,7 @@ jobs:
         shell: pwsh
         env:
           SEASON_BROWSER: ${{ matrix.browser }}
+          FOOTCLUBSIM_PERSONNEL_SEASON: ${{ matrix.browser == 'Chrome' && '1' || '0' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $browserPaths = if ($env:SEASON_BROWSER -eq 'Chrome') {

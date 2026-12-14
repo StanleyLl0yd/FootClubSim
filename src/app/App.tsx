@@ -8,7 +8,8 @@ import { ManagerProfileSetup, SavedManagerProfile } from './ManagerProfileSetup.
 import type { ManagerProfile } from '../core/manager-profile.js';
 import {createLigaPrikolovPreviewCatalog}
   from './ligaPrikolovPreviewCatalog.js';
-import {createLigaPrikolovPersonnelPreviewCatalog,createLigaPrikolovRegisteredNadirCatalog}
+import {createLigaPrikolovPersonnelPreviewCatalog,createLigaPrikolovRegisteredNadirCatalog,
+  createLigaPrikolovTwoClubCatalog}
   from './ligaPrikolovPersonnelPreviewCatalog.js';
 import {sameCanonicalValue} from '../core/canonical-value.js';
 import { createSyntheticRplScaleCatalog } from '../core/synthetic.js';
@@ -23,7 +24,7 @@ import {exportM1V188FullCareerBackup,restoreM1V188FullCareerBackup,
 
 const CAREER_ID = 'm0-ui-initial-career';
 const WELCOME_MESSAGE = 'Создайте тренера, выберите клуб и начните сезон.';
-type PackMode='liga'|'demo'|'personnel'|'registered-nadir';
+type PackMode='liga'|'demo'|'personnel'|'registered-nadir'|'registered-two-clubs';
 type ClubTheme='dark'|'light';
 const THEME_KEY='footclubsim:workspace-theme';
 function loadClubTheme():ClubTheme{
@@ -48,8 +49,9 @@ export function App() {
   const ligaCatalog=useMemo(()=>createLigaPrikolovPreviewCatalog(2026),[]);
   const personnelCatalog=useMemo(()=>createLigaPrikolovPersonnelPreviewCatalog(),[]);
   const registeredNadirCatalog=useMemo(()=>createLigaPrikolovRegisteredNadirCatalog(),[]);
+  const twoClubCatalog=useMemo(()=>createLigaPrikolovTwoClubCatalog(),[]);
   const catalogs={liga:ligaCatalog,demo:legacyCatalog,personnel:personnelCatalog,
-    'registered-nadir':registeredNadirCatalog};
+    'registered-nadir':registeredNadirCatalog,'registered-two-clubs':twoClubCatalog};
   const [mode,setMode]=useState<PackMode>('liga');
   const [activeTab,setActiveTab]=useState<'setup'|'season'>('setup');
   const [entryView,setEntryView]=useState<'menu'|'wizard'|'saves'>('menu');
@@ -143,6 +145,9 @@ export function App() {
     if(value.basePackId===registeredNadirCatalog.packId&&
         value.basePackVersion===registeredNadirCatalog.packVersion&&
         sameCanonicalValue(value.catalog,registeredNadirCatalog))return 'registered-nadir';
+    if(value.basePackId===twoClubCatalog.packId&&
+        value.basePackVersion===twoClubCatalog.packVersion&&
+        sameCanonicalValue(value.catalog,twoClubCatalog))return 'registered-two-clubs';
     return null;
   }
   function switchPack(next:PackMode):void{
@@ -294,7 +299,7 @@ export function App() {
     setWorking(true);
     try{
       const result=await decodeM1V188FullCareerBackup(
-        await file.text(),[legacyCatalog,ligaCatalog,personnelCatalog,registeredNadirCatalog]);
+        await file.text(),[legacyCatalog,ligaCatalog,personnelCatalog,registeredNadirCatalog,twoClubCatalog]);
       setMessage('Выбранный полный архив проверен: '+
         result.journal.revision+' из 240 матчей. SHA-256 и журнал совпали. '+
         'Данные браузера не изменены. Проверка не подтверждает, что Safari сохранил файл на диске.');
@@ -315,7 +320,7 @@ export function App() {
     setWorking(true);
     try{
       const restored=await restoreM1V188FullCareerBackup(
-        await file.text(),[legacyCatalog,ligaCatalog,personnelCatalog,registeredNadirCatalog]);
+        await file.text(),[legacyCatalog,ligaCatalog,personnelCatalog,registeredNadirCatalog,twoClubCatalog]);
       const restoredMode=modeForSaved(restored.initial);
       if(restoredMode===null)throw Error('Неверный игровой набор');
       setMode(restoredMode);setCareer(restored.initial);
@@ -537,11 +542,14 @@ export function App() {
           <select id="pack-select" ref={packSelect} value={mode} disabled={working || !manager}
             onChange={event=>switchPack(event.target.value as PackMode)}>
             <option value="liga">Лига приколов · оригинальные клубы</option>
+            <option value="registered-two-clubs">Лига приколов · «Надир» и «Зеленобер» с заявками (тест)</option>
             <option value="registered-nadir">Лига приколов · «Надир» с заявкой (тест)</option>
             <option value="personnel">Лига приколов · новый состав «Надира» (тест)</option>
             <option value="demo">Учебная лига (совместимость)</option>
           </select>
-          <p className="subtle">{mode==='registered-nadir'?
+          <p className="subtle">{mode==='registered-two-clubs'?
+            'Два обновлённых клуба: «Надир» и «Зеленобер», игровые заявки и персонал. Остальные 14 клубов используют прежние вымышленные составы.':
+            mode==='registered-nadir'?
             'Игровая заявка «Надира»: даты рождения, гражданство и списки 3А/3Б. Проверены численные лимиты; остальные клубы пока используют прежние вымышленные составы.':
             mode==='personnel'?
             'Новый тестовый состав «Надира»: 26 утверждённых вымышленных футболистов и 20 сотрудников. Позиции, навыки и допуск — игровые параметры. Остальные клубы пока используют прежние вымышленные составы.':

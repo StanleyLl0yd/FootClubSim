@@ -1,4 +1,7 @@
 import type {Catalog} from '../core/model.js';
+import {M2_TWO_CLUB_PACK_VERSION} from '../core/m2-personnel-profiles.js';
+import {M2_ZELENOBER_CLUB_ID,createM2ZelenoberPlayers,readM2ZelenoberRegistration}
+  from '../core/m2-zelenober-personnel.js';
 import {M2_REGISTERED_NADIR_PACK_VERSION,readM2NadirRegistration}
   from '../core/m2-nadir-registration.js';
 import {createLigaPrikolovPreviewCatalog} from './ligaPrikolovPreviewCatalog.js';
@@ -28,5 +31,22 @@ export function createLigaPrikolovRegisteredNadirCatalog():Catalog{
     packVersion:M2_REGISTERED_NADIR_PACK_VERSION};
   if(!readM2NadirRegistration(catalog,M2_PERSONNEL_PREVIEW_CLUB_ID))
     throw Error('Invalid fictional Nadir registration');
+  return catalog;
+}
+
+/** Two fully authored fictional squads, without modifying earlier careers. */
+export function createLigaPrikolovTwoClubCatalog():Catalog{
+  const base=createLigaPrikolovRegisteredNadirCatalog();
+  const club=base.clubs.find(c=>c.id===M2_ZELENOBER_CLUB_ID);
+  if(!club)throw Error('Missing approved club');
+  const previous=new Set(club.registeredPlayerIds);
+  const players=createM2ZelenoberPlayers();
+  const catalog={...base,packVersion:M2_TWO_CLUB_PACK_VERSION,
+    clubs:base.clubs.map(c=>c.id===club.id?
+      {...c,registeredPlayerIds:players.map(p=>p.id)}:c),
+    players:[...base.players.filter(p=>!previous.has(p.id)),...players]};
+  if(!readM2NadirRegistration(catalog,M2_PERSONNEL_PREVIEW_CLUB_ID)||
+      !readM2ZelenoberRegistration(catalog,club.id))
+    throw Error('Invalid fictional personnel registration');
   return catalog;
 }

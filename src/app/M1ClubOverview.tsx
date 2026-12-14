@@ -1,6 +1,7 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {deriveM2ClubParticipation} from '../core/m2-club-participation.js';
 import {readM2NadirRegistration,M2_PERSONNEL_SNAPSHOT_DATE} from '../core/m2-nadir-registration.js';
+import {readM2ZelenoberRegistration} from '../core/m2-zelenober-personnel.js';
 import type {ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
@@ -77,7 +78,8 @@ export function M1ClubOverview({
   const participation=useMemo(()=>section===undefined||section==='squad'?
     deriveM2ClubParticipation(career,fixtures,journal.entries):null,
   [career,fixtures,journal,section]);
-  const registration=useMemo(()=>readM2NadirRegistration(career.catalog,career.selectedClubId),[career]);
+  const registration=useMemo(()=>readM2NadirRegistration(career.catalog,career.selectedClubId)??
+    readM2ZelenoberRegistration(career.catalog,career.selectedClubId),[career]);
   const team=career.catalog.clubs.find(
     club=>club.id===career.selectedClubId);
   if(!team||journal.careerId!==career.careerId||
@@ -202,7 +204,7 @@ export function M1ClubOverview({
     <details id="club-squad" className="season-club-details club-view" tabIndex={-1}
       hidden={section==='calendar'}>
       <summary>Состав команды · {team.registeredPlayerIds.length} футболистов</summary>
-      {registration&&<p data-nadir-registration="true" className="subtle">
+      {registration&&<p data-club-registration={career.selectedClubId} className="subtle">
         Игровая заявка: 3А {registration.counts.form3A}/25 · 3Б {registration.counts.form3B}/30 ·
         {' '}легионеры {registration.counts.legionnaires3A3B}/12 ·
         {' '}воспитанники {registration.counts.homegrown3A} (клуба {registration.counts.clubTrained3A},

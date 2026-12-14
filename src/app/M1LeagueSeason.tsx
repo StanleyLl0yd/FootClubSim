@@ -242,6 +242,13 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   [fixtures,journal,opponentId]);
   const ownStanding=table?.find(row=>row.clubId===career.selectedClubId);
   const opponentStanding=table?.find(row=>row.clubId===opponentId);
+  const opponentScorers=scorers?.rows.filter(row=>row.clubId===opponentId)
+    .slice(0,5)??null;
+  const opponentHeldIds=availabilityInspection?.ok&&
+    availabilityInspection.journalRevision===journal?.revision?
+      new Set(availabilityInspection.holds.filter(hold=>
+        hold.clubId===opponentId&&hold.remainingOwnFixtures!==0)
+        .map(hold=>hold.playerId)):null;
   const currentRound=next?.round??30;
   const visibleRound=calendarRound??currentRound;
   const roundFixtures=journal?fixtures.filter(f=>f.round===visibleRound):[];
@@ -1222,6 +1229,38 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                       </table>
                     </div>}
                 <p className="subtle">Настрой: от −2 (оборона) до +2 (атака). Прессинг и темп: 0–100.</p>
+              </section>
+              <section className="season-opponent-history" aria-label="Бомбардиры соперника"
+                data-opponent-scorers={opponentId}>
+                <h4>Бомбардиры соперника</h4>
+                {opponentScorers===null?<p className="subtle">Статистика недоступна.</p>:
+                  !opponentScorers.length?<p className="subtle">Голов у футболистов соперника ещё нет.</p>:
+                    <div className="season-table-scroll">
+                      <table className="season-table">
+                        <caption className="subtle">До пяти лучших по голам за сезон.
+                          Пенальти входят в общее число голов. Ограничения из игрового
+                          журнала к этой встрече, не прогноз стартового состава.</caption>
+                        <thead><tr>
+                          <th scope="col">Футболист</th>
+                          <th scope="col">Голы</th>
+                          <th scope="col">Пен.</th>
+                          <th scope="col">Доступность</th>
+                        </tr></thead>
+                        <tbody>{opponentScorers.map(row=>{
+                          const status=opponentHeldIds===null?'unknown':
+                            opponentHeldIds.has(row.playerId)?'blocked':'clear';
+                          return <tr key={row.playerId} data-opponent-scorer-id={row.playerId}
+                            data-opponent-scorer-status={status}>
+                            <th scope="row">{playerNames.get(row.playerId)??row.playerId}</th>
+                            <td>{row.goals}</td><td>{row.penaltyGoals}</td>
+                            <td className={status==='blocked'?'season-form-loss':undefined}>
+                              {status==='unknown'?'Не подтверждена':status==='blocked'?
+                                'Пропускает матч':'Без известных ограничений'}
+                            </td>
+                          </tr>;
+                        })}</tbody>
+                      </table>
+                    </div>}
               </section>
               <p className="subtle">
                 Форма — до пяти завершённых матчей, от старого к новому.

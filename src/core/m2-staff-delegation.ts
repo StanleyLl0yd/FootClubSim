@@ -3,6 +3,8 @@ import {createM2NadirStaff,M2_PERSONNEL_PREVIEW_PACK_ID,
   M2_PERSONNEL_PREVIEW_PACK_VERSION,M2_PERSONNEL_PREVIEW_CLUB_ID}
   from './m2-nadir-personnel.js';
 import {M2_REGISTERED_NADIR_PACK_VERSION} from './m2-nadir-registration.js';
+import {M2_TWO_CLUB_PACK_VERSION} from './m2-personnel-profiles.js';
+import {M2_ZELENOBER_CLUB_ID,createM2ZelenoberStaff} from './m2-zelenober-personnel.js';
 import {m2DefaultBench} from './m2-matchday-selection.js';
 import {recoverM1V188Condition} from './m1-v188-condition.js';
 import {inspectM1V2FormationFit} from './m1-v2-formation-fit.js';
@@ -46,11 +48,14 @@ const NAMES=[
 export function m2PreviewStaff(initial:InitialCareerSave):readonly M2PreviewStaff[]{
   const personnel=initial.basePackId===M2_PERSONNEL_PREVIEW_PACK_ID&&
     (initial.basePackVersion===M2_PERSONNEL_PREVIEW_PACK_VERSION||
-      initial.basePackVersion===M2_REGISTERED_NADIR_PACK_VERSION);
+      initial.basePackVersion===M2_REGISTERED_NADIR_PACK_VERSION||
+      initial.basePackVersion===M2_TWO_CLUB_PACK_VERSION);
   if((initial.basePackId!=='liga-prikolov-preview'&&!personnel)||
       initial.catalog.clubs.length!==16)return [];
   if(personnel&&initial.selectedClubId===M2_PERSONNEL_PREVIEW_CLUB_ID)
     return createM2NadirStaff();
+  if(personnel&&initial.basePackVersion===M2_TWO_CLUB_PACK_VERSION&&
+      initial.selectedClubId===M2_ZELENOBER_CLUB_ID)return createM2ZelenoberStaff();
   const index=initial.catalog.clubs.findIndex(c=>c.id===initial.selectedClubId);
   const names=NAMES[index];
   if(!names)return [];

@@ -1,6 +1,5 @@
-import {FIELD_ATTRIBUTE_KEYS,GOALKEEPER_ATTRIBUTE_KEYS,
-  type AttributeKey,type Player,type Position} from './model.js';
-import {SeededRng} from './rng.js';
+import type {Player} from './model.js';
+import {createM2ProfilePlayers,type M2PersonnelProfile} from './m2-personnel-profiles.js';
 
 export const M2_PERSONNEL_PREVIEW_PACK_ID='liga-prikolov-personnel-preview';
 export const M2_PERSONNEL_PREVIEW_PACK_VERSION='1';
@@ -8,7 +7,7 @@ export const M2_PERSONNEL_PREVIEW_CLUB_ID='lp-nadir';
 
 // Owner-approved identities; every position, ability and competition
 // status below is an original game-world parameter, not a real-player fact.
-const PROFILES:readonly (readonly [string,string,Position,boolean,number])[]=[
+const PROFILES:readonly M2PersonnelProfile[]=[
   ["lp-person-0001","Денис Адамантов","GK",false,74],
   ["lp-person-0002","Богдан Мокричёв","GK",false,68],
   ["lp-person-0003","Даниил Удоевский","GK",false,64],
@@ -37,33 +36,8 @@ const PROFILES:readonly (readonly [string,string,Position,boolean,number])[]=[
   ["lp-person-0026","Вадим Мылов","ST",false,62],
 ];
 const STARTING_ORDER=[1,5,7,8,6,14,15,20,24,23,21] as const;
-const order=[...STARTING_ORDER,...PROFILES.map((_,i)=>i+1)
-  .filter(i=>!STARTING_ORDER.some(n=>n===i))];
-const preferred:Partial<Record<Position,readonly AttributeKey[]>>={
-  DL:['crossing','stamina','tackling'],DR:['crossing','stamina','tackling'],
-  DC:['marking','heading','defensivePositioning'],DM:['tackling','decisions','shortPassing'],
-  MC:['shortPassing','vision','workRate'],AMC:['vision','firstTouch','offBallMovement'],
-  AMR:['dribbling','crossing','acceleration'],AML:['dribbling','crossing','acceleration'],
-  ST:['finishing','offBallMovement','composure'],
-};
-
 export function createM2NadirPlayers():Player[]{
-  return order.map(n=>{
-    const [id,displayName,primaryPosition,foreignerForCompetition,level]=PROFILES[n-1]!;
-    const rng=new SeededRng(20261014+n*7919);
-    const attributes={} as Record<AttributeKey,number>;
-    for(const key of FIELD_ATTRIBUTE_KEYS){
-      const offset=primaryPosition==='GK'?-22:
-        preferred[primaryPosition]?.includes(key)?8:0;
-      attributes[key]=Math.max(1,Math.min(100,
-        level+offset+Math.floor(rng.nextFloat()*17)-8));
-    }
-    for(const key of GOALKEEPER_ATTRIBUTE_KEYS)
-      attributes[key]=primaryPosition==='GK'?
-        Math.min(100,level+Math.floor(rng.nextFloat()*17)-8):
-        10+Math.floor(rng.nextFloat()*16);
-    return {id,displayName,primaryPosition,foreignerForCompetition,attributes};
-  });
+  return createM2ProfilePlayers(PROFILES,STARTING_ORDER,20261014);
 }
 
 const STAFF:readonly (readonly [string,string,string])[]=[

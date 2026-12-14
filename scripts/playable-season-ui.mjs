@@ -746,9 +746,14 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   await selectClubView('calendar');
   assert.equal(await run(()=>document.querySelector('#club-calendar').open&&
     document.querySelector('#club-squad').hidden&&document.activeElement.id==='club-calendar'),true);
+  const readOwnDates=()=>run(()=>[...document.querySelectorAll('.season-own-calendar time[data-fictional-fixture-id]')]
+    .map(row=>({id:row.dataset.fictionalFixtureId,kickoff:row.dateTime})));
+  const openingDates=await readOwnDates();
+  assert.equal(openingDates.length,fullPersonnelSeason?OWN:0);
   assert.equal(await evaluate('document.querySelectorAll("[data-calendar-report-id]").length'),0,
     'Unplayed fixtures must not offer a report');
   await selectClubView('league');
+  if(personnelSeason)assert.match(await evaluate('document.querySelector("#club-league h3").textContent'),/Лига приколов/u);
   assert.equal(await run(()=>document.querySelector('#club-league').getClientRects().length>0&&
     document.querySelector('#club-calendar').closest('[hidden]')!==null),true);
   await selectClubView('home');
@@ -1334,6 +1339,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   assert.equal(endedAvailability.unknown,rosterSize);
   assert.equal(await evaluate('document.querySelector("#season-roster-availability").disabled'),true);
   await selectClubView('calendar');
+  assert.deepEqual(await readOwnDates(),openingDates,'Calendar dates must survive play and native reload');
   const firstCalendarReport=await run(()=>{
     const buttons=[...document.querySelectorAll('[data-calendar-report-id]')];
     if(buttons.length!==30)return null;
@@ -1377,6 +1383,26 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const scoutingEnvelope=JSON.parse(archive.json);
   const scoutingInitial=JSON.parse(JSON.parse(scoutingEnvelope.initialPayload).payload);
   const scoutingJournal=JSON.parse(scoutingEnvelope.journalPayload);
+  if(fullPersonnelSeason){
+    const dayMs=86_400_000;
+    const start=Date.UTC(2026,6,24)/dayMs,spring=Date.UTC(2027,1,26)/dayMs;
+    const last=new Map(),expected=[];
+    let chronological=start;
+    for(const entry of scoutingJournal.entries){
+      const f=entry.source.prematch.fixture;
+      const base=f.round<=17?start+(f.round-1)*7:spring+(f.round-18)*7;
+      const matchDay=Math.max(base,chronological,...[f.homeClubId,f.awayClubId].map(c=>(last.get(c)??start-3)+3));
+      for(const c of [f.homeClubId,f.awayClubId]){
+        if(last.has(c))assert.ok((matchDay-last.get(c))*24>=48,'Every club has at least 48 hours between matches');
+        last.set(c,matchDay);
+      }
+      chronological=matchDay;
+      if(f.homeClubId===clubId||f.awayClubId===clubId)expected.push({id:f.id,
+        kickoff:new Date(matchDay*dayMs).toISOString().slice(0,10)+'T19:00:00+03:00'});
+    }
+    assert.deepEqual(openingDates,expected,'Visible calendar dates match archived chronological fixtures');
+    assert.ok(chronological<=Date.UTC(2027,4,31)/dayMs);
+  }
   const startsById=new Map(endedParticipation.map(row=>[row.id,0]));
   for(const entry of scoutingJournal.entries){
     const {fixture,homeLineup,awayLineup}=entry.source.prematch;

@@ -14,6 +14,8 @@ import {deriveM1V188PrematchBrief,type M1V188RecentResult}
 import {deriveM2OpponentHistory} from '../core/m2-opponent-history.js';
 import {deriveM2OpponentSquad} from '../core/m2-opponent-squad.js';
 import {M2OpponentSquad} from './M2OpponentSquad.js';
+import {M2FixtureDateLabel} from './M2FixtureDateLabel.js';
+import {M2_PERSONNEL_PREVIEW_PACK_ID} from '../core/m2-nadir-personnel.js';
 import {M1MatchReport} from './M1MatchReport.js';
 import {LigaClubLabel} from './LigaClubLabel.js';
 import {deriveM1V188Champion} from '../core/m1-v188-championship.js';
@@ -176,6 +178,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const calendar=useMemo(()=>inspectM1V188LeagueCalendar(
     career,undefined,calendarVersion),[career,calendarVersion]);
   const fixtures=useMemo(()=>calendar.ok?calendar.fixtures:[],[calendar]);
+  const fixtureDates=useMemo(()=>new Map((calendar.ok?calendar.fictionalDates??[]:[])
+    .map(row=>[row.fixtureId,row])),[calendar]);
   const postponed=new Set(calendar.ok?
     calendar.internalFictionalPostponements:[]);
   const clubs=useMemo(()=>new Map(
@@ -1074,6 +1078,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               <LigaClubLabel clubId={ownNext.awayClubId}
                 name={clubs.get(ownNext.awayClubId)??ownNext.awayClubId}/>
             </span>:'Все матчи клуба сыграны'}</strong>
+            {ownNext&&<M2FixtureDateLabel row={fixtureDates.get(ownNext.id)}/>}
             {ownNext&&<button type="button" className="secondary-button"
               onClick={()=>goToSection('match')}>Подготовка к матчу</button>}
           </div>
@@ -1158,6 +1163,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           <span className="subtle">Следующая игра · тур {next.round}
             {postponed.has(next.id)?' · перенесённый матч':''}
           </span>
+          <M2FixtureDateLabel row={fixtureDates.get(next.id)}/>
           <strong className="season-club-pair">
             <LigaClubLabel clubId={next.homeClubId}
               name={clubs.get(next.homeClubId)??next.homeClubId}/>
@@ -1868,7 +1874,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         <section id="club-league" className="club-workspace-section club-view"
           tabIndex={-1} aria-label="Турниры" hidden={workspaceSection!=='league'}>
         <h3 className="club-section-title">Турниры · {career.basePackId===
-          'liga-prikolov-preview'?'Лига приколов':'Учебная лига'}</h3>
+          'liga-prikolov-preview'||career.basePackId===M2_PERSONNEL_PREVIEW_PACK_ID?
+          'Лига приколов':'Учебная лига'}</h3>
         <div className="season-columns">
           <div>
             <div className="season-calendar-toolbar">
@@ -1902,7 +1909,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               Сыграно матчей тура: {completedInRound} из {roundFixtures.length}.
               {' '}Будущие результаты не раскрываются.
             </p>
-            <ol className="season-fixtures">
+            {fixtureDates.size>0&&<p className="subtle">Оригинальный игровой календарь,
+              не официальный график РПЛ. Даты учитывают переносы и отдых команд.</p>}
+            <ol className={'season-fixtures'+(fixtureDates.size?' has-dates':'')}>
               {roundFixtures.map(f=>{
                 const entry=saved.get(f.id);
                 return <li key={f.id}>
@@ -1928,6 +1937,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                     aria-expanded={selectedLeagueFixture?.id===f.id}
                     onClick={()=>setCalendarReportId(
                       calendarReportId===f.id?'':f.id)}>Протокол</button>}
+                  <M2FixtureDateLabel row={fixtureDates.get(f.id)}/>
                 </li>;
               })}
             </ol>
@@ -2027,7 +2037,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         </section>
         </section>
         <M1ClubOverview career={career} journal={journal} fixtures={fixtures}
-          section={workspaceSection} conditionById={readinessById} inspection={availabilityInspection}
+          fixtureDates={fixtureDates} section={workspaceSection} conditionById={readinessById} inspection={availabilityInspection}
           scorerRows={scorers?.rows??null} onOpenReport={fixtureId=>{
             if(!ownReports.some(row=>row.fixture.id===fixtureId))return;
             setMatchInspectId(fixtureId);

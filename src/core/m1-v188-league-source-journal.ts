@@ -13,6 +13,10 @@ import {advanceM1V188Condition,startM1V188Condition,
 import {deriveM1V188ConditionedMatchInput}
   from './m1-v188-conditioned-source.js';
 import {generateDoubleRoundRobin,type Fixture} from './fixtures.js';
+import {deriveM2FictionalFixtureDates,M2_FIXTURE_DATE_POLICY_VERSION,
+  type M2FixtureDate} from './m2-fictional-fixture-dates.js';
+import {M2_PERSONNEL_PREVIEW_PACK_ID} from './m2-nadir-personnel.js';
+import {M2_FULL_LEAGUE_PACK_VERSION} from './m2-personnel-profiles.js';
 import {deriveM1FixtureSeed} from './m1-fixture-seed.js';
 import {MATCH_LEDGER_VERSION,M0_RULES_PACK_ID,M0_RULES_PACK_VERSION}
   from './match-contracts.js';
@@ -1249,6 +1253,8 @@ export function inspectM1V188LeagueCalendar(
   {ok:true;fixtures:readonly Fixture[];fixtureCount:240;
     roundCount:30;selectedClubFixtures:30;
     internalFictionalPostponements:readonly string[];
+    fictionalDates?:readonly M2FixtureDate[];
+    fixtureDatePolicyVersion?:typeof M2_FIXTURE_DATE_POLICY_VERSION;
     externalLeagueReschedulingAuthenticated:false}{
   if(!validInitial(initial))return {ok:false,error:'INVALID_INITIAL'};
   if(newCareerCalendarPolicy!==undefined&&newCareerCalendarPolicy!==2)
@@ -1263,7 +1269,13 @@ export function inspectM1V188LeagueCalendar(
     newCareerCalendarPolicy===2?2:undefined;
   const fixtures=calendar(initial,version);
   const original=version===2?calendar(initial):[];
+  const dated=initial.basePackId===M2_PERSONNEL_PREVIEW_PACK_ID&&
+    initial.basePackVersion===M2_FULL_LEAGUE_PACK_VERSION;
+  const fictionalDates=dated?deriveM2FictionalFixtureDates(
+    initial.catalog.clubs.map(c=>c.id),fixtures):undefined;
+  if(dated&&!fictionalDates)return {ok:false,error:'INVALID_REQUEST'};
   return{ok:true,fixtures,fixtureCount:240,roundCount:30,
+    ...(fictionalDates?{fictionalDates,fixtureDatePolicyVersion:M2_FIXTURE_DATE_POLICY_VERSION}:{}),
     selectedClubFixtures:30,
     internalFictionalPostponements:version===2?
       [original[0]!.id,original[120]!.id]:[],

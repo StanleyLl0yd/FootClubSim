@@ -2,6 +2,8 @@ import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {deriveM2ClubParticipation} from '../core/m2-club-participation.js';
 import {M2_PERSONNEL_SNAPSHOT_DATE} from '../core/m2-personnel-profiles.js';
 import {readM2LeagueRegistration} from '../core/m2-league-personnel.js';
+import type {M2FixtureDate} from '../core/m2-fictional-fixture-dates.js';
+import {M2FixtureDateLabel} from './M2FixtureDateLabel.js';
 import type {ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
@@ -53,13 +55,14 @@ const HOLD_LABELS:Readonly<Record<M1V188FictionalHold['reason'],string>>={
 };
 
 export function M1ClubOverview({
-  career,journal,fixtures,conditionById,scorerRows,inspection,section,onOpenReport,
+  career,journal,fixtures,fixtureDates,conditionById,scorerRows,inspection,section,onOpenReport,
 }:{
   readonly section?:ClubWorkspaceSection;
   readonly onOpenReport:(fixtureId:string)=>void;
   readonly career:InitialCareerSave;
   readonly journal:M1V188Journal;
   readonly fixtures:readonly Fixture[];
+  readonly fixtureDates?:ReadonlyMap<string,M2FixtureDate>;
   readonly conditionById:ReadonlyMap<string,number>;
   readonly scorerRows:readonly M1V188ScorerRow[]|null;
   readonly inspection:M1V188HoldInspection|null;
@@ -173,7 +176,8 @@ export function M1ClubOverview({
     <details id="club-calendar" className="season-club-details club-view" tabIndex={-1}
       hidden={section==='squad'}>
       <summary>Все матчи вашего клуба · 30 туров</summary>
-      <p className="subtle">Нажмите на счёт сыгранного матча, чтобы открыть его протокол.</p>
+      <p className="subtle">Нажмите на счёт сыгранного матча, чтобы открыть его протокол.
+        {fixtureDates?.size?' Даты — оригинальный игровой календарь, не официальный график РПЛ.':''}</p>
       <ol className="season-own-calendar">
         {rows.map(({fixture,home,entry,mine,theirs,outcome})=>
           <li key={fixture.id} className={entry?'season-played':'season-upcoming'}>
@@ -197,6 +201,7 @@ export function M1ClubOverview({
                   title="Открыть протокол матча"
                   onClick={()=>onOpenReport(fixture.id)}>{mine} : {theirs}</button>:'—'}
             </strong>
+            <M2FixtureDateLabel row={fixtureDates?.get(fixture.id)}/>
           </li>)}
       </ol>
     </details>

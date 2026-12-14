@@ -2402,65 +2402,83 @@ async function run() {
 
     console.log('PASS: browser initial career survives reload, duplicate save, and unavailable storage');
 
-    // Reload restores the genuine storage API after the isolated fault probes.
-    await send('Page.reload',{ignoreCache:true});
-    await waitText('Создайте тренера, выберите клуб');
-    await setupManager('Тренер нового Надира');
-    const personnelSelected=await evaluate(`(() => {
-      const select=document.querySelector('#pack-select');
-      if(!select||!Array.from(select.options).some(option=>option.value==='personnel'))return false;
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'personnel');
-      select.dispatchEvent(new Event('change',{bubbles:true}));
-      return true;
-    })()`);
-    if(!personnelSelected)throw Error('Personnel pilot selection missing');
-    await waitText('В составе: 26 футболистов.');
-    await click('Создать стартовую карьеру');
-    const personnelId=await evaluate("document.querySelector('#career-saved-select').value");
-    if(!personnelId.startsWith('lp-career-'))throw Error('Invalid personnel career identity');
-    await clickSeason('Начать или продолжить сезон');
-    await waitText('Сезон проверен и загружен. Сыграно матчей: 0 из 240.');
-    const checkPersonnel=async()=>{
-      await selectClubView('squad');
-      const roster=await evaluate(`[...document.querySelectorAll('.season-squad tbody tr[data-roster-player-id]')]
-        .map(row=>row.dataset.rosterPlayerId).sort()`);
-      const expected=Array.from({length:26},(_,i)=>'lp-person-'+String(i+1).padStart(4,'0'));
-      if(JSON.stringify(roster)!==JSON.stringify(expected))
-        throw Error('Approved Nadir players missing from actual roster');
-      await selectClubView('staff');
-      const staff=await evaluate(`[...document.querySelectorAll('[data-staff-person-id]')]
-        .map(row=>row.dataset.staffPersonId).sort()`);
-      if(JSON.stringify(staff)!==JSON.stringify(Array.from({length:20},(_,i)=>
-        'lp-person-'+String(i+27).padStart(4,'0'))))
-        throw Error('Approved Nadir staff missing from club workspace');
-    };
-    await checkPersonnel();
-    await clickSeason('Рассчитать матч');
-    await waitText('Результат рассчитан. Подтвердите запись');
-    await clickSeason('Подтвердить и сохранить');
-    const personnelRevision=await until(async()=>{
-      const status=await evaluate("document.querySelector('.season-panel > p[role=status]')?.innerText ?? ''");
-      if(status.includes('Запись не подтверждена')||status.includes('Автоматический расчёт не завершён'))
-        throw Error('Personnel career failed: '+status);
-      if(!status.includes('Теперь очередь вашего клуба'))return null;
-      const n=await evaluate("Number(document.querySelector('.season-progress')?.value)");
-      return n>1&&n<240?n:null;
-    },'personnel career first committed match and opponent advance',120_000);
-    await send('Page.reload',{ignoreCache:true});
-    await waitText('Создайте тренера, выберите клуб');
-    await until(()=>evaluate(`(() => {
-      const select=document.querySelector('#career-saved-select');
-      if(!select||!Array.from(select.options).some(option=>option.value===${JSON.stringify(personnelId)}))return false;
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(personnelId)});
-      select.dispatchEvent(new Event('change',{bubbles:true}));
-      return true;
-    })()`),'saved personnel career');
-    await click('Восстановить из браузера');
-    await waitText('Стартовая карьера восстановлена и проверена по SHA-256');
-    await clickSeason('Начать или продолжить сезон');
-    await waitText('Сезон проверен и загружен. Сыграно матчей: '+personnelRevision+' из 240.');
-    await checkPersonnel();
-    console.log('PASS: approved 46 Nadir identities, playable match and native career restore');
+    for(const mode of ['personnel','registered-nadir']){
+      const registered=mode==='registered-nadir';
+      // Reload restores the genuine storage API after the isolated fault probes.
+      await send('Page.reload',{ignoreCache:true});
+      await waitText('Создайте тренера, выберите клуб');
+      await setupManager(registered?'Тренер Надира с заявкой':'Тренер нового Надира');
+      const personnelSelected=await evaluate(`(() => {
+        const select=document.querySelector('#pack-select');
+        if(!select||!Array.from(select.options).some(option=>option.value===${JSON.stringify(mode)}))return false;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(mode)});
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+        return true;
+      })()`);
+      if(!personnelSelected)throw Error('Personnel pilot selection missing');
+      await waitText('В составе: 26 футболистов.');
+      await click('Создать стартовую карьеру');
+      const personnelId=await evaluate("document.querySelector('#career-saved-select').value");
+      if(!personnelId.startsWith('lp-career-'))throw Error('Invalid personnel career identity');
+      await clickSeason('Начать или продолжить сезон');
+      await waitText('Сезон проверен и загружен. Сыграно матчей: 0 из 240.');
+      const checkPersonnel=async()=>{
+        await selectClubView('squad');
+        const roster=await evaluate(`[...document.querySelectorAll('.season-squad tbody tr[data-roster-player-id]')]
+          .map(row=>row.dataset.rosterPlayerId).sort()`);
+        const expected=Array.from({length:26},(_,i)=>'lp-person-'+String(i+1).padStart(4,'0'));
+        if(JSON.stringify(roster)!==JSON.stringify(expected))
+          throw Error('Approved Nadir players missing from actual roster');
+        const summary=await evaluate("document.querySelector('[data-nadir-registration]')?.innerText??''");
+        if(registered?(!summary.includes('3А 23/25')||!summary.includes('3Б 3/30')||
+            !summary.includes('легионеры 11/12')):summary!=='')
+          throw Error('Wrong version-bound fictional registration summary');
+        await evaluate("document.querySelector('[data-roster-player-id=lp-person-0004] button').click()");
+        await until(()=>evaluate("document.querySelector('[data-player-profile-id=lp-person-0004]')!==null"),
+          'Nadir youth player profile');
+        const biography=await evaluate(`(() => {
+          const row=document.querySelector('[data-player-registration]');
+          return row?{list:row.dataset.playerRegistration,text:row.innerText}:null;
+        })()`);
+        if(registered?(biography?.list!=='3B'||!biography.text.includes('2026-10-14: 19')||
+            !biography.text.includes('2007-08-21')||!biography.text.includes('RU')):biography!==null)
+          throw Error('Wrong version-bound fictional player biography');
+        await click('Закрыть карточку');
+        await selectClubView('staff');
+        const staff=await evaluate(`[...document.querySelectorAll('[data-staff-person-id]')]
+          .map(row=>row.dataset.staffPersonId).sort()`);
+        if(JSON.stringify(staff)!==JSON.stringify(Array.from({length:20},(_,i)=>
+          'lp-person-'+String(i+27).padStart(4,'0'))))
+          throw Error('Approved Nadir staff missing from club workspace');
+      };
+      await checkPersonnel();
+      await clickSeason('Рассчитать матч');
+      await waitText('Результат рассчитан. Подтвердите запись');
+      await clickSeason('Подтвердить и сохранить');
+      const personnelRevision=await until(async()=>{
+        const status=await evaluate("document.querySelector('.season-panel > p[role=status]')?.innerText ?? ''");
+        if(status.includes('Запись не подтверждена')||status.includes('Автоматический расчёт не завершён'))
+          throw Error('Personnel career failed: '+status);
+        if(!status.includes('Теперь очередь вашего клуба'))return null;
+        const n=await evaluate("Number(document.querySelector('.season-progress')?.value)");
+        return n>1&&n<240?n:null;
+      },'personnel career first committed match and opponent advance',120_000);
+      await send('Page.reload',{ignoreCache:true});
+      await waitText('Создайте тренера, выберите клуб');
+      await until(()=>evaluate(`(() => {
+        const select=document.querySelector('#career-saved-select');
+        if(!select||!Array.from(select.options).some(option=>option.value===${JSON.stringify(personnelId)}))return false;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(personnelId)});
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+        return true;
+      })()`),'saved personnel career');
+      await click('Восстановить из браузера');
+      await waitText('Стартовая карьера восстановлена и проверена по SHA-256');
+      await clickSeason('Начать или продолжить сезон');
+      await waitText('Сезон проверен и загружен. Сыграно матчей: '+personnelRevision+' из 240.');
+      await checkPersonnel();
+      console.log('PASS: '+mode+' approved 46 Nadir identities, version-bound biography, playable match and native career restore');
+    }
   } finally {
     socket?.close();
     browser.kill();

@@ -1,4 +1,6 @@
 import type {Catalog} from '../core/model.js';
+import {M2_REGISTERED_NADIR_PACK_VERSION,readM2NadirRegistration}
+  from '../core/m2-nadir-registration.js';
 import {createLigaPrikolovPreviewCatalog} from './ligaPrikolovPreviewCatalog.js';
 import {createM2NadirPlayers,M2_PERSONNEL_PREVIEW_PACK_ID,
   M2_PERSONNEL_PREVIEW_PACK_VERSION,M2_PERSONNEL_PREVIEW_CLUB_ID}
@@ -18,4 +20,13 @@ export function createLigaPrikolovPersonnelPreviewCatalog():Catalog{
     clubs:base.clubs.map(club=>club.id===old.id?
       {...club,registeredPlayerIds:nadir.map(player=>player.id)}:club),
     players:[...base.players.filter(player=>!previous.has(player.id)),...nadir]};
+}
+
+/** A separate immutable pack revision; the original pilot stays restorable. */
+export function createLigaPrikolovRegisteredNadirCatalog():Catalog{
+  const catalog={...createLigaPrikolovPersonnelPreviewCatalog(),
+    packVersion:M2_REGISTERED_NADIR_PACK_VERSION};
+  if(!readM2NadirRegistration(catalog,M2_PERSONNEL_PREVIEW_CLUB_ID))
+    throw Error('Invalid fictional Nadir registration');
+  return catalog;
 }

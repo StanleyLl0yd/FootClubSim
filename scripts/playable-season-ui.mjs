@@ -66,6 +66,11 @@ function finalSnapshot() {
     complete: Boolean(document.querySelector('.season-complete')),
     title: document.querySelector('.season-champion')?.textContent.trim()??null,
     championClub:document.querySelector('.season-champion')?.dataset.championClub??null,
+    podium:[...document.querySelectorAll('[data-podium-place]')].map(row=>({
+      place:Number(row.dataset.podiumPlace),club:row.dataset.podiumClub??null,
+      points:row.dataset.podiumPoints===undefined?null:Number(row.dataset.podiumPoints),
+      text:text(row),
+    })),
     report: {
       options:document.querySelectorAll('.season-match-centre select option').length,
       score:text(document.querySelector('.season-match-centre .season-preview-score')),
@@ -457,6 +462,20 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
         text.includes(players.get(event.source.playerId))),
       'Scorer name missing from match timeline');
   }
+  assert.deepEqual(snapshot.podium.map(({place,club,points})=>({place,club,points})),
+    [1,2,3].map(place=>{
+      const winner=ranking.find(value=>value.position===place&&!value.unresolved);
+      return {place,club:winner?.row.id??null,points:winner?.row.points??null};
+    }),'Final podium must follow the independently ranked archive');
+  for(const slot of snapshot.podium){
+    assert.ok(slot.text.includes(['Золото','Серебро','Бронза'][slot.place-1]));
+    if(slot.club===null)assert.ok(slot.text.includes('Место не определено'));
+    else{
+      assert.ok(slot.text.includes(clubs.get(slot.club).name));
+      assert.ok(slot.text.includes(slot.points+' очков'));
+      assert.equal(slot.text.includes('Ваш клуб'),slot.club===clubId);
+    }
+  }
   const leader=ranking[0];
   if(leader.unresolved){
     assert.equal(snapshot.championClub,null,'Unresolved final tie must not invent a champion');
@@ -798,6 +817,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     'Unplayed fixtures must not offer a report');
   await selectClubView('league');
   if(personnelSeason)assert.match(await evaluate('document.querySelector("#club-league h3").textContent'),/Лига приколов/u);
+  assert.equal(await evaluate('document.querySelectorAll("[data-season-podium]").length'),0,
+    'No medals before the final table');
   const startingRanks=await run(()=>[...document.querySelectorAll('.season-columns .season-table tbody tr')]
     .map(row=>({id:row.dataset.standingClub,prior:row.dataset.previousSeasonPosition,
       place:row.cells[0].textContent.trim()})));

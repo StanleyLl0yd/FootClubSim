@@ -7,7 +7,7 @@ import {createLigaPrikolovFullPersonnelCatalog,createLigaPrikolovTwoClubCatalog}
 import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,
   applyM1V188LeagueMatch,inspectM1V188LeagueCalendar}
   from '../dist/core/m1-v188-league-source-journal.js';
-import {deriveM2PlayableStandings,m2StandingZone} from '../dist/core/m2-playable-standings.js';
+import {deriveM2PlayableStandings,deriveM2FinalPodium,m2StandingZone} from '../dist/core/m2-playable-standings.js';
 
 const catalog=createSyntheticRplScaleCatalog(2026);
 const career=createInitialCareer(catalog,catalog.clubs[0].id,15,'m2-table');
@@ -151,4 +151,31 @@ test('full personnel current table uses frozen fictional prior positions only as
   const oldRows=deriveM2PlayableStandings(old,oldCalendar.fixtures,oldStart.journal);
   assert.ok(oldRows.every(row=>row.unresolved==='MISSING_PREVIOUS_SEASON'&&
     row.previousSeasonPosition===undefined));
+});
+
+test('Article 19 podium derives only resolved final places, without inventing medals for ties',()=>{
+  const ids=catalog.clubs.map(c=>c.id);
+  const opening=deriveM2PlayableStandings(career,fixtures,zero.journal);
+  assert.equal(deriveM2FinalPodium(opening),null);
+  assert.equal(deriveM2FinalPodium(null),null);
+  // Read-only table witnesses; no fictional result is committed to storage.
+  const finalFor=tiers=>deriveM2PlayableStandings(career,fixtures,{
+    ...zero.journal,revision:240,entries:fixtures.map(f=>{
+      const home=tiers[ids.indexOf(f.homeClubId)];
+      const away=tiers[ids.indexOf(f.awayClubId)];
+      return {fixtureId:f.id,round:f.round,result:{report:{
+        home:{goals:Number(home<away)},away:{goals:Number(away<home)},
+      },events:[]}};
+    }),
+  });
+  const ordered=ids.map((_,i)=>i);
+  const resolved=finalFor(ordered);
+  const before=JSON.stringify(resolved);
+  assert.deepEqual(deriveM2FinalPodium(resolved).map(row=>row?.clubId),ids.slice(0,3));
+  assert.equal(JSON.stringify(resolved),before);
+  const firstTie=finalFor(ordered.map(i=>i===1?0:i));
+  assert.deepEqual(deriveM2FinalPodium(firstTie).map(row=>row?.clubId??null),[null,null,ids[2]]);
+  const thirdTie=finalFor(ordered.map(i=>i===3?2:i));
+  assert.deepEqual(deriveM2FinalPodium(thirdTie).map(row=>row?.clubId??null),[ids[0],ids[1],null]);
+  assert.deepEqual(deriveM2FinalPodium(finalFor(ordered.map(()=>0))),[null,null,null]);
 });

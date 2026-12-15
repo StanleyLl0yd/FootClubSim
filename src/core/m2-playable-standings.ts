@@ -126,3 +126,13 @@ export function deriveM2PlayableStandings(
       ...(previous?{previousSeasonPosition:previous[id]!}:{})};
   }));
 }
+
+/** Article 19 sporting podium from the already derived final table.
+ * No award is assigned to an unresolved place; no persisted award state. */
+export function deriveM2FinalPodium(rows:readonly M2PlayableStanding[]|null):
+  readonly (M2PlayableStanding|null)[]|null{
+  if(!rows||rows.length!==16||rows.some(row=>row.played!==30||
+      row.previousSeasonPosition!==undefined))return null;
+  return [1,2,3].map(place=>rows.find(row=>row.position===place&&
+    row.positionEnd===place&&row.unresolved===null)??null);
+}

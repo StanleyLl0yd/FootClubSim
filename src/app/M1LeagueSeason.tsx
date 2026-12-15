@@ -34,7 +34,7 @@ import {inspectM1V188ClubCondition}
   from '../core/m1-v188-condition.js';
 import {deriveM1V188RememberedXI} from '../core/m1-v188-manager-defaults.js';
 import {sameCanonicalValue} from '../core/canonical-value.js';
-import {deriveM2PlayableStandings,type M2StandingZone,type M2PlayableStanding}
+import {deriveM2PlayableStandings,deriveM2FinalPodium,type M2StandingZone,type M2PlayableStanding}
   from '../core/m2-playable-standings.js';
 import {planM1V188NextOwnMatch,resolveM1V188CalendarPolicy}
   from '../core/m1-v188-season-navigation.js';
@@ -187,6 +187,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const table=useMemo(()=>journal?
     deriveM2PlayableStandings(career,fixtures,journal):null,
   [career,fixtures,journal]);
+  const podium=journal?.revision===240?deriveM2FinalPodium(table):null;
   const scorers=useMemo(()=>journal?
     deriveM1V188ScorerStandings(career,fixtures,journal.entries):null,
   [career,fixtures,journal]);
@@ -1051,6 +1052,20 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               чемпиона нужен дополнительный матч или турнир.
               Этот этап пока не реализован.</p>
           </section>}
+        {podium&&<section className="club-dashboard-card" aria-label="Призёры чемпионата"
+          data-season-podium="true">
+          <h3>Призёры чемпионата</h3>
+          <ol>{podium.map((row,index)=><li key={index}
+            data-podium-place={index+1} data-podium-club={row?.clubId}
+            data-podium-points={row?.points}>
+            <strong>{['Золото','Серебро','Бронза'][index]}: </strong>
+            {row?<><LigaClubLabel clubId={row.clubId}
+              name={clubs.get(row.clubId)??row.clubId}/>{' · '+row.points+' очков'}
+              {row.clubId===career.selectedClubId?' · Ваш клуб':''}</>:
+              'Место не определено'}</li>)}</ol>
+          {podium.some(row=>row===null)&&<p className="subtle">
+            Неопределённые места требуют дополнительного матча или турнира.</p>}
+        </section>}
         {ownStanding&&<section className="season-standing-summary"
           data-zone={ownStanding.zone} aria-label="Положение вашего клуба">
           <strong>{journal.revision===240?'Итог сезона':'Ваше место'}:{' '}

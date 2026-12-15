@@ -1,0 +1,38 @@
+name: M2 extra-stage controlled integration evidence
+
+on:
+  push:
+    branches: [evidence/m2-extra-stage-681]
+
+permissions: {}
+
+jobs:
+  extra-stage:
+    name: Actual v4 season and extra-stage source/archive observation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build exact candidate
+        run: npm run build:core
+      - name: Bounded natural search and explicit controlled fallback
+        run: node --experimental-test-module-mocks scripts/m2-extra-stage-evidence.mjs
+      - name: Upload scoped evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: m2-extra-stage-evidence
+          path: m2-extra-stage-evidence.json
+          if-no-files-found: error
+          retention-days: 30

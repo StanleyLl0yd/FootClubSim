@@ -3,7 +3,8 @@ import {inspectM2ExtraCompetitionPrematch,type M2ExtraCompetitionGate,
   type M1V188Journal,type M1V188ManagedXI,type M2ExtraPrematch}
   from '../core/m1-v188-league-source-journal.js';
 import {commitM2PersistedExtraCompetitionMatch,loadM2PersistedExtraPause,
-  startM2PersistedExtraPause,cancelM2PersistedExtraPause}
+  startM2PersistedExtraPause,cancelM2PersistedExtraPause,
+  discardInvalidM2PersistedExtraPause,M1V188StorageError}
   from '../browser/m1-v188-league-store.js';
 import {deriveM1V188HalfTimeScore} from '../core/m1-v188-half-time.js';
 import {inspectM1V188PauseSubstitutions} from '../core/m1-v188-pause-substitutions.js';
@@ -39,6 +40,7 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   const [paused,setPaused]=useState<M1V188RecoveredPause|null>(null);
   const [loadingPause,setLoadingPause]=useState(own);
   const [pauseFailed,setPauseFailed]=useState(false);
+  const [invalidPause,setInvalidPause]=useState(false);
   const [halfPreset,setHalfPreset]=useState('unchanged');
   const [substitute,setSubstitute]=useState(false);
   const [outId,setOutId]=useState('');
@@ -46,12 +48,13 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   useEffect(()=>{
     if(!own)return;
     let active=true;
-    setLoadingPause(true);setPauseFailed(false);
+    setLoadingPause(true);setPauseFailed(false);setInvalidPause(false);
     void loadM2PersistedExtraPause(career.careerId).then(value=>{
       if(active){setPaused(value);setLoadingPause(false);}
     }).catch(reason=>{
       if(active){setError(reason instanceof Error?reason.message:String(reason));
-        setPauseFailed(true);setLoadingPause(false);}
+        setPauseFailed(true);setInvalidPause(reason instanceof M1V188StorageError&&
+          reason.code==='INVALID_EXTRA_PAUSE');setLoadingPause(false);}
     });
     return ()=>{active=false;};
   },[career.careerId,own,gate.journal.revision]);
@@ -98,6 +101,16 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
     try{await cancelM2PersistedExtraPause(career.careerId,paused.draft);
       setPaused(null);setSubstitute(false);setHalfPreset('unchanged');}
     catch(reason){setError(reason instanceof Error?reason.message:String(reason));}
+    finally{setBusy(false);}
+  }
+  async function discardInvalid(){
+    if(disabled||busy||!invalidPause)return;
+    setBusy(true);setError('');
+    try{
+      await discardInvalidM2PersistedExtraPause(career.careerId,gate.journal.revision,
+        regular.delegation?.revision??0);
+      setPauseFailed(false);setInvalidPause(false);setPaused(null);
+    }catch(reason){setError(reason instanceof Error?reason.message:String(reason));}
     finally{setBusy(false);}
   }
   async function play(){
@@ -207,6 +220,9 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
       Boolean(paused&&(!halfScore||substitute&&(!selectedOut||!selectedIn)))}
       onClick={()=>{void play();}}>{busy?'Сохраняется матч…':paused?
         'Продолжить и сохранить дополнительный матч':'Сыграть дополнительный матч'}</button>
+    {invalidPause&&<button type="button" className="secondary-button"
+      disabled={disabled||busy} onClick={()=>{void discardInvalid();}}>
+      Удалить повреждённый черновик (сохранить карьеру)</button>}
     {error&&<><p role="alert">Результат не подтверждён: {error}. Сохранение не заменено.</p>
       <button type="button" className="secondary-button" disabled={disabled||busy}
         onClick={onReload}>Перечитать сохранение</button></>}

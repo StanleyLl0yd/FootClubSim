@@ -8,7 +8,8 @@ import {saveNewInitialCareer} from '../dist/browser/initial-career-store.js';
 import {loadM1V188PersistedCareer,restoreM1V188PersistedCareer,
   createM1V188PersistedLeague,loadM1V188PersistedLeague,restoreM1V188PersistedLeague,
   commitM1V188PersistedLeagueMatch,changeM2PersistedLeagueDelegation,
-  commitM2PersistedExtraCompetitionMatch}
+  commitM2PersistedExtraCompetitionMatch,loadM2PersistedExtraPause,
+  startM2PersistedExtraPause,cancelM2PersistedExtraPause,discardInvalidM2PersistedExtraPause}
   from '../dist/browser/m1-v188-league-store.js';
 
 // Transactional test double: requests may enqueue more requests, and
@@ -60,7 +61,8 @@ function storage(){
               working.set(encoded,structuredClone(value));return key;
             });
             return {get:key=>request(()=>structuredClone(working.get(keyOf(key)))),
-              add:(value,key)=>write(value,key,true),put:(value,key)=>write(value,key,false)};
+              add:(value,key)=>write(value,key,true),put:(value,key)=>write(value,key,false),
+              delete:key=>request(()=>{assert.equal(mode,'readwrite');working.delete(keyOf(key));})};
           }};
           return tx;
         },
@@ -125,5 +127,28 @@ test('orphan or invalid extra data fail closed and cannot be overwritten by ordi
       career.careerId,0,0,{lineup:null,tactics:null}),is('CORRUPTED'));
     assert.deepEqual(stub.entries.get(extraKey),corrupt);
     assert.deepEqual(stub.entries.get(stub.keyOf(career.careerId)),zero.journal);
+  }finally{if(original===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=original;}
+});
+
+
+test('advisory extra pause rejects unfinished season and safely discards only invalid draft at current revisions',async()=>{
+  const original=globalThis.indexedDB,stub=storage();
+  globalThis.indexedDB=stub.indexedDB;
+  const key=stub.keyOf([career.careerId,'m2-extra-pause-v1']);
+  try{
+    await saveNewInitialCareer(career);
+    await restoreM1V188PersistedCareer(career.careerId,zero.journal);
+    assert.equal(await loadM2PersistedExtraPause(career.careerId),null);
+    await assert.rejects(()=>startM2PersistedExtraPause(career.careerId,0,0,undefined),is('DOMAIN_REJECTED'));
+    assert.equal(stub.entries.has(key),false);
+    const bad={schemaVersion:1,careerId:career.careerId,expectedRevision:240};
+    stub.entries.set(key,bad);
+    await assert.rejects(()=>loadM2PersistedExtraPause(career.careerId),is('INVALID_EXTRA_PAUSE'));
+    await assert.rejects(()=>cancelM2PersistedExtraPause(career.careerId,{...bad,expectedRevision:241}),is('STALE_REVISION'));
+    await assert.rejects(()=>discardInvalidM2PersistedExtraPause(career.careerId,1,0),is('STALE_REVISION'));
+    assert.deepEqual(stub.entries.get(key),bad);
+    await discardInvalidM2PersistedExtraPause(career.careerId,0,0);
+    assert.equal(stub.entries.has(key),false);
+    assert.deepEqual(await loadM1V188PersistedCareer(career.careerId),{journal:zero.journal});
   }finally{if(original===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=original;}
 });

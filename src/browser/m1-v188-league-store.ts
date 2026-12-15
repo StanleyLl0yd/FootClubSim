@@ -211,7 +211,12 @@ function readRegularForWrite(store:IDBObjectStore,
     const prior=checkedCareer(initial,regular,extra);
     if(!prior){abort(fail('CORRUPTED'));return;}
     if(prior.extra){abort(fail('EXTRA_STARTED'));return;}
-    ready(prior);
+    if(prior.journal.revision!==240){ready(prior);return;}
+    // An uncommitted extra halftime already pins staff authority.
+    readExtraPause(store,careerId,abort,error,raw=>{
+      if(raw!==undefined)abort(fail('EXTRA_STARTED'));
+      else ready(prior);
+    });
   });
 }
 function addRegularWithoutExtra(careerId:string,journal:M1V188Journal):
@@ -316,6 +321,31 @@ export async function cancelM2PersistedExtraPause(careerId:string,raw:unknown):P
       const del=store.delete(extraPauseKey(careerId));
       del.onerror=()=>error(fail(quota(del.error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));
       success(true);
+    });
+  });
+}
+/** Recovery option for a corrupt/stale advisory record. Validate the
+ * actual career and refuse to discard a valid or concurrently newer pause. */
+export async function discardInvalidM2PersistedExtraPause(careerId:string,
+  expectedRevision:number,expectedDelegationRevision:number):Promise<void>{
+  if(!isStableId(careerId))throw fail('INVALID_ID');
+  const initial=await loadInitialCareer(careerId);
+  await transact('readwrite',(store,abort,success,error)=>{
+    readCareerPair(store,careerId,abort,error,(regular,extra)=>{
+      const checked=checkedCareer(initial,regular,extra);
+      if(!checked){abort(fail('CORRUPTED'));return;}
+      if((checked.extra?.revision??0)!==expectedRevision||
+          (checked.journal.delegation?.revision??0)!==expectedDelegationRevision){
+        abort(fail('STALE_REVISION'));return;
+      }
+      readExtraPause(store,careerId,abort,error,raw=>{
+        if(raw===undefined||recoverM2ExtraPauseDraft(initial,checked.journal,checked.extra,raw)){
+          abort(fail('INVALID_EXTRA_PAUSE'));return;
+        }
+        const del=store.delete(extraPauseKey(careerId));
+        del.onerror=()=>error(fail(quota(del.error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));
+        success(true);
+      });
     });
   });
 }

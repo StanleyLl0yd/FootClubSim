@@ -65,6 +65,7 @@ function finalSnapshot() {
       '.season-fixtures li svg[role=img]').length,
     complete: Boolean(document.querySelector('.season-complete')),
     title: document.querySelector('.season-champion')?.textContent.trim()??null,
+    championClub:document.querySelector('.season-champion')?.dataset.championClub??null,
     report: {
       options:document.querySelectorAll('.season-match-centre select option').length,
       score:text(document.querySelector('.season-match-centre .season-preview-score')),
@@ -456,13 +457,25 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
         text.includes(players.get(event.source.playerId))),
       'Scorer name missing from match timeline');
   }
-  const managed=ranking.find(value=>value.row.id===clubId);
-  if(managed.position===1&&!managed.unresolved){
-    assert.ok(snapshot.title?.includes('чемпион'),'No resolved title celebration');
-  }else if(managed.position===1){
+  const leader=ranking[0];
+  if(leader.unresolved){
+    assert.equal(snapshot.championClub,null,'Unresolved final tie must not invent a champion');
     assert.ok(snapshot.title?.includes('Равенство лидеров'),
-      'Unresolved final tie must not invent a champion');
-  }else assert.equal(snapshot.title,null);
+      'Unresolved final tie must be visible to every club');
+  }else{
+    assert.equal(snapshot.championClub,leader.row.id,
+      'Final title must match the independently ranked archive');
+    assert.ok(snapshot.title?.includes(leader.row.name));
+    assert.ok(snapshot.title?.includes(leader.row.points+' очков'));
+    if(leader.row.id===clubId){
+      assert.ok(snapshot.title?.includes('чемпион'),'No resolved title celebration');
+      assert.ok(snapshot.title?.includes('Кубок ваш!'));
+    }else{
+      assert.ok(snapshot.title?.includes('Чемпион «Лиги приколов»:'),
+        'The winner must be visible even when the managed club loses');
+      assert.ok(!snapshot.title?.includes('Кубок ваш!'));
+    }
+  }
 }
 
 export async function exercisePlayableSeason({ evaluate, reload, download, importArchive, browser, readMemoryEvidence }) {
@@ -785,6 +798,18 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     'Unplayed fixtures must not offer a report');
   await selectClubView('league');
   if(personnelSeason)assert.match(await evaluate('document.querySelector("#club-league h3").textContent'),/Лига приколов/u);
+  const startingRanks=await run(()=>[...document.querySelectorAll('.season-columns .season-table tbody tr')]
+    .map(row=>({id:row.dataset.standingClub,prior:row.dataset.previousSeasonPosition,
+      place:row.cells[0].textContent.trim()})));
+  assert.equal(startingRanks.length,16);
+  if(fullPersonnelSeason){
+    const originalOrder=['lp-nadir','lp-zelenober','lp-ogkm','lp-vagon','lp-patriciy',
+      'lp-statika-m1','lp-izumrud','lp-spadov','lp-pacifica','lp-uprek',
+      'lp-statika-m2','lp-nizon','lp-korni-zapretov','lp-orendorf',
+      'lp-ognetushitel','lp-chuzhbina'];
+    assert.deepEqual(startingRanks,originalOrder.map((id,i)=>({
+      id,prior:String(i+1),place:String(i+1)})));
+  }else assert.ok(startingRanks.every(row=>row.prior===undefined&&row.place==='1–16*'));
   assert.equal(await run(()=>document.querySelector('#club-league').getClientRects().length>0&&
     document.querySelector('#club-calendar').closest('[hidden]')!==null),true);
   await selectClubView('home');

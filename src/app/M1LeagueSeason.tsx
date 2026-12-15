@@ -990,7 +990,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const continueLabel=halfTime?'Матч приостановлен':
     preview?'Результат ожидает подтверждения':
     advancing?'Рассчитываются матчи других клубов':
-    !next?(pendingExtra?.length?'Основной календарь завершён; места не определены':'Сезон завершён'):
+    !next?(!table||pendingExtra?.length?'Основной календарь завершён; места не определены':'Сезон завершён'):
     ownNextNow?'Подготовьтесь к матчу своего клуба':
     'Продолжите переход к следующему матчу';
   const continueCareer=()=>{
@@ -1924,7 +1924,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             onClick={()=>goToSection('calendar')}>Вернуться в календарь</button>
         </section>}
         {!next&&<p className="season-complete">
-          {pendingExtra?.length?'Все 240 результатов сохранены. Для окончательных мест требуется дополнительное соревнование.':
+          {!table?'Все 240 результатов сохранены; итоговые места не подтверждены.':
+            pendingExtra?.length?'Все 240 результатов сохранены. Для окончательных мест требуется дополнительное соревнование.':
             'Сезон завершён. Все 240 результатов находятся в локальном журнале.'}
         </p>}
         <section id="club-league" className="club-workspace-section club-view"
@@ -1964,6 +1965,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             <p className="subtle">Справка по игровому журналу, не подтверждение допуска
               и не решение дисциплинарного органа.</p>
           </section>}
+          {extraGate?.ok&&extraGate.placements!==null&&<p className="subtle">
+            В таблице сохранены очки, голы и матчи основного чемпионата;
+            дополнительные результаты определяют только места равных команд.</p>}
           {extraError?<p role="alert">Дополнительный этап не загружен: {extraError}</p>:
             extraGate&&!extraGate.ok?<p role="alert">Дополнительный этап недоступен: {extraGate.error}</p>:
             extraGate?.ok?<M2ExtraCompetitionStage career={career} regular={journal}

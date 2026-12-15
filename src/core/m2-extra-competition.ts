@@ -65,7 +65,7 @@ export function deriveM2ExtraCompetitionPlacements(
   plan:M2ExtraCompetitionPlan,entries:readonly M1V188Entry[],
 ):readonly M2ExtraPlacement[]|null{
   if(entries.length!==plan.fixtures.length)return null;
-  const points=new Map(plan.groups.flatMap(group=>group.clubIds.map(id=>[id,0] as const)));
+  const points=new Map<string,number>(plan.groups.flatMap(group=>group.clubIds.map(id=>[id,0] as const)));
   for(const [index,entry] of entries.entries()){
     const fixture=plan.fixtures[index];
     if(!fixture||entry.fixtureId!==fixture.id||entry.round!==fixture.round)return null;

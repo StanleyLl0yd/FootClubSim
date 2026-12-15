@@ -5,6 +5,7 @@ import {startM1V188LeagueJournal,validateM1V188LeagueJournal,
   type M1V188Request,type M2ExtraCompetitionJournal,type M2ExtraCompetitionGate}
   from '../core/m1-v188-league-source-journal.js';
 import {isStableId} from '../core/identifiers.js';
+import {M2_EXTRA_MAX_FIXTURES} from '../core/m2-extra-competition.js';
 import {sameCanonicalValue} from '../core/canonical-value.js';
 
 const DATABASE='footclubsim-m1-v188';
@@ -247,7 +248,7 @@ export async function commitM2PersistedExtraCompetitionMatch(
   managedXI:unknown=undefined,manager:unknown=[],coachingChoices:unknown=[],
 ):Promise<Extract<M2ExtraCompetitionGate,{ok:true}>>{
   if(!isStableId(careerId))throw fail('INVALID_ID');
-  if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>=120||
+  if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>=M2_EXTRA_MAX_FIXTURES||
       !Number.isSafeInteger(expectedDelegationRevision)||expectedDelegationRevision<0)
     throw fail('DOMAIN_REJECTED');
   const initial=await loadInitialCareer(careerId);

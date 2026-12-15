@@ -137,6 +137,9 @@ export function M2ExtraCompetitionStage(props:Props){
     <h4>Дополнительные матчи</h4>
     <p>Сыграно: {gate.journal.revision} из {gate.plan.fixtures.length}. Формат:
       один круг в каждой группе, даты и хозяева определены игровым организатором.</p>
+    {gate.journal.policyVersion===2&&<p>Этап {gate.phaseCount} из максимум трёх.
+      При повторном равенстве играют только оставшиеся равные команды;
+      уже определённые места не меняются.</p>}
     {next?<><p>Следующий матч: {label(next.homeClubId)} — {label(next.awayClubId)} ·
       {' '}{next.kickoff.slice(0,10)} 19:00 МСК</p>
       <ExtraMatchControls key={next.id} {...props} prematch={prematch} own={own}/>

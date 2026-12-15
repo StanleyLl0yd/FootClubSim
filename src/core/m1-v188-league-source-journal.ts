@@ -1,8 +1,10 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {deriveM2AutomaticDiscipline} from './m2-automatic-discipline.js';
 import {deriveM2PlayableStandings} from './m2-playable-standings.js';
-import {deriveM2ExtraCompetitionPlan,deriveM2ExtraCompetitionPlacements,
-  type M2ExtraCompetitionPlan,type M2ExtraPlacement} from './m2-extra-competition.js';
+import {deriveM2ExtraCompetitionPlan,deriveM2ExtraCompetitionProgress,
+  M2_EXTRA_COMPETITION_POLICY_VERSION,M2_EXTRA_MAX_FIXTURES,
+  type M2ExtraCompetitionPlan,type M2ExtraPlacement,type M2ExtraCompetitionProgress,
+  type M2ExtraCompetitionPolicy} from './m2-extra-competition.js';
 import {deriveM2OpponentTactics} from './m2-opponent-tactics.js';
 import {m2MatchdayPool} from './m2-matchday-selection.js';
 import {defaultM2Delegation,readM2Delegation,nextM2Delegation,
@@ -1308,17 +1310,17 @@ export function inspectM1V188LeagueCalendar(
 }
 
 
-/** Separate extra-stage contract. The 240-entry regular journal stays
- * immutable. Browser CAS/archive integration is not yet attached. */
+/** Separate extra-stage contract. The 240-entry regular journal stays immutable.
+ * Policy 1 archives preserve their original single-phase behavior. */
 export type M2ExtraCompetitionJournal=Readonly<{
-  schemaVersion:1;careerId:string;policyVersion:1;
+  schemaVersion:1;careerId:string;policyVersion:M2ExtraCompetitionPolicy;
   revision:number;entries:readonly M1V188Entry[];
 }>;
 export type M2ExtraCompetitionGate=
   | Readonly<{ok:false;error:'INVALID_REGULAR_SEASON'|'UNSUPPORTED_SOURCE'|
       'INVALID_EXTRA_JOURNAL'|'STALE_EXTRA_REVISION'|'EXTRA_COMPLETE'|M1V188Error}>
   | Readonly<{ok:true;plan:M2ExtraCompetitionPlan;journal:M2ExtraCompetitionJournal;
-      remainingFixtures:number;placements:readonly M2ExtraPlacement[]|null}>;
+      remainingFixtures:number;phaseCount:number;placements:readonly M2ExtraPlacement[]|null}>;
 
 /** Remove ordinary caution history and bans under Art.18.6. A later
  * queued red ban must start at the first extra fixture, not inherit a
@@ -1363,16 +1365,23 @@ function extraContext(initial:unknown,regular:unknown,stage:unknown){
   const dates=deriveM2FictionalFixtureDates(initial.catalog.clubs.map(c=>c.id),accepted.schedule);
   const lastDate=dates?.at(-1)?.kickoff;
   const table=deriveM2PlayableStandings(initial,accepted.schedule,accepted.journal);
-  const plan=lastDate?deriveM2ExtraCompetitionPlan(table,lastDate,initial.rngState):null;
-  if(!plan)return {ok:false,error:'INVALID_REGULAR_SEASON'} as const;
+  const firstPlan=lastDate?deriveM2ExtraCompetitionPlan(table,lastDate,initial.rngState):null;
+  if(!firstPlan)return {ok:false,error:'INVALID_REGULAR_SEASON'} as const;
   const raw=stage===undefined?{schemaVersion:1,careerId:initial.careerId,
-    policyVersion:1,revision:0,entries:[]}:copy(stage,MAX_BYTES);
+    policyVersion:M2_EXTRA_COMPETITION_POLICY_VERSION,revision:0,entries:[]}:copy(stage,MAX_BYTES);
   if(!rec(raw)||!exact(raw,['schemaVersion','careerId','policyVersion','revision','entries'])||
-      raw.schemaVersion!==1||raw.careerId!==initial.careerId||raw.policyVersion!==1||
+      raw.schemaVersion!==1||raw.careerId!==initial.careerId||
+      (raw.policyVersion!==1&&raw.policyVersion!==M2_EXTRA_COMPETITION_POLICY_VERSION)||
       !Number.isSafeInteger(raw.revision)||!Array.isArray(raw.entries)||
-      raw.entries.length!==raw.revision||raw.entries.length>plan.fixtures.length)
+      raw.entries.length!==raw.revision||raw.entries.length>M2_EXTRA_MAX_FIXTURES)
     return {ok:false,error:'INVALID_EXTRA_JOURNAL'} as const;
   const extra=raw as unknown as M2ExtraCompetitionJournal;
+  // Plan derivation from the candidate scores does not authenticate them.
+  // Every entry below must still pass full source replay before exposure.
+  const progress=deriveM2ExtraCompetitionProgress(firstPlan,extra.entries,
+    initial.rngState,extra.policyVersion);
+  if(!progress)return {ok:false,error:'INVALID_EXTRA_JOURNAL'} as const;
+  const {plan}=progress;
   // Match source accepts only the original Fixture fields, not display dates.
   const schedule=[...accepted.schedule,...plan.fixtures.map(f=>({
     id:f.id,round:f.round,homeClubId:f.homeClubId,awayClubId:f.awayClubId,
@@ -1400,20 +1409,21 @@ function extraContext(initial:unknown,regular:unknown,stage:unknown){
     if(!next)return {ok:false,error:'INVALID_EXTRA_JOURNAL'} as const;
     condition=next;prefix.push(entry);
   }
-  return {ok:true,initial,plan,extra,schedule,holds,condition,journal:{
+  return {ok:true,initial,firstPlan,progress,plan,extra,schedule,holds,condition,journal:{
     ...accepted.journal,revision:prefix.length,entries:prefix,
   }} as const;
 }
-function extraResult(plan:M2ExtraCompetitionPlan,journal:M2ExtraCompetitionJournal):
+function extraResult(progress:M2ExtraCompetitionProgress,journal:M2ExtraCompetitionJournal):
   M2ExtraCompetitionGate{
-  return {ok:true,plan,journal,remainingFixtures:plan.fixtures.length-journal.revision,
-    placements:deriveM2ExtraCompetitionPlacements(plan,journal.entries)};
+  return {ok:true,plan:progress.plan,journal,
+    remainingFixtures:progress.plan.fixtures.length-journal.revision,
+    phaseCount:progress.phaseCount,placements:progress.placements};
 }
 export function inspectM2ExtraCompetition(
   initial:unknown,regular:unknown,stage:unknown=undefined,
 ):M2ExtraCompetitionGate{
   const context=extraContext(initial,regular,stage);
-  return context.ok?extraResult(context.plan,context.extra):context;
+  return context.ok?extraResult(context.progress,context.extra):context;
 }
 
 
@@ -1468,5 +1478,7 @@ export function playM2ExtraCompetitionMatch(initial:unknown,regular:unknown,
   const next:M2ExtraCompetitionJournal={...context.extra,
     revision:context.extra.revision+1,entries:[...context.extra.entries,entry]};
   if(JSON.stringify(next).length>MAX_BYTES)return {ok:false,error:'JOURNAL_SIZE_LIMIT'};
-  return extraResult(context.plan,next);
+  const progress=deriveM2ExtraCompetitionProgress(context.firstPlan,next.entries,
+    context.initial.rngState,next.policyVersion);
+  return progress?extraResult(progress,next):{ok:false,error:'SOURCE_MISMATCH'};
 }

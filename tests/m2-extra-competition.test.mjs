@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deriveM2ExtraCompetitionPlan,deriveM2ExtraCompetitionPlacements,applyM2ExtraCompetitionPlacements}
+import {deriveM2ExtraCompetitionPlan,deriveM2ExtraCompetitionPlacements,applyM2ExtraCompetitionPlacements,
+  deriveM2ExtraCompetitionProgress,M2_EXTRA_MAX_FIXTURES}
   from '../dist/core/m2-extra-competition.js';
 import {createLigaPrikolovFullPersonnelCatalog}
   from '../dist/app/ligaPrikolovPersonnelPreviewCatalog.js';
@@ -91,4 +92,54 @@ test('only completed extra placements overlay the original tied rank group',()=>
   assert.equal(JSON.stringify(table),before);
   assert.equal(applyM2ExtraCompetitionPlacements(table,[placement[0]]),null);
   assert.equal(applyM2ExtraCompetitionPlacements(table,[{...placement[0],clubIds:[ids[3]]},placement[1]]),null);
+});
+
+
+function resultFor(f,home=1,away=1){
+  return {fixtureId:f.id,round:f.round,result:{report:{home:{goals:home},away:{goals:away}}}};
+}
+test('policy 2 schedules a new match only for unresolved clubs after a real scored phase; v1 remains final',()=>{
+  const table=rows([2,2,...Array(12).fill(1)]);
+  const first=deriveM2ExtraCompetitionPlan(table,last,42);
+  const a=first.fixtures[0],b=first.fixtures[1];
+  const played=[resultFor(a),resultFor(b,2,0)];
+  const old=deriveM2ExtraCompetitionProgress(first,played,42,1);
+  assert.equal(old.plan.fixtures.length,2);
+  assert.equal(old.placements[0].unresolved,true);
+  const repeat=deriveM2ExtraCompetitionProgress(first,played,42,2);
+  assert.equal(repeat.phaseCount,2);
+  assert.equal(repeat.plan.fixtures.length,3);
+  assert.deepEqual(repeat.plan.fixtures.slice(0,2),first.fixtures);
+  const next=repeat.plan.fixtures[2];
+  assert.ok(next.id.startsWith('m2-extra-p2-'));
+  assert.deepEqual([next.homeClubId,next.awayClubId].sort(),[a.homeClubId,a.awayClubId].sort());
+  assert.equal(next.round,32);
+  assert.ok(Date.parse(next.kickoff)-Date.parse(a.kickoff)>=72*3600000);
+  assert.deepEqual(repeat.placements,old.placements);
+  const final=deriveM2ExtraCompetitionProgress(first,[...played,resultFor(next,3,1)],42,2);
+  assert.equal(final.plan.fixtures.length,3);
+  assert.equal(final.placements.every(tier=>!tier.unresolved),true);
+  assert.deepEqual(final.placements.slice(2),old.placements.slice(1));
+  assert.equal(applyM2ExtraCompetitionPlacements(table,final.placements).length,16);
+  assert.equal(deriveM2ExtraCompetitionProgress(first,[...played,resultFor(next)],42,1),null);
+  assert.equal(deriveM2ExtraCompetitionProgress(first,[...played,resultFor(a)],42,2),null);
+});
+test('policy 2 bounds all-draw continuation, keeps fixtures unique and never fabricates places',()=>{
+  const first=deriveM2ExtraCompetitionPlan(rows([16]),last,42);
+  let entries=[];
+  for(let phase=1;phase<=3;phase++){
+    const progress=deriveM2ExtraCompetitionProgress(first,entries,42,2);
+    assert.equal(progress.phaseCount,phase);
+    assert.equal(progress.plan.fixtures.length,phase*120);
+    const scheduled=progress.plan.fixtures.slice(entries.length);
+    entries=[...entries,...scheduled.map(f=>resultFor(f,0,0))];
+  }
+  const done=deriveM2ExtraCompetitionProgress(first,entries,42,2);
+  assert.equal(done.plan.fixtures.length,M2_EXTRA_MAX_FIXTURES);
+  assert.equal(new Set(done.plan.fixtures.map(f=>f.id)).size,M2_EXTRA_MAX_FIXTURES);
+  assert.equal(done.placements.length,1);
+  assert.equal(done.placements[0].unresolved,true);
+  assert.equal(deriveM2ExtraCompetitionProgress(first,[...entries,resultFor(first.fixtures[0])],42,2),null);
+  const invalid=entries.slice(0,120);invalid[119]={...invalid[119],result:null};
+  assert.equal(deriveM2ExtraCompetitionProgress(first,invalid,42,2),null);
 });

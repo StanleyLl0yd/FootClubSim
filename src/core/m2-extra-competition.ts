@@ -121,6 +121,7 @@ export function deriveM2ExtraCompetitionProgress(
   let phase=first,offset=0,phaseCount=1;
   let fixtures=[...first.fixtures];
   let placements:readonly M2ExtraPlacement[]|null=null;
+  const resolved:M2ExtraPlacement[]=[];
   for(;;){
     const end=offset+phase.fixtures.length;
     const played=entries.slice(offset,end);
@@ -132,8 +133,8 @@ export function deriveM2ExtraCompetitionProgress(
     if(entries.length<end)return result();
     const ranked=deriveM2ExtraCompetitionPlacements(phase,played);
     if(!ranked)return null;
-    placements=[...(placements??[]).filter(tier=>!tier.unresolved),...ranked]
-      .sort((a,b)=>a.position-b.position);
+    placements=[...resolved,...ranked].sort((a,b)=>a.position-b.position);
+    resolved.push(...ranked.filter(tier=>!tier.unresolved));
     const unresolved=ranked.filter(tier=>tier.unresolved);
     if(policyVersion===1||phaseCount>=M2_EXTRA_MAX_PHASES||unresolved.length===0)
       return entries.length===end?result():null;

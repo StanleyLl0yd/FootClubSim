@@ -1,7 +1,7 @@
 import type {Fixture} from './fixtures.js';
 import type {M1V188Entry} from './m1-v188-league-source-journal.js';
 import {deriveM1FixtureSeed} from './m1-fixture-seed.js';
-import {deriveM2ExtraCompetitionGroups,type M2PlayableStanding,
+import {deriveM2ExtraCompetitionGroups,m2StandingZone,type M2PlayableStanding,
   type M2ExtraCompetitionGroup} from './m2-playable-standings.js';
 
 export const M2_EXTRA_COMPETITION_POLICY_VERSION=1 as const;
@@ -89,4 +89,39 @@ export function deriveM2ExtraCompetitionPlacements(
     }
   }
   return placements;
+}
+
+
+/** Overlay only complete, verified extra-stage placements. Ordinary
+ * played/goals/points remain the regular-season sporting totals. */
+export function applyM2ExtraCompetitionPlacements(
+  rows:readonly M2PlayableStanding[]|null,placements:readonly M2ExtraPlacement[]|null,
+):readonly M2PlayableStanding[]|null{
+  if(!rows||placements===null)return rows;
+  const groups=deriveM2ExtraCompetitionGroups(rows);
+  if(!groups)return null;
+  const assigned=new Map<string,M2ExtraPlacement>();
+  for(const group of groups){
+    const members=new Set(group.clubIds);
+    const tiers=placements.filter(tier=>tier.position>=group.position&&tier.position<=group.positionEnd);
+    let next=group.position;
+    for(const tier of tiers){
+      if(tier.position!==next||tier.positionEnd!==next+tier.clubIds.length-1||
+          tier.positionEnd>group.positionEnd||tier.clubIds.length===0||
+          tier.unresolved!==(tier.clubIds.length>1))return null;
+      for(const id of tier.clubIds){
+        if(!members.delete(id)||assigned.has(id))return null;
+        assigned.set(id,tier);
+      }
+      next=tier.positionEnd+1;
+    }
+    if(members.size!==0||next!==group.positionEnd+1)return null;
+  }
+  if(placements.reduce((n,tier)=>n+tier.clubIds.length,0)!==assigned.size)return null;
+  return rows.map(row=>{
+    const tier=assigned.get(row.clubId);
+    return tier?{...row,position:tier.position,positionEnd:tier.positionEnd,
+      zone:m2StandingZone(tier.position,tier.positionEnd),
+      unresolved:tier.unresolved?'EXTRA_MATCH_REQUIRED' as const:null}:row;
+  }).sort((a,b)=>a.position-b.position);
 }

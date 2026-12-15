@@ -15,6 +15,8 @@ import {deriveM2OpponentHistory} from '../core/m2-opponent-history.js';
 import {deriveM2OpponentSquad} from '../core/m2-opponent-squad.js';
 import {M2OpponentSquad} from './M2OpponentSquad.js';
 import {M2FixtureDateLabel} from './M2FixtureDateLabel.js';
+import {M2ExtraCompetitionStage} from './M2ExtraCompetitionStage.js';
+import {applyM2ExtraCompetitionPlacements} from '../core/m2-extra-competition.js';
 import {M2_PERSONNEL_PREVIEW_PACK_ID} from '../core/m2-nadir-personnel.js';
 import {M1MatchReport} from './M1MatchReport.js';
 import {LigaClubLabel} from './LigaClubLabel.js';
@@ -41,6 +43,7 @@ import {planM1V188NextOwnMatch,resolveM1V188CalendarPolicy}
   from '../core/m1-v188-season-navigation.js';
 import type {M1PrematchInput} from '../core/m1-clock.js';
 import {inspectM1V188FictionalHolds,inspectM1V188LeagueCalendar,prepareM1V188LeagueMatch,inspectM2StaffPrematch,
+  inspectM2ExtraCompetition,type M2ExtraCompetitionGate,
   type M1V188Journal,type M1V188Proposal,type M1V188ManagedXI}
   from '../core/m1-v188-league-source-journal.js';
 import type {M1V105Run} from '../core/m1-v105-special-goal-chronology.js';
@@ -57,6 +60,7 @@ import {CareerStorageError,loadInitialCareer,saveNewInitialCareer}
   from '../browser/initial-career-store.js';
 import {createM1V188PersistedLeague,loadM1V188PersistedLeague,
   commitM1V188PersistedLeagueMatch,changeM2PersistedLeagueDelegation,
+  loadM1V188PersistedCareer,
   M1V188StorageError}
   from '../browser/m1-v188-league-store.js';
 
@@ -185,11 +189,37 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     calendar.internalFictionalPostponements:[]);
   const clubs=useMemo(()=>new Map(
     career.catalog.clubs.map(club=>[club.id,club.displayName])),[career]);
-  const table=useMemo(()=>journal?
+  const regularTable=useMemo(()=>journal?
     deriveM2PlayableStandings(career,fixtures,journal):null,
   [career,fixtures,journal]);
+  const extraGroups=journal?.revision===240?deriveM2ExtraCompetitionGroups(regularTable):null;
+  const needsExtra=Boolean(extraGroups?.length);
+  const [extraState,setExtraState]=useState<Readonly<{
+    regular:M1V188Journal;gate:M2ExtraCompetitionGate|null;error?:string;
+  }>|null>(null);
+  const [extraReload,setExtraReload]=useState(0);
+  const extraGate=extraState?.regular===journal?extraState.gate:null;
+  const extraError=extraState?.regular===journal?extraState.error:undefined;
+  useEffect(()=>{
+    if(!journal||journal.revision!==240||!needsExtra)return;
+    let active=true;
+    void loadM1V188PersistedCareer(career.careerId).then(saved=>{
+      if(!active)return;
+      if(!sameCanonicalValue(saved.journal,journal)){
+        setExtraState({regular:journal,gate:null,error:'Основной журнал изменился. Откройте сезон заново.'});
+        return;
+      }
+      setExtraState({regular:journal,gate:inspectM2ExtraCompetition(career,journal,saved.extra)});
+    }).catch(error=>{
+      if(active)setExtraState({regular:journal,gate:null,error:errorText(error)});
+    });
+    return ()=>{active=false;};
+  },[career,journal,needsExtra,extraReload]);
+  const table=useMemo(()=>extraGate?.ok&&extraGate.placements!==null?
+    applyM2ExtraCompetitionPlacements(regularTable,extraGate.placements):regularTable,
+  [regularTable,extraGate]);
+  const pendingExtra=journal?.revision===240?deriveM2ExtraCompetitionGroups(table):null;
   const podium=journal?.revision===240?deriveM2FinalPodium(table):null;
-  const extraGroups=journal?.revision===240?deriveM2ExtraCompetitionGroups(table):null;
   const ownExtra=extraGroups?.some(group=>group.clubIds.includes(career.selectedClubId))??false;
   const scorers=useMemo(()=>journal?
     deriveM1V188ScorerStandings(career,fixtures,journal.entries):null,
@@ -960,7 +990,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const continueLabel=halfTime?'Матч приостановлен':
     preview?'Результат ожидает подтверждения':
     advancing?'Рассчитываются матчи других клубов':
-    !next?(extraGroups?.length?'Основной календарь завершён; места не определены':'Сезон завершён'):
+    !next?(pendingExtra?.length?'Основной календарь завершён; места не определены':'Сезон завершён'):
     ownNextNow?'Подготовьтесь к матчу своего клуба':
     'Продолжите переход к следующему матчу';
   const continueCareer=()=>{
@@ -1894,7 +1924,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             onClick={()=>goToSection('calendar')}>Вернуться в календарь</button>
         </section>}
         {!next&&<p className="season-complete">
-          {extraGroups?.length?'Все 240 результатов сохранены. Для окончательных мест требуется дополнительное соревнование.':
+          {pendingExtra?.length?'Все 240 результатов сохранены. Для окончательных мест требуется дополнительное соревнование.':
             'Сезон завершён. Все 240 результатов находятся в локальном журнале.'}
         </p>}
         <section id="club-league" className="club-workspace-section club-view"
@@ -1906,7 +1936,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           aria-label="Дополнительное соревнование" data-extra-competition="true">
           <h3>Дополнительное соревнование</h3>
           <p>Основной календарь завершён. По п. 18.5 для следующих мест
-            необходим дополнительный матч или турнир. Формат и даты пока не назначены.</p>
+            предусмотрено отдельное соревнование.</p>
           {extraGroups.map(group=><div key={group.position}
             data-extra-competition-group={group.position} data-extra-position-end={group.positionEnd}>
             <strong>Места {group.position}–{group.positionEnd}</strong>
@@ -1914,7 +1944,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               <LigaClubLabel clubId={id} name={clubs.get(id)??id}/>
               {id===career.selectedClubId?' · Ваш клуб':''}</li>)}</ul>
           </div>)}
-          {ownExtra&&<section aria-label="Ограничения вашего состава">
+          {ownExtra&&(!extraGate?.ok||extraGate.journal.revision===0)&&<section aria-label="Ограничения вашего состава">
             <h4>Подготовка вашего состава</h4>
             <p>По п. 18.6 автоматические дисквалификации за накопленные предупреждения
               не переносятся на дополнительное соревнование. Другие неотбытые
@@ -1934,6 +1964,16 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             <p className="subtle">Справка по игровому журналу, не подтверждение допуска
               и не решение дисциплинарного органа.</p>
           </section>}
+          {extraError?<p role="alert">Дополнительный этап не загружен: {extraError}</p>:
+            extraGate&&!extraGate.ok?<p role="alert">Дополнительный этап недоступен: {extraGate.error}</p>:
+            extraGate?.ok?<M2ExtraCompetitionStage career={career} regular={journal}
+              gate={extraGate} disabled={disabled||busy||advancing}
+              onSaved={gate=>setExtraState({regular:journal,gate})}
+              onReload={()=>setExtraReload(value=>value+1)}/>:
+              <p role="status">Проверяется сохранение дополнительного этапа.</p>}
+          {extraError&&<button type="button" className="secondary-button"
+            disabled={disabled||busy} onClick={()=>setExtraReload(value=>value+1)}>
+            Повторить проверку</button>}
         </section>}
         <div className="season-columns">
           <div>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deriveM2ExtraCompetitionPlan,deriveM2ExtraCompetitionPlacements}
+import {deriveM2ExtraCompetitionPlan,deriveM2ExtraCompetitionPlacements,applyM2ExtraCompetitionPlacements}
   from '../dist/core/m2-extra-competition.js';
 import {createLigaPrikolovFullPersonnelCatalog}
   from '../dist/app/ligaPrikolovPersonnelPreviewCatalog.js';
@@ -71,4 +71,24 @@ test('extra stage refuses an incomplete genuine career and never changes its jou
   assert.deepEqual(inspectM2ExtraCompetition(initial,start.journal),{ok:false,error:'INVALID_REGULAR_SEASON'});
   assert.deepEqual(playM2ExtraCompetitionMatch(initial,start.journal,undefined,0),{ok:false,error:'INVALID_REGULAR_SEASON'});
   assert.equal(JSON.stringify(start.journal),before);
+});
+
+
+test('only completed extra placements overlay the original tied rank group',()=>{
+  const table=rows([2,...Array(14).fill(1)]).map(row=>({...row,points:55}));
+  const plan=deriveM2ExtraCompetitionPlan(table,last,42);
+  const f=plan.fixtures[0];
+  const before=JSON.stringify(table);
+  const placement=deriveM2ExtraCompetitionPlacements(plan,[{
+    fixtureId:f.id,round:f.round,result:{report:{home:{goals:0},away:{goals:1}}},
+  }]);
+  assert.equal(applyM2ExtraCompetitionPlacements(table,null),table);
+  const final=applyM2ExtraCompetitionPlacements(table,placement);
+  assert.equal(final[0].clubId,f.awayClubId);
+  assert.equal(final[0].unresolved,null);
+  assert.equal(final[1].clubId,f.homeClubId);
+  assert.ok(final.every(row=>row.points===55));
+  assert.equal(JSON.stringify(table),before);
+  assert.equal(applyM2ExtraCompetitionPlacements(table,[placement[0]]),null);
+  assert.equal(applyM2ExtraCompetitionPlacements(table,[{...placement[0],clubIds:[ids[3]]},placement[1]]),null);
 });

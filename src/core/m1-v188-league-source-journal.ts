@@ -1,5 +1,8 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {deriveM2AutomaticDiscipline} from './m2-automatic-discipline.js';
+import {deriveM2PlayableStandings} from './m2-playable-standings.js';
+import {deriveM2ExtraCompetitionPlan,deriveM2ExtraCompetitionPlacements,
+  type M2ExtraCompetitionPlan,type M2ExtraPlacement} from './m2-extra-competition.js';
 import {deriveM2OpponentTactics} from './m2-opponent-tactics.js';
 import {m2MatchdayPool} from './m2-matchday-selection.js';
 import {defaultM2Delegation,readM2Delegation,nextM2Delegation,
@@ -951,8 +954,20 @@ export function prepareM1V188LeagueMatch(
     medicalPolicyVersion===4||previous===4?4:
     medicalPolicyVersion===3||previous===3?3:
     medicalPolicyVersion===2||previous===2?2:undefined;
-  const medicalSource=effective!==undefined;
   const schedule=calendar(initial,effectiveCalendar);
+  return prepareForSchedule(initial,accepted,schedule,manager,managedXI,
+    coachingChoices,discipline,opponentTactics,effectiveCalendar,
+    specialGoalSourceVersion,effective);
+}
+
+/** Shared canonical source generation for the regular and extra competition. */
+function prepareForSchedule(initial:InitialCareerSave,
+  accepted:NonNullable<ReturnType<typeof read>>,schedule:readonly Fixture[],
+  manager:unknown,managedXI:unknown,coachingChoices:unknown,
+  discipline:3|undefined,opponentTactics:1|undefined,effectiveCalendar:2|undefined,
+  specialGoalSourceVersion:1|2|undefined,effective:2|3|4|5|6|7|8|undefined,
+):M1V188Proposal|null{
+  const medicalSource=effective!==undefined;
   const index=accepted.journal.revision,f=schedule[index];
   if(!f)return null;
   const managerCommandsForFixture=managerCommands(manager,f,
@@ -1027,9 +1042,56 @@ export function prepareM1V188LeagueMatch(
         generated.autonomousHeadTrauma??[]}: {})},
     ...(medicalSource?{sourceLaw5Evidence:generated.law5Evidence}:{}),
     externalMedicalAuthorityAuthenticated:false,
-    remainingFixtures:LIMIT-index-1,
+    remainingFixtures:schedule.length-index-1,
     selectedClubFixture:belongs(f,initial.selectedClubId)};
 }
+/** Caller must already have validated the request shape or generated it locally. */
+function entryFromRequest(raw:Record<string,unknown>,f:Fixture):M1V188Entry{
+  const {catalog:_catalog,...prematch}=raw.prematch as Record<string,unknown>;
+  void _catalog;
+  return {fixtureId:f.id,round:f.round,
+    commandId:raw.commandId as string,source:{prematch,policy:raw.policy,
+      ...(Object.hasOwn(raw,'managedXI')?{
+        managedXI:raw.managedXI as M1V188ManagedXI}:{}),
+      plannedCommands:raw.plannedCommands as unknown[],
+      checkpointMedical:raw.checkpointMedical as unknown[],
+      disciplinePolicyVersion:raw.disciplinePolicyVersion===3?3:2,
+      ...(raw.opponentTacticsVersion===1?{opponentTacticsVersion:1 as const}:{}),
+      ...(raw.inMatchOrdersVersion===1?
+        {inMatchOrdersVersion:1 as const}:{}),
+      ...(raw.fixtureCalendarPolicyVersion===2?
+        {fixtureCalendarPolicyVersion:2 as const}:{}),
+      ...(raw.conditionPolicyVersion===2?
+        {conditionPolicyVersion:2 as const}:
+        raw.conditionPolicyVersion===1?
+          {conditionPolicyVersion:1 as const}:{}),
+      ...(raw.specialGoalSourceVersion===1?
+        {specialGoalSourceVersion:1 as const}:
+        raw.specialGoalSourceVersion===2?
+          {specialGoalSourceVersion:2 as const}:{}),
+      ...(raw.medicalPolicyVersion===2?{medicalPolicyVersion:2 as const}:
+        raw.medicalPolicyVersion===3?{medicalPolicyVersion:3 as const}:
+        raw.medicalPolicyVersion===4?{medicalPolicyVersion:4 as const}:
+        raw.medicalPolicyVersion===5?{medicalPolicyVersion:5 as const}:
+        raw.medicalPolicyVersion===6?{medicalPolicyVersion:6 as const}:
+        raw.medicalPolicyVersion===7?{medicalPolicyVersion:7 as const}:
+        raw.medicalPolicyVersion===8?{medicalPolicyVersion:8 as const}:{}),
+      ...(raw.medicalPolicyVersion===5||raw.medicalPolicyVersion===6||
+        raw.medicalPolicyVersion===7||raw.medicalPolicyVersion===8?{
+        autonomousMedicalOrigin:raw.autonomousMedicalOrigin as
+          M1V35IndependentCollisionWitness[]}: {}),
+      ...(raw.medicalPolicyVersion===6||raw.medicalPolicyVersion===7||
+        raw.medicalPolicyVersion===8?{
+        intraphaseMedical:raw.intraphaseMedical as unknown[]}: {}),
+      ...(raw.medicalPolicyVersion===7||raw.medicalPolicyVersion===8?{
+        autonomousKeeperInjuryOrigin:
+          raw.autonomousKeeperInjuryOrigin as unknown[]}: {}),
+      ...(raw.medicalPolicyVersion===8?{
+        autonomousHeadTraumaOrigin:
+          raw.autonomousHeadTraumaOrigin as M1V37HeadTraumaWitness[]}: {})},
+    result:raw.result as Good};
+}
+
 export function applyM1V188LeagueMatch(
   initial:unknown,value:unknown,request:unknown,
   externalDiscipline:unknown=undefined,
@@ -1146,49 +1208,7 @@ export function applyM1V188LeagueMatch(
   if(belongs(f,initial.selectedClubId)&&authority?
       !sameCanonicalValue(recorded,authority):recorded!==undefined)
     return fail('STALE_REVISION');
-  const {catalog:_catalog,...prematch}=raw.prematch;
-  void _catalog;
-  const entry:M1V188Entry={fixtureId:f.id,round:f.round,
-    commandId:raw.commandId,source:{prematch,policy:raw.policy,
-      ...(Object.hasOwn(raw,'managedXI')?{
-        managedXI:raw.managedXI as M1V188ManagedXI}:{}),
-      plannedCommands:raw.plannedCommands,
-      checkpointMedical:raw.checkpointMedical,
-      disciplinePolicyVersion:raw.disciplinePolicyVersion===3?3:2,
-      ...(raw.opponentTacticsVersion===1?{opponentTacticsVersion:1 as const}:{}),
-      ...(raw.inMatchOrdersVersion===1?
-        {inMatchOrdersVersion:1 as const}:{}),
-      ...(raw.fixtureCalendarPolicyVersion===2?
-        {fixtureCalendarPolicyVersion:2 as const}:{}),
-      ...(raw.conditionPolicyVersion===2?
-        {conditionPolicyVersion:2 as const}:
-        raw.conditionPolicyVersion===1?
-          {conditionPolicyVersion:1 as const}:{}),
-      ...(raw.specialGoalSourceVersion===1?
-        {specialGoalSourceVersion:1 as const}:
-        raw.specialGoalSourceVersion===2?
-          {specialGoalSourceVersion:2 as const}:{}),
-      ...(raw.medicalPolicyVersion===2?{medicalPolicyVersion:2 as const}:
-        raw.medicalPolicyVersion===3?{medicalPolicyVersion:3 as const}:
-        raw.medicalPolicyVersion===4?{medicalPolicyVersion:4 as const}:
-        raw.medicalPolicyVersion===5?{medicalPolicyVersion:5 as const}:
-        raw.medicalPolicyVersion===6?{medicalPolicyVersion:6 as const}:
-        raw.medicalPolicyVersion===7?{medicalPolicyVersion:7 as const}:
-        raw.medicalPolicyVersion===8?{medicalPolicyVersion:8 as const}:{}),
-      ...(raw.medicalPolicyVersion===5||raw.medicalPolicyVersion===6||
-        raw.medicalPolicyVersion===7||raw.medicalPolicyVersion===8?{
-        autonomousMedicalOrigin:raw.autonomousMedicalOrigin as
-          M1V35IndependentCollisionWitness[]}: {}),
-      ...(raw.medicalPolicyVersion===6||raw.medicalPolicyVersion===7||
-        raw.medicalPolicyVersion===8?{
-        intraphaseMedical:raw.intraphaseMedical as unknown[]}: {}),
-      ...(raw.medicalPolicyVersion===7||raw.medicalPolicyVersion===8?{
-        autonomousKeeperInjuryOrigin:
-          raw.autonomousKeeperInjuryOrigin as unknown[]}: {}),
-      ...(raw.medicalPolicyVersion===8?{
-        autonomousHeadTraumaOrigin:
-          raw.autonomousHeadTraumaOrigin as M1V37HeadTraumaWitness[]}: {})},
-    result:raw.result as Good};
+  const entry=entryFromRequest(raw,f);
   const holds=[...accepted.holds];
   // New commits cannot claim the legacy shot/referee authority.
   if(!verifyEntry(initial,entry,f,n,holds,
@@ -1285,4 +1305,142 @@ export function inspectM1V188LeagueCalendar(
     internalFictionalPostponements:version===2?
       [original[0]!.id,original[120]!.id]:[],
     externalLeagueReschedulingAuthenticated:false};
+}
+
+
+/** Separate extra-stage contract. The 240-entry regular journal stays
+ * immutable. Browser CAS/archive integration is not yet attached. */
+export type M2ExtraCompetitionJournal=Readonly<{
+  schemaVersion:1;careerId:string;policyVersion:1;
+  revision:number;entries:readonly M1V188Entry[];
+}>;
+export type M2ExtraCompetitionGate=
+  | Readonly<{ok:false;error:'INVALID_REGULAR_SEASON'|'UNSUPPORTED_SOURCE'|
+      'INVALID_EXTRA_JOURNAL'|'STALE_EXTRA_REVISION'|'EXTRA_COMPLETE'|M1V188Error}>
+  | Readonly<{ok:true;plan:M2ExtraCompetitionPlan;journal:M2ExtraCompetitionJournal;
+      remainingFixtures:number;placements:readonly M2ExtraPlacement[]|null}>;
+
+/** Remove ordinary caution history and bans under Art.18.6. A later
+ * queued red ban must start at the first extra fixture, not inherit a
+ * gap created by dropping an earlier accumulated-caution ban. */
+function extraInitialHolds(holds:readonly Hold[],schedule:readonly Fixture[]):Hold[]{
+  const retained:Hold[]=[];
+  const queued=new Map<string,number>();
+  for(const h of holds){
+    if(h.reason==='simple-caution-history'||h.reason==='four-cautions')continue;
+    const completed=schedule.filter(f=>belongs(f,h.clubId)).length;
+    if(h.serveAfterOwnFixtures===undefined){
+      const passed=schedule.slice(h.sourceIndex+1).filter(f=>belongs(f,h.clubId)).length;
+      if(h.missedGames===null||passed<h.missedGames)retained.push({...h});
+      continue;
+    }
+    const remaining=h.missedGames===null?null:
+      h.missedGames-Math.max(0,completed-h.serveAfterOwnFixtures);
+    if(remaining===null||remaining<=0)continue;
+    const key=JSON.stringify([h.clubId,h.playerId]);
+    const start=queued.get(key)??completed;
+    retained.push({...h,missedGames:remaining,serveAfterOwnFixtures:start});
+    queued.set(key,start+remaining);
+  }
+  return retained;
+}
+function extraContext(initial:unknown,regular:unknown,stage:unknown){
+  if(!validInitial(initial))return {ok:false,error:'INVALID_REGULAR_SEASON'} as const;
+  const accepted=read(initial,regular);
+  if(!accepted||accepted.journal.revision!==LIMIT)
+    return {ok:false,error:'INVALID_REGULAR_SEASON'} as const;
+  const first=accepted.journal.entries[0]!,last=accepted.journal.entries.at(-1)!;
+  // Policy 1 targets the current v4 default. Never silently upgrade
+  // an old season's medical, tactical, discipline or source contract.
+  if(initial.basePackId!==M2_PERSONNEL_PREVIEW_PACK_ID||
+      initial.basePackVersion!==M2_FULL_LEAGUE_PACK_VERSION||
+      accepted.journal.disciplinePolicyVersion!==3||
+      accepted.journal.opponentTacticsVersion!==1||
+      first.source.fixtureCalendarPolicyVersion!==2||
+      first.source.specialGoalSourceVersion!==2||
+      last.source.medicalPolicyVersion!==5||last.source.conditionPolicyVersion!==2)
+    return {ok:false,error:'UNSUPPORTED_SOURCE'} as const;
+  const dates=deriveM2FictionalFixtureDates(initial.catalog.clubs.map(c=>c.id),accepted.schedule);
+  const lastDate=dates?.at(-1)?.kickoff;
+  const table=deriveM2PlayableStandings(initial,accepted.schedule,accepted.journal);
+  const plan=lastDate?deriveM2ExtraCompetitionPlan(table,lastDate,initial.rngState):null;
+  if(!plan)return {ok:false,error:'INVALID_REGULAR_SEASON'} as const;
+  const raw=stage===undefined?{schemaVersion:1,careerId:initial.careerId,
+    policyVersion:1,revision:0,entries:[]}:copy(stage,MAX_BYTES);
+  if(!rec(raw)||!exact(raw,['schemaVersion','careerId','policyVersion','revision','entries'])||
+      raw.schemaVersion!==1||raw.careerId!==initial.careerId||raw.policyVersion!==1||
+      !Number.isSafeInteger(raw.revision)||!Array.isArray(raw.entries)||
+      raw.entries.length!==raw.revision||raw.entries.length>plan.fixtures.length)
+    return {ok:false,error:'INVALID_EXTRA_JOURNAL'} as const;
+  const extra=raw as unknown as M2ExtraCompetitionJournal;
+  // Match source accepts only the original Fixture fields, not display dates.
+  const schedule=[...accepted.schedule,...plan.fixtures.map(f=>({
+    id:f.id,round:f.round,homeClubId:f.homeClubId,awayClubId:f.awayClubId,
+  }))];
+  const holds=extraInitialHolds(accepted.holds,accepted.schedule);
+  let condition=accepted.condition;
+  const prefix=[...accepted.journal.entries];
+  for(const [index,entry] of extra.entries.entries()){
+    const f=schedule[LIMIT+index]!;
+    if(!rec(entry)||!rec(entry.source)||copy(entry,MAX_REQUEST)===null||
+        entry.source.disciplinePolicyVersion!==3||
+        entry.source.opponentTacticsVersion!==1||
+        entry.source.conditionPolicyVersion!==2||
+        entry.source.fixtureCalendarPolicyVersion!==2||
+        entry.source.medicalPolicyVersion!==5||
+        entry.source.specialGoalSourceVersion!==2)
+      return {ok:false,error:'INVALID_EXTRA_JOURNAL'} as const;
+    const authority=entry.source.managedXI?.authority;
+    if(belongs(f,initial.selectedClubId)?
+      !sameCanonicalValue(authority,accepted.journal.delegation):authority!==undefined)
+      return {ok:false,error:'INVALID_EXTRA_JOURNAL'} as const;
+    if(!verifyEntry(initial,entry,f,LIMIT+index,holds,schedule,condition,prefix,false))
+      return {ok:false,error:'INVALID_EXTRA_JOURNAL'} as const;
+    const next=advanceM1V188Condition(initial,condition,entry);
+    if(!next)return {ok:false,error:'INVALID_EXTRA_JOURNAL'} as const;
+    condition=next;prefix.push(entry);
+  }
+  return {ok:true,initial,plan,extra,schedule,holds,condition,journal:{
+    ...accepted.journal,revision:prefix.length,entries:prefix,
+  }} as const;
+}
+function extraResult(plan:M2ExtraCompetitionPlan,journal:M2ExtraCompetitionJournal):
+  M2ExtraCompetitionGate{
+  return {ok:true,plan,journal,remainingFixtures:plan.fixtures.length-journal.revision,
+    placements:deriveM2ExtraCompetitionPlacements(plan,journal.entries)};
+}
+export function inspectM2ExtraCompetition(
+  initial:unknown,regular:unknown,stage:unknown=undefined,
+):M2ExtraCompetitionGate{
+  const context=extraContext(initial,regular,stage);
+  return context.ok?extraResult(context.plan,context.extra):context;
+}
+
+/** One source-replayed game transaction. Accept manager choices, not a
+ * submitted score. No browser write occurs here; the caller must commit
+ * the resulting stage through a separate CAS and archive contract. */
+export function playM2ExtraCompetitionMatch(initial:unknown,regular:unknown,
+  stage:unknown,expectedRevision:unknown,managedXI:unknown=undefined,
+  manager:unknown=[],coachingChoices:unknown=[],
+):M2ExtraCompetitionGate{
+  const context=extraContext(initial,regular,stage);
+  if(!context.ok)return context;
+  if(expectedRevision!==context.extra.revision)
+    return {ok:false,error:'STALE_EXTRA_REVISION'};
+  if(context.extra.revision===context.plan.fixtures.length)
+    return {ok:false,error:'EXTRA_COMPLETE'};
+  const proposal=prepareForSchedule(context.initial,context,context.schedule,
+    manager,managedXI,coachingChoices,3,1,2,2,5);
+  if(!proposal?.ok)return {ok:false,error:proposal?.error??'GENERATOR_REJECTED'};
+  const entry=entryFromRequest(proposal.request as unknown as Record<string,unknown>,
+    proposal.fixture);
+  if(copy(entry,MAX_REQUEST)===null||!verifyEntry(context.initial,entry,proposal.fixture,
+      context.journal.revision,context.holds,context.schedule,context.condition,
+      context.journal.entries,false)||
+      !advanceM1V188Condition(context.initial,context.condition,entry))
+    return {ok:false,error:'SOURCE_MISMATCH'};
+  const next:M2ExtraCompetitionJournal={...context.extra,
+    revision:context.extra.revision+1,entries:[...context.extra.entries,entry]};
+  if(JSON.stringify(next).length>MAX_BYTES)return {ok:false,error:'JOURNAL_SIZE_LIMIT'};
+  return extraResult(context.plan,next);
 }

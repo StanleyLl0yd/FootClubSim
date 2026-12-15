@@ -34,7 +34,8 @@ import {inspectM1V188ClubCondition}
   from '../core/m1-v188-condition.js';
 import {deriveM1V188RememberedXI} from '../core/m1-v188-manager-defaults.js';
 import {sameCanonicalValue} from '../core/canonical-value.js';
-import {deriveM2PlayableStandings,type M2StandingZone,type M2PlayableStanding}
+import {deriveM2PlayableStandings,deriveM2FinalPodium,deriveM2ExtraCompetitionGroups,
+  deriveM2ExtraCompetitionHoldPlan,type M2StandingZone,type M2PlayableStanding}
   from '../core/m2-playable-standings.js';
 import {planM1V188NextOwnMatch,resolveM1V188CalendarPolicy}
   from '../core/m1-v188-season-navigation.js';
@@ -187,6 +188,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const table=useMemo(()=>journal?
     deriveM2PlayableStandings(career,fixtures,journal):null,
   [career,fixtures,journal]);
+  const podium=journal?.revision===240?deriveM2FinalPodium(table):null;
+  const extraGroups=journal?.revision===240?deriveM2ExtraCompetitionGroups(table):null;
+  const ownExtra=extraGroups?.some(group=>group.clubIds.includes(career.selectedClubId))??false;
   const scorers=useMemo(()=>journal?
     deriveM1V188ScorerStandings(career,fixtures,journal.entries):null,
   [career,fixtures,journal]);
@@ -208,6 +212,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   // clearance and never a mutation of a persisted player attribute.
   const availabilityInspection=useMemo(()=>journal?
     inspectM1V188FictionalHolds(career,journal):null,[career,journal]);
+  const extraHoldPlan=ownExtra?
+    deriveM2ExtraCompetitionHoldPlan(availabilityInspection,career.selectedClubId):null;
   const ownCautionTallies=availabilityInspection?.ok&&
     availabilityInspection.journalRevision===journal?.revision?
     availabilityInspection.cautionTallies:undefined;
@@ -954,7 +960,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const continueLabel=halfTime?'Матч приостановлен':
     preview?'Результат ожидает подтверждения':
     advancing?'Рассчитываются матчи других клубов':
-    !next?'Сезон завершён':
+    !next?(extraGroups?.length?'Основной календарь завершён; места не определены':'Сезон завершён'):
     ownNextNow?'Подготовьтесь к матчу своего клуба':
     'Продолжите переход к следующему матчу';
   const continueCareer=()=>{
@@ -1051,6 +1057,20 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               чемпиона нужен дополнительный матч или турнир.
               Этот этап пока не реализован.</p>
           </section>}
+        {podium&&<section className="club-dashboard-card" aria-label="Призёры чемпионата"
+          data-season-podium="true">
+          <h3>Призёры чемпионата</h3>
+          <ol>{podium.map((row,index)=><li key={index}
+            data-podium-place={index+1} data-podium-club={row?.clubId}
+            data-podium-points={row?.points}>
+            <strong>{['Золото','Серебро','Бронза'][index]}: </strong>
+            {row?<><LigaClubLabel clubId={row.clubId}
+              name={clubs.get(row.clubId)??row.clubId}/>{' · '+row.points+' очков'}
+              {row.clubId===career.selectedClubId?' · Ваш клуб':''}</>:
+              'Место не определено'}</li>)}</ol>
+          {podium.some(row=>row===null)&&<p className="subtle">
+            Неопределённые места требуют дополнительного матча или турнира.</p>}
+        </section>}
         {ownStanding&&<section className="season-standing-summary"
           data-zone={ownStanding.zone} aria-label="Положение вашего клуба">
           <strong>{journal.revision===240?'Итог сезона':'Ваше место'}:{' '}
@@ -1874,13 +1894,47 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             onClick={()=>goToSection('calendar')}>Вернуться в календарь</button>
         </section>}
         {!next&&<p className="season-complete">
-          Сезон завершён. Все 240 результатов находятся в локальном журнале.
+          {extraGroups?.length?'Все 240 результатов сохранены. Для окончательных мест требуется дополнительное соревнование.':
+            'Сезон завершён. Все 240 результатов находятся в локальном журнале.'}
         </p>}
         <section id="club-league" className="club-workspace-section club-view"
           tabIndex={-1} aria-label="Турниры" hidden={workspaceSection!=='league'}>
         <h3 className="club-section-title">Турниры · {career.basePackId===
           'liga-prikolov-preview'||career.basePackId===M2_PERSONNEL_PREVIEW_PACK_ID?
           'Лига приколов':'Учебная лига'}</h3>
+        {extraGroups&&extraGroups.length>0&&<section className="club-dashboard-card"
+          aria-label="Дополнительное соревнование" data-extra-competition="true">
+          <h3>Дополнительное соревнование</h3>
+          <p>Основной календарь завершён. По п. 18.5 для следующих мест
+            необходим дополнительный матч или турнир. Формат и даты пока не назначены.</p>
+          {extraGroups.map(group=><div key={group.position}
+            data-extra-competition-group={group.position} data-extra-position-end={group.positionEnd}>
+            <strong>Места {group.position}–{group.positionEnd}</strong>
+            <ul>{group.clubIds.map(id=><li key={id} data-extra-club={id}>
+              <LigaClubLabel clubId={id} name={clubs.get(id)??id}/>
+              {id===career.selectedClubId?' · Ваш клуб':''}</li>)}</ul>
+          </div>)}
+          {ownExtra&&<section aria-label="Ограничения вашего состава">
+            <h4>Подготовка вашего состава</h4>
+            <p>По п. 18.6 автоматические дисквалификации за накопленные предупреждения
+              не переносятся на дополнительное соревнование. Другие неотбытые
+              дисквалификации сохраняются; действующие модельные травмы не отменяются.</p>
+            {extraHoldPlan?<>
+              <p>Игроки с сохраняющимися известными ограничениями: {extraHoldPlan.retainedPlayerIds.length}.</p>
+              {extraHoldPlan.retainedPlayerIds.length>0&&<ul>
+                {extraHoldPlan.retainedPlayerIds.map(id=><li key={id} data-extra-held-player={id}>
+                  {playerNames.get(id)??id}</li>)}</ul>}
+              <p>Игроки, чьи автоматические дисквалификации за предупреждения не учитываются:
+                {' '}{extraHoldPlan.ignoredCautionBanIds.length}.</p>
+              {extraHoldPlan.ignoredCautionBanIds.length>0&&<ul>
+                {extraHoldPlan.ignoredCautionBanIds.map(id=><li key={id} data-extra-caution-player={id}>
+                  {playerNames.get(id)??id}
+                  {extraHoldPlan.retainedPlayerIds.includes(id)?' · Есть другое ограничение':''}</li>)}</ul>}
+            </>:<p>Ограничения состава не подтверждены.</p>}
+            <p className="subtle">Справка по игровому журналу, не подтверждение допуска
+              и не решение дисциплинарного органа.</p>
+          </section>}
+        </section>}
         <div className="season-columns">
           <div>
             <div className="season-calendar-toolbar">

@@ -7,7 +7,8 @@ import {createLigaPrikolovFullPersonnelCatalog,createLigaPrikolovTwoClubCatalog}
 import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,
   applyM1V188LeagueMatch,inspectM1V188LeagueCalendar}
   from '../dist/core/m1-v188-league-source-journal.js';
-import {deriveM2PlayableStandings,m2StandingZone} from '../dist/core/m2-playable-standings.js';
+import {deriveM2PlayableStandings,deriveM2FinalPodium,deriveM2ExtraCompetitionGroups,
+  deriveM2ExtraCompetitionHoldPlan,m2StandingZone} from '../dist/core/m2-playable-standings.js';
 
 const catalog=createSyntheticRplScaleCatalog(2026);
 const career=createInitialCareer(catalog,catalog.clubs[0].id,15,'m2-table');
@@ -151,4 +152,72 @@ test('full personnel current table uses frozen fictional prior positions only as
   const oldRows=deriveM2PlayableStandings(old,oldCalendar.fixtures,oldStart.journal);
   assert.ok(oldRows.every(row=>row.unresolved==='MISSING_PREVIOUS_SEASON'&&
     row.previousSeasonPosition===undefined));
+});
+
+test('Article 19 podium derives only resolved final places, without inventing medals for ties',()=>{
+  const ids=catalog.clubs.map(c=>c.id);
+  const opening=deriveM2PlayableStandings(career,fixtures,zero.journal);
+  assert.equal(deriveM2FinalPodium(opening),null);
+  assert.equal(deriveM2FinalPodium(null),null);
+  // Read-only table witnesses; no fictional result is committed to storage.
+  const finalFor=tiers=>deriveM2PlayableStandings(career,fixtures,{
+    ...zero.journal,revision:240,entries:fixtures.map(f=>{
+      const home=tiers[ids.indexOf(f.homeClubId)];
+      const away=tiers[ids.indexOf(f.awayClubId)];
+      return {fixtureId:f.id,round:f.round,result:{report:{
+        home:{goals:Number(home<away)},away:{goals:Number(away<home)},
+      },events:[]}};
+    }),
+  });
+  const ordered=ids.map((_,i)=>i);
+  const resolved=finalFor(ordered);
+  const before=JSON.stringify(resolved);
+  assert.deepEqual(deriveM2FinalPodium(resolved).map(row=>row?.clubId),ids.slice(0,3));
+  assert.equal(JSON.stringify(resolved),before);
+  const firstTie=finalFor(ordered.map(i=>i===1?0:i));
+  assert.deepEqual(deriveM2FinalPodium(firstTie).map(row=>row?.clubId??null),[null,null,ids[2]]);
+  const thirdTie=finalFor(ordered.map(i=>i===3?2:i));
+  assert.deepEqual(deriveM2FinalPodium(thirdTie).map(row=>row?.clubId??null),[ids[0],ids[1],null]);
+  const allTie=finalFor(ordered.map(()=>0));
+  assert.deepEqual(deriveM2FinalPodium(allTie),[null,null,null]);
+  assert.equal(deriveM2ExtraCompetitionGroups(opening),null);
+  assert.deepEqual(deriveM2ExtraCompetitionGroups(resolved),[]);
+  assert.deepEqual(deriveM2ExtraCompetitionGroups(firstTie),[
+    {position:1,positionEnd:2,clubIds:ids.slice(0,2).sort()},
+  ]);
+  assert.deepEqual(deriveM2ExtraCompetitionGroups(thirdTie),[
+    {position:3,positionEnd:4,clubIds:ids.slice(2,4).sort()},
+  ]);
+  assert.deepEqual(deriveM2ExtraCompetitionGroups(allTie),[
+    {position:1,positionEnd:16,clubIds:[...ids].sort()},
+  ]);
+});
+
+test('Article 18.6 disregards only active accumulated-caution bans and retains overlapping holds',()=>{
+  const [club,other]=catalog.clubs;
+  const [a,b,c,d,e]=club.registeredPlayerIds;
+  const hold=(playerId,reason,remainingOwnFixtures,clubId=club.id)=>({
+    clubId,playerId,reason,remainingOwnFixtures,sourceIndex:239,
+    sourceFixtureId:fixtures[239].id,missedOwnFixtures:remainingOwnFixtures,
+    servedOwnFixtures:0,lastBlockedFixtureId:null,
+  });
+  const inspection={ok:true,schemaVersion:188,journalRevision:240,
+    status:'FICTIONAL_SOURCE_ONLY_EXTERNAL_KDK_UNVERIFIED',
+    externalKdkAuthenticated:false,officialClearanceAuthenticated:false,holds:[
+      hold(a,'four-cautions',1),hold(b,'four-cautions',1),
+      hold(b,'straight-red',1),hold(c,'second-yellow',1),
+      hold(c,'straight-red',1),hold(d,'fictional-injury',2),
+      hold(e,'unresolved-head-trauma',null),hold(a,'straight-red',0),
+      hold(other.registeredPlayerIds[0],'straight-red',1,other.id),
+    ]};
+  const before=JSON.stringify(inspection);
+  assert.deepEqual(deriveM2ExtraCompetitionHoldPlan(inspection,club.id),{
+    retainedPlayerIds:[b,c,d,e].sort(),ignoredCautionBanIds:[a,b].sort(),
+  });
+  assert.equal(JSON.stringify(inspection),before);
+  assert.equal(deriveM2ExtraCompetitionHoldPlan({...inspection,journalRevision:239},club.id),null);
+  assert.equal(deriveM2ExtraCompetitionHoldPlan(null,club.id),null);
+  assert.deepEqual(deriveM2ExtraCompetitionHoldPlan({...inspection,holds:[]},club.id),{
+    retainedPlayerIds:[],ignoredCautionBanIds:[],
+  });
 });

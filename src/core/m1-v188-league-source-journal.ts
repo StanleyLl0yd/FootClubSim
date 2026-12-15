@@ -1452,6 +1452,19 @@ export function inspectM2ExtraCompetitionPrematch(initial:unknown,regular:unknow
   return choice?.schemaVersion===2?{fixture,choice,eligible}:null;
 }
 
+/** Prepare an extra-stage match using the exact same replay context as
+ * its eventual commit. UI callers expose only a played checkpoint. */
+export function prepareM2ExtraCompetitionMatch(initial:unknown,regular:unknown,
+  stage:unknown,expectedRevision:unknown,managedXI:unknown=undefined,
+  manager:unknown=[],coachingChoices:unknown=[],
+):M1V188Proposal|null{
+  const context=extraContext(initial,regular,stage);
+  if(!context.ok||context.extra.revision!==expectedRevision||
+      context.extra.revision===context.plan.fixtures.length)return null;
+  return prepareForSchedule(context.initial,context,context.schedule,
+    manager,managedXI,coachingChoices,3,1,2,2,5);
+}
+
 /** One source-replayed game transaction. Accept manager choices, not a
  * submitted score. No browser write occurs here; the caller must commit
  * the resulting stage through a separate CAS and archive contract. */

@@ -1,8 +1,15 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {inspectM2ExtraCompetitionPrematch,type M2ExtraCompetitionGate,
   type M1V188Journal,type M1V188ManagedXI,type M2ExtraPrematch}
   from '../core/m1-v188-league-source-journal.js';
-import {commitM2PersistedExtraCompetitionMatch} from '../browser/m1-v188-league-store.js';
+import {commitM2PersistedExtraCompetitionMatch,loadM2PersistedExtraPause,
+  startM2PersistedExtraPause,cancelM2PersistedExtraPause}
+  from '../browser/m1-v188-league-store.js';
+import {deriveM1V188HalfTimeScore} from '../core/m1-v188-half-time.js';
+import {inspectM1V188PauseSubstitutions} from '../core/m1-v188-pause-substitutions.js';
+import type {M1V188RecoveredPause} from '../core/m1-v188-pause-draft.js';
+import type {M1PrematchInput} from '../core/m1-clock.js';
+import type {M1V105Run} from '../core/m1-v105-special-goal-chronology.js';
 import {m2DefaultBench} from '../core/m2-matchday-selection.js';
 import {validateLineup} from '../core/validation.js';
 import type {InitialCareerSave} from '../core/save.js';
@@ -29,6 +36,25 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   const [preset,setPreset]=useState<string>('staff');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
+  const [paused,setPaused]=useState<M1V188RecoveredPause|null>(null);
+  const [loadingPause,setLoadingPause]=useState(own);
+  const [pauseFailed,setPauseFailed]=useState(false);
+  const [halfPreset,setHalfPreset]=useState('unchanged');
+  const [substitute,setSubstitute]=useState(false);
+  const [outId,setOutId]=useState('');
+  const [inId,setInId]=useState('');
+  useEffect(()=>{
+    if(!own)return;
+    let active=true;
+    setLoadingPause(true);setPauseFailed(false);
+    void loadM2PersistedExtraPause(career.careerId).then(value=>{
+      if(active){setPaused(value);setLoadingPause(false);}
+    }).catch(reason=>{
+      if(active){setError(reason instanceof Error?reason.message:String(reason));
+        setPauseFailed(true);setLoadingPause(false);}
+    });
+    return ()=>{active=false;};
+  },[career.careerId,own,gate.journal.revision]);
   const lineupDelegated=regular.delegation?.lineup!=null;
   const tacticsDelegated=regular.delegation?.tactics!=null;
   const players=useMemo(()=>new Map(career.catalog.players.map(p=>[p.id,p])),[career]);
@@ -48,19 +74,83 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
     clubId:career.selectedClubId,starters:choice.starters,bench:choice.bench??[],
   },club,players,RULES).length===0);
   const name=(id:string)=>players.get(id)?.displayName??id;
-  async function play(){
-    if(disabled||busy||!legal||own&&!choice)return;
+  const locked=disabled||busy||loadingPause||pauseFailed;
+  const halfInput=paused?.proposal.request.prematch as M1PrematchInput|undefined;
+  const halfScore=paused&&halfInput?deriveM1V188HalfTimeScore(
+    halfInput,paused.proposal.request.result as Extract<M1V105Run,{ok:true}>):null;
+  const pairs=paused?inspectM1V188PauseSubstitutions(paused.proposal,career.selectedClubId,2700)?.pairs??[]:[];
+  const outs=[...new Set(pairs.map(pair=>pair.outPlayerId))];
+  const selectedOut=outs.includes(outId)?outId:outs[0]??'';
+  const ins=pairs.filter(pair=>pair.outPlayerId===selectedOut).map(pair=>pair.inPlayerId);
+  const selectedIn=ins.includes(inId)?inId:ins[0]??'';
+  async function begin(){
+    if(locked||!own||!legal||!choice||paused)return;
     setBusy(true);setError('');
     try{
+      setPaused(await startM2PersistedExtraPause(career.careerId,
+        gate.journal.revision,regular.delegation?.revision??0,choice));
+    }catch(reason){setError(reason instanceof Error?reason.message:String(reason));}
+    finally{setBusy(false);}
+  }
+  async function discard(){
+    if(locked||!paused)return;
+    setBusy(true);setError('');
+    try{await cancelM2PersistedExtraPause(career.careerId,paused.draft);
+      setPaused(null);setSubstitute(false);setHalfPreset('unchanged');}
+    catch(reason){setError(reason instanceof Error?reason.message:String(reason));}
+    finally{setBusy(false);}
+  }
+  async function play(){
+    if(locked||!paused&&(!legal||own&&!choice)||
+        paused&&(!halfInput||!halfScore||substitute&&(!selectedOut||!selectedIn)))return;
+    setBusy(true);setError('');
+    try{
+      const baseline=halfInput?(halfInput.fixture.homeClubId===career.selectedClubId?
+        halfInput.homeTactics:halfInput.awayTactics):null;
+      const chosen=PRESETS.find(item=>item.id===halfPreset);
+      const orders=paused&&baseline&&chosen?[{kind:'team-tactics',elapsedSeconds:2700,
+        plan:{...baseline,schemaVersion:2,mentality:chosen.mentality,
+          pressing:chosen.pressing,tempo:chosen.tempo}}]:[];
+      const changes=paused&&substitute?[{outPlayerId:selectedOut,
+        inPlayerId:selectedIn,elapsedSeconds:2700}]:[];
       const result=await commitM2PersistedExtraCompetitionMatch(career.careerId,
-        gate.journal.revision,regular.delegation?.revision??0,own?choice:undefined);
+        gate.journal.revision,regular.delegation?.revision??0,paused?undefined:own?choice:undefined,
+        changes,orders);
       onSaved(result);
     }catch(reason){
       setError(reason instanceof Error?reason.message:String(reason));
     }finally{setBusy(false);}
   }
   return <section aria-label="Следующий дополнительный матч">
-    {own&&prematch?<fieldset disabled={disabled||busy}>
+    {loadingPause&&<p role="status">Проверяется сохранённая игровая пауза…</p>}
+    {paused&&halfScore?<fieldset disabled={locked}>
+      <legend>Перерыв · 45′</legend>
+      <p>Счёт: <strong>{halfScore.homeGoals} : {halfScore.awayGoals}</strong>.
+        Удары: {halfScore.homeShots} : {halfScore.awayShots}.</p>
+      <p>Первый тайм сохранён. Указания не изменят уже сыгранные события.</p>
+      <label>Тактика второго тайма{' '}
+        <select value={halfPreset} onChange={event=>setHalfPreset(event.target.value)}>
+          <option value="unchanged">Без изменений</option>
+          {PRESETS.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
+      <label><input type="checkbox" checked={substitute}
+        disabled={pairs.length===0} onChange={event=>setSubstitute(event.target.checked)}/>
+        {' '}Сделать замену в перерыве</label>
+      {substitute&&pairs.length>0&&<div>
+        <label>Заменить{' '}<select value={selectedOut}
+          onChange={event=>{setOutId(event.target.value);setInId('');}}>
+          {outs.map(id=><option key={id} value={id}>{name(id)}</option>)}
+        </select></label>
+        <label>Выпустить{' '}<select value={selectedIn}
+          onChange={event=>setInId(event.target.value)}>
+          {ins.map(id=><option key={id} value={id}>{name(id)}</option>)}
+        </select></label>
+      </div>}
+      {pairs.length===0&&<p>Нет доступной разрешённой замены.</p>}
+      <button type="button" className="secondary-button" onClick={()=>{void discard();}}>
+        Отменить несохранённый матч</button>
+    </fieldset>:own&&prematch?<fieldset disabled={locked||Boolean(paused)}>
       <legend>Состав и тактика вашего клуба</legend>
       <p>{lineupDelegated?'Состав определён назначенным тренером.':'Выберите стартовый состав из допущенных игроков.'}</p>
       <ol>{starters.map((id,index)=><li key={index}>
@@ -111,8 +201,12 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
       {!legal&&<p role="alert">Состав не соответствует ограничениям: проверьте вратаря, лимит легионеров и число игроков.</p>}
     </fieldset>:own?<p role="alert">Не удалось сформировать допустимый состав. Матч не рассчитан.</p>:
       <p>Матч двух других клубов рассчитывается автоматически.</p>}
-    <button type="button" disabled={disabled||busy||!legal||own&&!prematch}
-      onClick={()=>{void play();}}>{busy?'Сохраняется матч…':'Сыграть дополнительный матч'}</button>
+    {own&&!paused&&<button type="button" disabled={locked||!legal||!prematch}
+      onClick={()=>{void begin();}}>Сыграть до перерыва</button>}
+    <button type="button" disabled={locked||(!paused&&(!legal||own&&!prematch))||
+      Boolean(paused&&(!halfScore||substitute&&(!selectedOut||!selectedIn)))}
+      onClick={()=>{void play();}}>{busy?'Сохраняется матч…':paused?
+        'Продолжить и сохранить дополнительный матч':'Сыграть дополнительный матч'}</button>
     {error&&<><p role="alert">Результат не подтверждён: {error}. Сохранение не заменено.</p>
       <button type="button" className="secondary-button" disabled={disabled||busy}
         onClick={onReload}>Перечитать сохранение</button></>}

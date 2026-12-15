@@ -307,7 +307,9 @@ export function App() {
       const result=await decodeM1V188FullCareerBackup(
         await file.text(),[legacyCatalog,ligaCatalog,personnelCatalog,registeredNadirCatalog,twoClubCatalog,fullPersonnelCatalog]);
       setMessage('Выбранный полный архив проверен: '+
-        result.journal.revision+' из 240 матчей. SHA-256 и журнал совпали. '+
+        result.journal.revision+' из 240 матчей. '+
+        (result.extra?'Дополнительных матчей: '+result.extra.revision+'. ':'')+
+        'SHA-256 и журнал совпали. '+
         'Данные браузера не изменены. Проверка не подтверждает, что Safari сохранил файл на диске.');
     }catch(error){
       setMessage('Проверка полного архива отклонена: '+
@@ -336,7 +338,9 @@ export function App() {
       setStoredId(restored.initial.careerId);
       await refreshStoredCareers();
       setMessage('Полная карьера восстановлена. Сыграно матчей: '+
-        restored.journal.revision+' из 240. Можно продолжать сезон.');
+        restored.journal.revision+' из 240. '+
+        (restored.extra?'Дополнительных матчей: '+restored.extra.revision+'. ':'')+
+        'Можно продолжать сезон.');
     }catch(error){
       setMessage('Импорт полного архива отклонён: '+errorMessage(error)+
         '. Существующие сохранения не перезаписаны.');

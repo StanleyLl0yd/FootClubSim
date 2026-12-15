@@ -1416,6 +1416,32 @@ export function inspectM2ExtraCompetition(
   return context.ok?extraResult(context.plan,context.extra):context;
 }
 
+
+export type M2ExtraPrematch=Readonly<{
+  fixture:Fixture;choice:M1V188ManagedXI&{schemaVersion:2};
+  eligible:readonly string[];
+}>;
+/** Read-only legal lineup and staff proposal. Never calculate a future score. */
+export function inspectM2ExtraCompetitionPrematch(initial:unknown,regular:unknown,
+  stage:unknown):M2ExtraPrematch|null{
+  const context=extraContext(initial,regular,stage);
+  if(!context.ok)return null;
+  const {initial:career,journal,holds,schedule,condition}=context;
+  const index=journal.revision,fixture=schedule[index];
+  if(!fixture||!belongs(fixture,career.selectedClubId))return null;
+  const baseline=canonicalPrematch(career,fixture,index,holds,schedule,condition,true,1,journal.entries);
+  if(!baseline)return null;
+  const home=fixture.homeClubId===career.selectedClubId;
+  const lineup=home?baseline.homeLineup:baseline.awayLineup;
+  const tactics=home?baseline.homeTactics:baseline.awayTactics;
+  const eligible=managedPool(career,baseline,index,holds,schedule);
+  const manual:M1V188ManagedXI={schemaVersion:2,clubId:career.selectedClubId,
+    starters:[...lineup.starters],bench:[...lineup.bench],tactics:{...tactics}};
+  const resolved=resolveManagedSelection(career,baseline,condition,journal.delegation,manual,eligible);
+  const choice=resolved?.selection as M1V188ManagedXI|undefined;
+  return choice?.schemaVersion===2?{fixture,choice,eligible}:null;
+}
+
 /** One source-replayed game transaction. Accept manager choices, not a
  * submitted score. No browser write occurs here; the caller must commit
  * the resulting stage through a separate CAS and archive contract. */

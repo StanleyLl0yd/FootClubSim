@@ -2,22 +2,25 @@ import {isStableId} from '../core/identifiers.js';
 import {sameCanonicalValue} from '../core/canonical-value.js';
 import {exportInitialCareer,importInitialCareer,
   type InitialCareerSave} from '../core/save.js';
-import {validateM1V188LeagueJournal,type M1V188Journal}
+import {validateM1V188LeagueJournal,inspectM2ExtraCompetition,
+  type M1V188Journal,type M2ExtraCompetitionJournal}
   from '../core/m1-v188-league-source-journal.js';
 import type {Catalog} from '../core/model.js';
 import {CareerStorageError,loadInitialCareer,saveNewInitialCareer}
   from './initial-career-store.js';
-import {M1V188StorageError,loadM1V188PersistedLeague,
-  restoreM1V188PersistedLeague} from './m1-v188-league-store.js';
+import {M1V188StorageError,loadM1V188PersistedCareer,
+  restoreM1V188PersistedCareer} from './m1-v188-league-store.js';
 
 /**
  * Complete playable-career backup: immutable initial state + ALL committed
- * v188 fixtures. Both databases are distinct, so restoration is a validated,
+ * v188 fixtures and, in archive version 2, the separate played extra stage.
+ * Both databases are distinct, so restoration is a validated,
  * retryable two-stage ADD-ONLY process, never cross-database atomicity.
  * SHA-256 checks accidental corruption; it is not a signature.
  */
 export const M1_V188_FULL_BACKUP_FORMAT='footclubsim-v188-full-career';
 export const M1_V188_FULL_BACKUP_VERSION=1;
+export const M2_EXTRA_FULL_BACKUP_VERSION=2;
 export const M1_V188_FULL_BACKUP_MAX_CHARS=130_000_000;
 const HASH=/^[0-9a-f]{64}$/;
 const KEYS=['format','version','careerId','checksumAlgorithm',
@@ -35,8 +38,10 @@ const fail=(code:M1V188FullBackupCode)=>
 const record=(v:unknown):v is Record<string,unknown>=>
   v!==null&&typeof v==='object'&&!Array.isArray(v);
 function exact(v:unknown):v is Record<string,unknown>{
-  return record(v)&&Object.keys(v).length===KEYS.length&&
-    KEYS.every(key=>Object.hasOwn(v,key));
+  if(!record(v))return false;
+  const keys=v.version===M2_EXTRA_FULL_BACKUP_VERSION?
+    [...KEYS,'extraPayload','extraChecksum']:KEYS;
+  return Object.keys(v).length===keys.length&&keys.every(key=>Object.hasOwn(v,key));
 }
 async function digest(value:string):Promise<string>{
   if(!globalThis.crypto?.subtle)throw fail('CRYPTO_UNAVAILABLE');
@@ -50,22 +55,30 @@ async function digest(value:string):Promise<string>{
 export interface M1V188FullBackupContents{
   readonly initial:InitialCareerSave;
   readonly journal:M1V188Journal;
+  readonly extra?:M2ExtraCompetitionJournal;
 }
 
 /** Export validated in-memory data, useful also for unit tests. */
 export async function encodeM1V188FullCareerBackup(
-  initial:InitialCareerSave,journal:unknown,
+  initial:InitialCareerSave,journal:unknown,extra:unknown=undefined,
 ):Promise<string>{
   const checked=validateM1V188LeagueJournal(initial,journal);
   if(!checked.ok)throw fail('INVALID_BACKUP');
+  const stage=extra===undefined?undefined:inspectM2ExtraCompetition(initial,checked.journal,extra);
+  if(stage!==undefined&&(!stage.ok||stage.journal.revision===0))
+    throw fail('INVALID_BACKUP');
+  const extraPayload=stage?.ok?JSON.stringify(stage.journal):undefined;
+  const extraChecksum=extraPayload===undefined?undefined:await digest(extraPayload);
   const initialPayload=await exportInitialCareer(initial);
   const journalPayload=JSON.stringify(checked.journal);
   const [initialChecksum,journalChecksum]=await Promise.all([
     digest(initialPayload),digest(journalPayload)]);
   const result=JSON.stringify({
-    format:M1_V188_FULL_BACKUP_FORMAT,version:M1_V188_FULL_BACKUP_VERSION,
+    format:M1_V188_FULL_BACKUP_FORMAT,version:extraPayload===undefined?
+      M1_V188_FULL_BACKUP_VERSION:M2_EXTRA_FULL_BACKUP_VERSION,
     careerId:initial.careerId,checksumAlgorithm:'sha256',
     initialPayload,initialChecksum,journalPayload,journalChecksum,
+    ...(extraPayload===undefined?{}:{extraPayload,extraChecksum}),
   });
   if(result.length>M1_V188_FULL_BACKUP_MAX_CHARS)throw fail('TOO_LARGE');
   return result;
@@ -76,8 +89,8 @@ export async function exportM1V188FullCareerBackup(
 ):Promise<string>{
   if(!isStableId(careerId))throw fail('INVALID_BACKUP');
   const initial=await loadInitialCareer(careerId);
-  const journal=await loadM1V188PersistedLeague(careerId);
-  return encodeM1V188FullCareerBackup(initial,journal);
+  const saved=await loadM1V188PersistedCareer(careerId);
+  return encodeM1V188FullCareerBackup(initial,saved.journal,saved.extra);
 }
 
 /** Recheck *all* bytes and full match-source replay before any storage write.
@@ -92,7 +105,8 @@ export async function decodeM1V188FullCareerBackup(
   try{value=JSON.parse(encoded) as unknown;}
   catch{throw fail('INVALID_BACKUP');}
   if(!exact(value)||value.format!==M1_V188_FULL_BACKUP_FORMAT||
-      value.version!==M1_V188_FULL_BACKUP_VERSION||
+      (value.version!==M1_V188_FULL_BACKUP_VERSION&&
+        value.version!==M2_EXTRA_FULL_BACKUP_VERSION)||
       !isStableId(value.careerId)||
       value.checksumAlgorithm!=='sha256'||
       typeof value.initialPayload!=='string'||
@@ -120,6 +134,18 @@ export async function decodeM1V188FullCareerBackup(
   const verified=validateM1V188LeagueJournal(imported.value,journal);
   if(!verified.ok||verified.journal.careerId!==value.careerId)
     throw fail('INVALID_BACKUP');
+  if(value.version===M2_EXTRA_FULL_BACKUP_VERSION){
+    if(typeof value.extraPayload!=='string'||value.extraPayload.length>100_000_000||
+        typeof value.extraChecksum!=='string'||!HASH.test(value.extraChecksum)||
+        await digest(value.extraPayload)!==value.extraChecksum)
+      throw fail('INVALID_BACKUP');
+    let extra:unknown;
+    try{extra=JSON.parse(value.extraPayload) as unknown;}
+    catch{throw fail('INVALID_BACKUP');}
+    const stage=inspectM2ExtraCompetition(imported.value,verified.journal,extra);
+    if(!stage.ok||stage.journal.revision===0)throw fail('INVALID_BACKUP');
+    return {initial:imported.value,journal:verified.journal,extra:stage.journal};
+  }
   return {initial:imported.value,journal:verified.journal};
 }
 async function ensureInitial(initial:InitialCareerSave):Promise<void>{
@@ -139,27 +165,6 @@ async function ensureInitial(initial:InitialCareerSave):Promise<void>{
   const present=await loadInitialCareer(initial.careerId);
   if(!sameCanonicalValue(present,initial))throw fail('CONFLICT');
 }
-async function ensureJournal(
-  initial:InitialCareerSave,journal:M1V188Journal,
-):Promise<void>{
-  try{
-    const present=await loadM1V188PersistedLeague(initial.careerId);
-    if(!sameCanonicalValue(present,journal))throw fail('CONFLICT');
-    return;
-  }catch(error){
-    if(!(error instanceof M1V188StorageError)||
-        error.code!=='NOT_FOUND')throw error;
-  }
-  try{
-    await restoreM1V188PersistedLeague(initial.careerId,journal);
-  }catch(error){
-    if(!(error instanceof M1V188StorageError)||
-        error.code!=='ALREADY_EXISTS')throw error;
-  }
-  const present=await loadM1V188PersistedLeague(initial.careerId);
-  if(!sameCanonicalValue(present,journal))throw fail('CONFLICT');
-}
-
 /** Idempotent, add-only two-database restore. A failed second stage may
  * leave the initial record; retry the SAME archive, never overwrite it.
  */
@@ -169,6 +174,12 @@ export async function restoreM1V188FullCareerBackup(
   const content=await decodeM1V188FullCareerBackup(
     encoded,knownCatalogs);
   await ensureInitial(content.initial);
-  await ensureJournal(content.initial,content.journal);
+  try{
+    await restoreM1V188PersistedCareer(content.initial.careerId,content.journal,content.extra);
+  }catch(error){
+    if(error instanceof M1V188StorageError&&error.code==='CONFLICT')
+      throw fail('CONFLICT');
+    throw error;
+  }
   return content;
 }

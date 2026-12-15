@@ -67,3 +67,25 @@ test('v188 full archive rejects partial, malformed, or swapped pair',async()=>{
   await assert.rejects(()=>decodeM1V188FullCareerBackup(
     '{"format":', [catalog]),isInvalid);
 });
+
+
+test('v1 archives remain unchanged and v2 cannot attach an extra stage to an unfinished career',async()=>{
+  const encoded=await encodeM1V188FullCareerBackup(career,initial.journal);
+  const original=JSON.parse(encoded);
+  assert.equal(original.version,1);
+  assert.equal(Object.hasOwn(original,'extraPayload'),false);
+  const stage={schemaVersion:1,careerId:career.careerId,policyVersion:1,
+    revision:1,entries:[{}]};
+  await assert.rejects(()=>encodeM1V188FullCareerBackup(career,initial.journal,stage),isInvalid);
+  const extraPayload=JSON.stringify(stage);
+  const v2={...original,version:2,extraPayload,extraChecksum:checksum(extraPayload)};
+  await assert.rejects(()=>decodeM1V188FullCareerBackup(JSON.stringify(v2),[catalog]),isInvalid);
+  await assert.rejects(()=>decodeM1V188FullCareerBackup(JSON.stringify({
+    ...v2,extraChecksum:'0'.repeat(64),
+  }),[catalog]),isInvalid);
+  const {extraChecksum:_removed,...partial}=v2;
+  await assert.rejects(()=>decodeM1V188FullCareerBackup(JSON.stringify(partial),[catalog]),isInvalid);
+  await assert.rejects(()=>decodeM1V188FullCareerBackup(JSON.stringify({
+    ...v2,version:1,
+  }),[catalog]),isInvalid);
+});

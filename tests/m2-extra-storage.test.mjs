@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSyntheticRplScaleCatalog} from '../dist/core/synthetic.js';
+import {createInitialCareer} from '../dist/core/save.js';
+import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,applyM1V188LeagueMatch}
+  from '../dist/core/m1-v188-league-source-journal.js';
+import {saveNewInitialCareer} from '../dist/browser/initial-career-store.js';
+import {loadM1V188PersistedCareer,restoreM1V188PersistedCareer,
+  createM1V188PersistedLeague,loadM1V188PersistedLeague,restoreM1V188PersistedLeague,
+  commitM1V188PersistedLeagueMatch,changeM2PersistedLeagueDelegation,
+  commitM2PersistedExtraCompetitionMatch}
+  from '../dist/browser/m1-v188-league-store.js';
+
+// Transactional test double: requests may enqueue more requests, and
+// writes become visible only on completion. Native IDB remains a separate gate.
+function storage(){
+  const databases=new Map();
+  const keyOf=key=>JSON.stringify(key);
+  function records(database){
+    if(!databases.has(database))databases.set(database,new Map());
+    return databases.get(database);
+  }
+  return {
+    entries:records('footclubsim-m1-v188'),keyOf,
+    indexedDB:{open(database){
+      const data=records(database);
+      const req={result:{
+        close(){},
+        objectStoreNames:{contains:()=>true},
+        transaction(_store,mode){
+          const working=new Map(data);
+          let pending=0,ended=false;
+          const tx={error:null,abort(){
+            if(ended)return;
+            ended=true;queueMicrotask(()=>tx.onabort?.());
+          },objectStore(){
+            const request=operation=>{
+              const result={result:undefined,error:null};
+              pending++;
+              queueMicrotask(()=>{
+                if(ended)return;
+                try{result.result=operation();}
+                catch(error){
+                  result.error=error;tx.error=error;result.onerror?.();tx.abort();return;
+                }
+                result.onsuccess?.();
+                pending--;
+                if(!ended&&pending===0){
+                  ended=true;
+                  if(mode==='readwrite'){data.clear();for(const [k,v] of working)data.set(k,v);}
+                  tx.oncomplete?.();
+                }
+              });
+              return result;
+            };
+            const write=(value,key,add)=>request(()=>{
+              assert.equal(mode,'readwrite');
+              const encoded=keyOf(key);
+              if(add&&working.has(encoded))throw new DOMException('duplicate','ConstraintError');
+              working.set(encoded,structuredClone(value));return key;
+            });
+            return {get:key=>request(()=>structuredClone(working.get(keyOf(key)))),
+              add:(value,key)=>write(value,key,true),put:(value,key)=>write(value,key,false)};
+          }};
+          return tx;
+        },
+      }};
+      queueMicrotask(()=>req.onsuccess?.());
+      return req;
+    }},
+  };
+}
+const catalog=createSyntheticRplScaleCatalog(2026);
+const career=createInitialCareer(catalog,catalog.clubs[0].id,42,'extra-storage-pair');
+const zero=startM1V188LeagueJournal(career);
+assert.ok(zero.ok);
+const is=code=>error=>error.code===code;
+
+test('paired store accepts exact ordinary restore retries, rejects conflict and incomplete extra commit',async()=>{
+  const original=globalThis.indexedDB,stub=storage();
+  globalThis.indexedDB=stub.indexedDB;
+  try{
+    await saveNewInitialCareer(career);
+    await assert.rejects(()=>loadM1V188PersistedCareer(career.careerId),is('NOT_FOUND'));
+    const restored=await restoreM1V188PersistedCareer(career.careerId,zero.journal);
+    assert.deepEqual(restored,{journal:zero.journal});
+    assert.deepEqual(await loadM1V188PersistedCareer(career.careerId),restored);
+    assert.deepEqual(await restoreM1V188PersistedCareer(career.careerId,zero.journal),restored);
+    const proposed=prepareM1V188LeagueMatch(career,zero.journal);
+    assert.ok(proposed?.ok);
+    const advanced=applyM1V188LeagueMatch(career,zero.journal,proposed.request);
+    assert.ok(advanced.ok);
+    await assert.rejects(()=>restoreM1V188PersistedCareer(career.careerId,advanced.journal),is('CONFLICT'));
+    await assert.rejects(()=>commitM2PersistedExtraCompetitionMatch(career.careerId,1,0),is('STALE_REVISION'));
+    await assert.rejects(()=>commitM2PersistedExtraCompetitionMatch(career.careerId,0,0),error=>
+      error.code==='DOMAIN_REJECTED'&&error.domainError==='INVALID_REGULAR_SEASON');
+    assert.equal(stub.entries.size,1);
+    assert.deepEqual(await loadM1V188PersistedCareer(career.careerId),restored);
+  }finally{if(original===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=original;}
+});
+
+test('orphan or invalid extra data fail closed and cannot be overwritten by ordinary restore',async()=>{
+  const original=globalThis.indexedDB,stub=storage();
+  globalThis.indexedDB=stub.indexedDB;
+  const extraKey=stub.keyOf([career.careerId,'m2-extra-v1']);
+  const corrupt={schemaVersion:1,careerId:career.careerId,policyVersion:1,revision:1,entries:[{}]};
+  try{
+    await saveNewInitialCareer(career);
+    stub.entries.set(extraKey,corrupt);
+    await assert.rejects(()=>loadM1V188PersistedCareer(career.careerId),is('CORRUPTED'));
+    await assert.rejects(()=>restoreM1V188PersistedCareer(career.careerId,zero.journal),is('CONFLICT'));
+    await assert.rejects(()=>createM1V188PersistedLeague(career.careerId),is('CORRUPTED'));
+    await assert.rejects(()=>restoreM1V188PersistedLeague(career.careerId,zero.journal),is('CORRUPTED'));
+    await assert.rejects(()=>loadM1V188PersistedLeague(career.careerId),is('CORRUPTED'));
+    assert.equal(stub.entries.size,1);
+    stub.entries.set(stub.keyOf(career.careerId),zero.journal);
+    await assert.rejects(()=>loadM1V188PersistedCareer(career.careerId),is('CORRUPTED'));
+    await assert.rejects(()=>restoreM1V188PersistedCareer(career.careerId,zero.journal),is('CONFLICT'));
+    await assert.rejects(()=>loadM1V188PersistedLeague(career.careerId),is('CORRUPTED'));
+    const proposal=prepareM1V188LeagueMatch(career,zero.journal);
+    assert.ok(proposal?.ok);
+    await assert.rejects(()=>commitM1V188PersistedLeagueMatch(
+      career.careerId,0,proposal.request),is('CORRUPTED'));
+    await assert.rejects(()=>changeM2PersistedLeagueDelegation(
+      career.careerId,0,0,{lineup:null,tactics:null}),is('CORRUPTED'));
+    assert.deepEqual(stub.entries.get(extraKey),corrupt);
+    assert.deepEqual(stub.entries.get(stub.keyOf(career.careerId)),zero.journal);
+  }finally{if(original===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=original;}
+});

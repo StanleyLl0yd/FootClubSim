@@ -24,6 +24,7 @@ const FORMATIONS=['4-2-3-1','4-3-3','4-4-2','3-5-2','5-3-2'];
 function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   prematch,own}:Props&{readonly prematch:M2ExtraPrematch|null;readonly own:boolean}){
   const [starters,setStarters]=useState<string[]>(()=>[...(prematch?.choice.starters??[])]);
+  const [manualBench,setManualBench]=useState<string[]|null>(null);
   const [formation,setFormation]=useState(prematch?.choice.tactics.formation??'4-2-3-1');
   const [preset,setPreset]=useState<string>('staff');
   const [busy,setBusy]=useState(false);
@@ -33,7 +34,8 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   const players=useMemo(()=>new Map(career.catalog.players.map(p=>[p.id,p])),[career]);
   const club=career.catalog.clubs.find(c=>c.id===career.selectedClubId);
   const bench=prematch?(lineupDelegated?prematch.choice.bench:
-    m2DefaultBench(prematch.eligible,starters)):[];
+    manualBench===null?m2DefaultBench(prematch.eligible,starters,prematch.choice.bench):
+      manualBench.filter(id=>prematch.eligible.includes(id)&&!starters.includes(id))):[];
   const tactical=PRESETS.find(item=>item.id===preset);
   const choice:M1V188ManagedXI|undefined=prematch?{
     schemaVersion:2,clubId:career.selectedClubId,starters:[...starters],bench:[...bench],
@@ -73,7 +75,24 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
           </select>
         </label>
       </li>)}</ol>
-      <p>Запасные ({bench.length}): {bench.map(name).join(', ')||'нет'}.</p>
+      <p>Запасные ({bench.length} из 12): {bench.map(name).join(', ')||'нет'}.</p>
+      {!lineupDelegated&&<details>
+        <summary>Выбрать запасных вручную</summary>
+        <p>Только допущенные игроки вне стартового состава.</p>
+        <button type="button" className="secondary-button"
+          onClick={()=>setManualBench(null)}>Автоподбор запасных</button>
+        <button type="button" className="secondary-button"
+          onClick={()=>setManualBench([])}>Очистить список запасных</button>
+        <ul className="extra-bench-choices">
+          {prematch.eligible.filter(id=>!starters.includes(id)).map(id=><li key={id}>
+            <label><input type="checkbox" checked={bench.includes(id)}
+              disabled={!bench.includes(id)&&bench.length===RULES.maxBench}
+              onChange={event=>setManualBench(event.target.checked?
+                [...bench,id]:bench.filter(value=>value!==id))}/>
+              {' '}{name(id)} · {players.get(id)?.primaryPosition}</label>
+          </li>)}
+        </ul>
+      </details>}
       <label>Схема{' '}
         <select value={formation} disabled={tacticsDelegated}
           onChange={event=>setFormation(event.target.value)}>
@@ -111,6 +130,9 @@ export function M2ExtraCompetitionStage(props:Props){
   const clubs=new Map(career.catalog.clubs.map(c=>[c.id,c.displayName]));
   const label=(id:string)=><LigaClubLabel clubId={id} name={clubs.get(id)??id}/>;
   const last=gate.journal.entries.at(-1);
+  const [reportId,setReportId]=useState('');
+  const report=gate.journal.entries.find(entry=>entry.fixtureId===reportId)??last;
+  const played=new Map(gate.journal.entries.map(entry=>[entry.fixtureId,entry]));
   return <section aria-label="Игровой этап дополнительного соревнования">
     <h4>Дополнительные матчи</h4>
     <p>Сыграно: {gate.journal.revision} из {gate.plan.fixtures.length}. Формат:
@@ -121,7 +143,31 @@ export function M2ExtraCompetitionStage(props:Props){
     </>:<p>{gate.placements?.some(tier=>tier.unresolved)?
       'Дополнительный этап завершён, но для оставшегося равенства требуется новое решение организатора.':
       'Дополнительный этап завершён. Итоговые места определены.'}</p>}
-    {last&&<details><summary>Последний дополнительный матч</summary>
-      <M1MatchReport entry={last} catalog={career.catalog}/></details>}
+    <details>
+      <summary>Календарь дополнительного соревнования</summary>
+      <ul className="extra-fixture-list">{gate.plan.fixtures.map(fixture=>{
+        const entry=played.get(fixture.id);
+        const score=entry?entry.result.report.home.goals+' : '+entry.result.report.away.goals:'Не сыгран';
+        return <li key={fixture.id} data-extra-fixture={fixture.id}
+          data-extra-played={entry?'true':'false'}>
+          <span>{fixture.kickoff.slice(0,10)} · {label(fixture.homeClubId)} — {label(fixture.awayClubId)}</span>
+          {' '}{entry?<button type="button" className="secondary-button"
+            aria-label={'Протокол '+(clubs.get(fixture.homeClubId)??fixture.homeClubId)+' — '+
+              (clubs.get(fixture.awayClubId)??fixture.awayClubId)}
+            onClick={()=>setReportId(fixture.id)}>{score}</button>:<strong>{score}</strong>}
+        </li>;
+      })}</ul>
+    </details>
+    {report&&<details><summary>Протокол дополнительного матча · {report.fixtureId===last?.fixtureId?'последний':'выбранный'}</summary>
+      <label>Сыгранный матч{' '}
+        <select aria-label="Протокол дополнительного матча"
+          value={report.fixtureId} onChange={event=>setReportId(event.target.value)}>
+          {gate.plan.fixtures.filter(fixture=>played.has(fixture.id)).map(fixture=>
+            <option key={fixture.id} value={fixture.id}>
+              {clubs.get(fixture.homeClubId)??fixture.homeClubId} — {clubs.get(fixture.awayClubId)??fixture.awayClubId}
+            </option>)}
+        </select>
+      </label>
+      <M1MatchReport entry={report} catalog={career.catalog}/></details>}
   </section>;
 }

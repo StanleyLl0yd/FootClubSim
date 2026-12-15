@@ -102,15 +102,29 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
         if(selectors.length!==11||!preset||preset.disabled)return null;
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(preset,'attack');
         preset.dispatchEvent(new Event('change',{bubbles:true}));
+        const benchChoices=[...field.querySelectorAll('.extra-bench-choices input[type=checkbox]')];
+        if(!benchChoices.length)return null;
+        const selected=benchChoices.find(node=>node.checked&&!node.disabled);
+        if(!selected)return null;
+        selected.click();
         return selectors.map(node=>node.value);
       });
       assert.equal(choice?.length,11,'Managed XI must be shown for own extra fixture');
-      choices.push({fixtureId:match.id,starters:choice});
+      const bench=await run(()=>[...document.querySelectorAll('.extra-bench-choices input[type=checkbox]')]
+        .filter(node=>node.checked).map(node=>node.parentElement.textContent.trim()));
+      assert.ok(bench.length<12,'Manual removal must not silently refill the bench');
+      choices.push({fixtureId:match.id,starters:choice,benchCount:bench.length});
     }
     await click('Сыграть дополнительный матч',stageSelector);
     await waitStage(index+1);
   }
   if(fixture.controlled)assert.ok(choices.length>0);
+  const visibleCalendar=await run(()=>[...document.querySelectorAll('[data-extra-fixture]')].map(node=>({
+    id:node.dataset.extraFixture,played:node.dataset.extraPlayed,
+  })));
+  assert.deepEqual(visibleCalendar,fixture.plan.fixtures.map(match=>({id:match.id,played:'true'})));
+  const reportOptions=await run(()=>[...document.querySelectorAll('[aria-label="Протокол дополнительного матча"] option')].map(node=>node.value));
+  assert.deepEqual(reportOptions,fixture.plan.fixtures.map(match=>match.id));
   const final=await table();
   assert.equal(final.length,16);
   for(const row of final){
@@ -130,6 +144,7 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
     assert.deepEqual(source.managedXI.starters,choice.starters);
     assert.equal(source.managedXI.tactics.mentality,1);
     assert.equal(source.managedXI.tactics.pressing,70);
+    assert.equal(source.managedXI.bench.length,choice.benchCount);
   }
   // Independent points oracle, not the application placement helper.
   const expected=new Map(before.map(row=>[row.clubId,row.position]));

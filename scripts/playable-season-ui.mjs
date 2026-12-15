@@ -66,6 +66,10 @@ function finalSnapshot() {
     complete: Boolean(document.querySelector('.season-complete')),
     title: document.querySelector('.season-champion')?.textContent.trim()??null,
     championClub:document.querySelector('.season-champion')?.dataset.championClub??null,
+    extraGroups:[...document.querySelectorAll('[data-extra-competition-group]')].map(group=>({
+      position:Number(group.dataset.extraCompetitionGroup),positionEnd:Number(group.dataset.extraPositionEnd),
+      clubIds:[...group.querySelectorAll('[data-extra-club]')].map(row=>row.dataset.extraClub),
+    })),
     podium:[...document.querySelectorAll('[data-podium-place]')].map(row=>({
       place:Number(row.dataset.podiumPlace),club:row.dataset.podiumClub??null,
       points:row.dataset.podiumPoints===undefined?null:Number(row.dataset.podiumPoints),
@@ -476,6 +480,17 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
       assert.equal(slot.text.includes('Ваш клуб'),slot.club===clubId);
     }
   }
+  const expectedExtraGroups=new Map();
+  for(const item of ranking){
+    if(!item.unresolved)continue;
+    const group=expectedExtraGroups.get(item.position)??{
+      position:item.position,positionEnd:item.positionEnd,clubIds:[],
+    };
+    group.clubIds.push(item.row.id);
+    expectedExtraGroups.set(item.position,group);
+  }
+  assert.deepEqual(snapshot.extraGroups,[...expectedExtraGroups.values()],
+    'All unresolved final tiers must identify exactly their actual participants');
   const leader=ranking[0];
   if(leader.unresolved){
     assert.equal(snapshot.championClub,null,'Unresolved final tie must not invent a champion');
@@ -819,6 +834,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   if(personnelSeason)assert.match(await evaluate('document.querySelector("#club-league h3").textContent'),/Лига приколов/u);
   assert.equal(await evaluate('document.querySelectorAll("[data-season-podium]").length'),0,
     'No medals before the final table');
+  assert.equal(await evaluate('document.querySelectorAll("[data-extra-competition]").length'),0,
+    'No extra competition before the final table');
   const startingRanks=await run(()=>[...document.querySelectorAll('.season-columns .season-table tbody tr')]
     .map(row=>({id:row.dataset.standingClub,prior:row.dataset.previousSeasonPosition,
       place:row.cells[0].textContent.trim()})));

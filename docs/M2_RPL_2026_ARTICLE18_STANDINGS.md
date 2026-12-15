@@ -34,3 +34,7 @@ fixture or result is invented. Current ranking remains below points, the
 other Article 18 criteria and actual disciplinary events. The native opening
 table regression checks all sixteen positions and retains the independent
 final-table oracle.
+
+## Additional competition preparation · 2026-12-15
+
+Rechecked RFU document2164, printed page47 (PDF index46), articles18.5–18.6. A completely equal final group requires an extra match or tournament; the league leadership determines its time, venue and conditions. Accumulated-caution bans and warnings do not transfer into that competition; other unserved disqualifications and jurisdictional decisions do. The playable table identifies all unresolved groups and exact participants, and for the managed club projects the existing final journal holds: ignore the modeled accumulated-caution ban, retain other active modeled restrictions (including overlapping bans and injuries). This does not mutate the regular-season journal, clear a player medically, invent an external decision or schedule an extra fixture. The remaining authoritative game-world scheduling, separate match execution and result/discipline integration are still required under #15/#4. No M2 acceptance is inferred.

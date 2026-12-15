@@ -1,6 +1,6 @@
 import type {Fixture} from './fixtures.js';
 import type {InitialCareerSave} from './save.js';
-import type {M1V188Journal} from './m1-v188-league-source-journal.js';
+import type {M1V188Journal,M1V188HoldInspection} from './m1-v188-league-source-journal.js';
 import type {M1V188TableRow} from './m1-v188-provisional-table.js';
 import {deriveM2Rpl2026ResearchStandings}
   from './m2-rpl-2026-standings.js';
@@ -135,4 +135,40 @@ export function deriveM2FinalPodium(rows:readonly M2PlayableStanding[]|null):
       row.previousSeasonPosition!==undefined))return null;
   return [1,2,3].map(place=>rows.find(row=>row.position===place&&
     row.positionEnd===place&&row.unresolved===null)??null);
+}
+
+export type M2ExtraCompetitionGroup=Readonly<{
+  position:number;positionEnd:number;clubIds:readonly string[];
+}>;
+
+/** Article 18.5 identifies participants, not organizer decisions or fixtures. */
+export function deriveM2ExtraCompetitionGroups(rows:readonly M2PlayableStanding[]|null):
+  readonly M2ExtraCompetitionGroup[]|null{
+  if(!rows||rows.length!==16||rows.some(row=>row.played!==30||
+      row.previousSeasonPosition!==undefined))return null;
+  const groups=new Map<number,M2ExtraCompetitionGroup>();
+  for(const row of rows){
+    if(row.unresolved!=='EXTRA_MATCH_REQUIRED')continue;
+    const group=groups.get(row.position);
+    groups.set(row.position,{position:row.position,positionEnd:row.positionEnd,
+      clubIds:[...(group?.clubIds??[]),row.clubId]});
+  }
+  return [...groups.values()];
+}
+
+/** Article 18.6: accumulated-caution bans do not carry into the extra
+ * competition. Other active modelled restrictions remain visible. This is
+ * preparation only, never registration, medical clearance or a KDK ruling. */
+export function deriveM2ExtraCompetitionHoldPlan(inspection:M1V188HoldInspection|null,
+  clubId:string):Readonly<{retainedPlayerIds:readonly string[];
+    ignoredCautionBanIds:readonly string[]}>|null{
+  if(!inspection?.ok||inspection.journalRevision!==240)return null;
+  const retained=new Set<string>(),ignored=new Set<string>();
+  for(const hold of inspection.holds){
+    if(hold.clubId!==clubId||hold.remainingOwnFixtures===0||
+        hold.reason==='simple-caution-history')continue;
+    if(hold.reason==='four-cautions')ignored.add(hold.playerId);
+    else retained.add(hold.playerId);
+  }
+  return {retainedPlayerIds:[...retained].sort(),ignoredCautionBanIds:[...ignored].sort()};
 }

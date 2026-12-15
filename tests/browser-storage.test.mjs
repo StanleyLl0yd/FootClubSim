@@ -24,6 +24,7 @@ function makeDatabaseStub() {
     transaction(_store, mode) {
       if (quotaThrowOnTransaction)
         throw new DOMException('storage quota', 'QuotaExceededError');
+      let pendingReads = 0;
       const tx = { error: null, oncomplete: null, onabort: null, onerror: null,
         abort() { queueMicrotask(() => tx.onabort?.()); }, objectStore() {
         return {
@@ -52,10 +53,12 @@ function makeDatabaseStub() {
           get(key) {
             assert.ok(mode === 'readonly' || mode === 'readwrite');
             const request = { result: undefined, onsuccess: null };
+            pendingReads++;
             queueMicrotask(() => {
               request.result = entries.get(key);
               request.onsuccess?.();
-              if (mode === 'readonly') tx.oncomplete?.();
+              pendingReads--;
+              if (mode === 'readonly' && pendingReads === 0) tx.oncomplete?.();
             });
             return request;
           },

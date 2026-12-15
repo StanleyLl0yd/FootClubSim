@@ -84,28 +84,11 @@ export async function createM1V188PersistedLeague(
   const initial=await loadInitialCareer(careerId);
   const first=startM1V188LeagueJournal(initial);
   if(!first.ok)throw fail('CORRUPTED');
-  return transact('readwrite',(store,_abort,success,error)=>{
-    const req=store.add(first.journal,careerId);
-    req.onerror=()=>error(fail(req.error?.name==='ConstraintError'?
-      'ALREADY_EXISTS':quota(req.error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));
-    success(first.journal);
-  });
+  return addRegularWithoutExtra(careerId,first.journal);
 }
 export async function loadM1V188PersistedLeague(
   careerId:string):Promise<M1V188Journal>{
-  if(!isStableId(careerId))throw fail('INVALID_ID');
-  const initial=await loadInitialCareer(careerId);
-  return transact('readonly',(store,abort,success,error)=>{
-    const req=store.get(careerId);
-    req.onsuccess=()=>{
-      if(req.result===undefined){abort(fail('NOT_FOUND'));return;}
-      const checked=validateM1V188LeagueJournal(initial,req.result);
-      if(!checked.ok){abort(fail('CORRUPTED'));return;}
-      success(checked.journal);
-    };
-    req.onerror=()=>error(fail(quota(req.error)?
-      'QUOTA_EXCEEDED':'STORAGE_FAILED'));
-  });
+  return (await loadM1V188PersistedCareer(careerId)).journal;
 }
 /** Read/replay/revision compare/write stay inside one readwrite IDB tx. */
 export async function commitM1V188PersistedLeagueMatch(
@@ -117,13 +100,7 @@ export async function commitM1V188PersistedLeagueMatch(
     throw fail('DOMAIN_REJECTED');
   const initial=await loadInitialCareer(careerId);
   return transact('readwrite',(store,abort,success,error)=>{
-    const read=store.get(careerId);
-    read.onerror=()=>error(fail(quota(read.error)?
-      'QUOTA_EXCEEDED':'STORAGE_FAILED'));
-    read.onsuccess=()=>{
-      if(read.result===undefined){abort(fail('NOT_FOUND'));return;}
-      const prior=validateM1V188LeagueJournal(initial,read.result);
-      if(!prior.ok){abort(fail('CORRUPTED'));return;}
+    readRegularForWrite(store,initial,careerId,abort,error,prior=>{
       if(prior.journal.revision!==expectedRevision){
         abort(fail('STALE_REVISION'));return;
       }
@@ -143,7 +120,7 @@ export async function commitM1V188PersistedLeagueMatch(
       put.onerror=()=>error(fail(quota(put.error)?
         'QUOTA_EXCEEDED':'STORAGE_FAILED'));
       success(next.journal);
-    };
+    });
   });
 }
 
@@ -156,36 +133,19 @@ export async function changeM2PersistedLeagueDelegation(
   if(!isStableId(careerId))throw fail('INVALID_ID');
   const initial=await loadInitialCareer(careerId);
   return transact('readwrite',(store,abort,success,error)=>{
-    const read=store.get(careerId);
-    read.onerror=()=>error(fail(quota(read.error)?
-      'QUOTA_EXCEEDED':'STORAGE_FAILED'));
-    read.onsuccess=()=>{
-      if(read.result===undefined){abort(fail('NOT_FOUND'));return;}
-      const next=changeM2LeagueDelegation(initial,read.result,
+    readRegularForWrite(store,initial,careerId,abort,error,prior=>{
+      const next=changeM2LeagueDelegation(initial,prior.journal,
         expectedRevision,expectedDelegationRevision,assignment);
       if(!next.ok){
         abort(next.error==='STALE_REVISION'?fail('STALE_REVISION'):
           next.error==='INVALID_JOURNAL'?fail('CORRUPTED'):
           fail('DOMAIN_REJECTED',next.error));return;
       }
-      const persist=()=>{
-        let put:IDBRequest<IDBValidKey>;
-        try{put=store.put(next.journal,careerId);}
-        catch(reason){abort(fail(quota(reason)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));return;}
-        put.onerror=()=>error(fail(quota(put.error)?
-          'QUOTA_EXCEEDED':'STORAGE_FAILED'));
-        success(next.journal);
-      };
-      // The separate stage pins the final delegation contract. Until the
-      // stage has its own versioned delegation history, freeze it once played.
-      if(next.journal.revision!==240){persist();return;}
-      const extra=store.get(extraKey(careerId));
-      extra.onerror=()=>error(fail(quota(extra.error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));
-      extra.onsuccess=()=>{
-        if(extra.result!==undefined)abort(fail('EXTRA_STARTED'));
-        else persist();
-      };
-    };
+      const put=store.put(next.journal,careerId);
+      put.onerror=()=>error(fail(quota(put.error)?
+        'QUOTA_EXCEEDED':'STORAGE_FAILED'));
+      success(next.journal);
+    });
   });
 }
 
@@ -200,13 +160,7 @@ export async function restoreM1V188PersistedLeague(
   const checked=validateM1V188LeagueJournal(initial,untrusted);
   if(!checked.ok||checked.journal.careerId!==careerId)
     throw fail('CORRUPTED');
-  return transact('readwrite',(objectStore,_abort,success,error)=>{
-    const req=objectStore.add(checked.journal,careerId);
-    req.onerror=()=>error(fail(
-      req.error?.name==='ConstraintError'?'ALREADY_EXISTS':
-        quota(req.error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));
-    success(checked.journal);
-  });
+  return addRegularWithoutExtra(careerId,checked.journal);
 }
 
 
@@ -240,6 +194,34 @@ function checkedCareer(initial:Awaited<ReturnType<typeof loadInitialCareer>>,
   const stage=inspectM2ExtraCompetition(initial,checked.journal,extra);
   if(!stage.ok||stage.journal.revision===0)return null;
   return {journal:checked.journal,extra:stage.journal};
+}
+/** Ordinary APIs must not create or alter a season beside orphaned
+ * extra data. A played stage also freezes its regular source/delegation. */
+function readRegularForWrite(store:IDBObjectStore,
+  initial:Awaited<ReturnType<typeof loadInitialCareer>>,careerId:string,
+  abort:Abort,error:Abort,ready:(prior:M1V188PersistedCareer)=>void):void{
+  readCareerPair(store,careerId,abort,error,(regular,extra)=>{
+    if(regular===undefined){
+      abort(fail(extra===undefined?'NOT_FOUND':'CORRUPTED'));return;
+    }
+    const prior=checkedCareer(initial,regular,extra);
+    if(!prior){abort(fail('CORRUPTED'));return;}
+    if(prior.extra){abort(fail('EXTRA_STARTED'));return;}
+    ready(prior);
+  });
+}
+function addRegularWithoutExtra(careerId:string,journal:M1V188Journal):
+  Promise<M1V188Journal>{
+  return transact('readwrite',(store,abort,success,error)=>{
+    readCareerPair(store,careerId,abort,error,(regular,extra)=>{
+      if(regular!==undefined){abort(fail('ALREADY_EXISTS'));return;}
+      if(extra!==undefined){abort(fail('CORRUPTED'));return;}
+      const req=store.add(journal,careerId);
+      req.onerror=()=>error(fail(req.error?.name==='ConstraintError'?
+        'ALREADY_EXISTS':quota(req.error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));
+      success(journal);
+    });
+  });
 }
 /** Both records come from the same readonly transaction snapshot. */
 export async function loadM1V188PersistedCareer(

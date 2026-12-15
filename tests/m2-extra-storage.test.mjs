@@ -6,6 +6,8 @@ import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,applyM1V188LeagueMatch
   from '../dist/core/m1-v188-league-source-journal.js';
 import {saveNewInitialCareer} from '../dist/browser/initial-career-store.js';
 import {loadM1V188PersistedCareer,restoreM1V188PersistedCareer,
+  createM1V188PersistedLeague,loadM1V188PersistedLeague,restoreM1V188PersistedLeague,
+  commitM1V188PersistedLeagueMatch,changeM2PersistedLeagueDelegation,
   commitM2PersistedExtraCompetitionMatch}
   from '../dist/browser/m1-v188-league-store.js';
 
@@ -107,10 +109,20 @@ test('orphan or invalid extra data fail closed and cannot be overwritten by ordi
     stub.entries.set(extraKey,corrupt);
     await assert.rejects(()=>loadM1V188PersistedCareer(career.careerId),is('CORRUPTED'));
     await assert.rejects(()=>restoreM1V188PersistedCareer(career.careerId,zero.journal),is('CONFLICT'));
+    await assert.rejects(()=>createM1V188PersistedLeague(career.careerId),is('CORRUPTED'));
+    await assert.rejects(()=>restoreM1V188PersistedLeague(career.careerId,zero.journal),is('CORRUPTED'));
+    await assert.rejects(()=>loadM1V188PersistedLeague(career.careerId),is('CORRUPTED'));
     assert.equal(stub.entries.size,1);
     stub.entries.set(stub.keyOf(career.careerId),zero.journal);
     await assert.rejects(()=>loadM1V188PersistedCareer(career.careerId),is('CORRUPTED'));
     await assert.rejects(()=>restoreM1V188PersistedCareer(career.careerId,zero.journal),is('CONFLICT'));
+    await assert.rejects(()=>loadM1V188PersistedLeague(career.careerId),is('CORRUPTED'));
+    const proposal=prepareM1V188LeagueMatch(career,zero.journal);
+    assert.ok(proposal?.ok);
+    await assert.rejects(()=>commitM1V188PersistedLeagueMatch(
+      career.careerId,0,proposal.request),is('CORRUPTED'));
+    await assert.rejects(()=>changeM2PersistedLeagueDelegation(
+      career.careerId,0,0,{lineup:null,tactics:null}),is('CORRUPTED'));
     assert.deepEqual(stub.entries.get(extraKey),corrupt);
     assert.deepEqual(stub.entries.get(stub.keyOf(career.careerId)),zero.journal);
   }finally{if(original===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=original;}

@@ -1,0 +1,28 @@
+name: M2 final deduction focused rule evidence
+on:
+  push:
+    branches: [evidence/m2-final-deductions]
+permissions: {}
+jobs:
+  standings:
+    name: Verify scoped final-table deductions and existing Article 18 ordering
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact evidence branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile domain and verify complete standings test file
+        run: |
+          npm run build:core
+          node --test tests/m2-rpl-2026-standings.test.mjs

@@ -106,14 +106,15 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
         if(!benchChoices.length)return null;
         const selected=benchChoices.find(node=>node.checked&&!node.disabled);
         if(!selected)return null;
+        const initialBenchCount=benchChoices.filter(node=>node.checked).length;
         selected.click();
-        return selectors.map(node=>node.value);
+        return {starters:selectors.map(node=>node.value),initialBenchCount};
       });
-      assert.equal(choice?.length,11,'Managed XI must be shown for own extra fixture');
+      assert.equal(choice?.starters.length,11,'Managed XI must be shown for own extra fixture');
       const bench=await run(()=>[...document.querySelectorAll('.extra-bench-choices input[type=checkbox]')]
         .filter(node=>node.checked).map(node=>node.parentElement.textContent.trim()));
-      assert.ok(bench.length<12,'Manual removal must not silently refill the bench');
-      choices.push({fixtureId:match.id,starters:choice,benchCount:bench.length});
+      assert.equal(bench.length,choice.initialBenchCount-1,'Manual removal must not silently refill the bench');
+      choices.push({fixtureId:match.id,starters:choice.starters,benchCount:bench.length});
     }
     await click('Сыграть дополнительный матч',stageSelector);
     await waitStage(index+1);
@@ -188,6 +189,7 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
     controlled:fixture.controlled,regularFixtures:240,extraFixtures:extra.revision,
     manualMatches:choices.length,archiveBytes:Buffer.byteLength(archive.json),
     nativeIndexedDB:true,nativeDownload:true,nativeFileRestore:true,regularUnchanged:true};
+  await writeFile(join(directory,'restored-v2.json'),archive.json);
   await writeFile(join(directory,'native-result.json'),JSON.stringify(result,null,2)+'\n');
   console.log('M2_EXTRA_NATIVE',JSON.stringify(result));
 }

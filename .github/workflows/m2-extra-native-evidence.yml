@@ -1,0 +1,85 @@
+name: M2 extra-stage isolated native UI evidence
+
+on:
+  push:
+    branches: [evidence/m2-extra-native]
+
+permissions: {}
+
+jobs:
+  extra-native:
+    name: Chrome extra-stage UI, native IndexedDB and archive round trip
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact evidence branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build domain and prepare one real regular-season archive
+        env:
+          FOOTCLUBSIM_EXTRA_FIXTURE_DIR: ${{ runner.temp }}/m2-extra-fixture
+        run: |
+          npm run build:core
+          if ($LASTEXITCODE -ne 0) { throw 'Domain build failed' }
+          node scripts/m2-extra-native-prepare.mjs --seed=42 --allow-controlled
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture preparation failed' }
+      - name: Build only isolated native evidence output
+        env:
+          FOOTCLUBSIM_EXTRA_FIXTURE_DIR: ${{ runner.temp }}/m2-extra-fixture
+        run: node node_modules/vite/bin/vite.js build --config scripts/m2-extra-native-vite.config.mjs
+      - name: Real Chrome file import, extra matches, download and restore
+        shell: pwsh
+        env:
+          FOOTCLUBSIM_EXTRA_FIXTURE_DIR: ${{ runner.temp }}/m2-extra-fixture
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $browserPaths = @(
+            "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe"
+            "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+          )
+          $browser = $browserPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$browser) { throw 'Chrome not installed' }
+          $preview = Start-Process -FilePath 'node' -ArgumentList @(
+            'node_modules/vite/bin/vite.js', 'preview', '--config', 'scripts/m2-extra-native-vite.config.mjs',
+            '--host', '127.0.0.1', '--port', '4173', '--strictPort'
+          ) -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP/extra-preview.log" -RedirectStandardError "$env:RUNNER_TEMP/extra-preview-error.log"
+          try {
+            $ready = $false
+            foreach ($attempt in 1..40) {
+              try {
+                $response = Invoke-WebRequest -Uri 'http://127.0.0.1:4173/' -TimeoutSec 2
+                if ($response.StatusCode -eq 200) { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) {
+              Get-Content "$env:RUNNER_TEMP/extra-preview-error.log"
+              throw 'Isolated preview did not start'
+            }
+            node scripts/chromium-e2e.mjs "$browser" 'http://127.0.0.1:4173/' --extra-stage
+            if ($LASTEXITCODE -ne 0) { throw 'Extra-stage native test failed' }
+          } finally {
+            Stop-Process -Id $preview.Id -Force -ErrorAction SilentlyContinue
+          }
+      - name: Retain synthetic test fixture and scoped evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: m2-extra-native-evidence
+          path: |
+            ${{ runner.temp }}/m2-extra-fixture/fixture.json
+            ${{ runner.temp }}/m2-extra-fixture/regular.json
+            ${{ runner.temp }}/m2-extra-fixture/restored-v2.json
+            ${{ runner.temp }}/m2-extra-fixture/native-result.json
+          if-no-files-found: warn
+          retention-days: 30

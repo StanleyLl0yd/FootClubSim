@@ -7,10 +7,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { exercisePlayableSeason } from './playable-season-ui.mjs';
+import {exerciseM2ExtraStageNative} from './m2-extra-stage-native.mjs';
 
 const executable = process.argv[2];
 const targetUrl = process.argv[3] ?? 'http://127.0.0.1:4173/';
-const fullSeason = process.argv[4] === '--playable-season';
+const extraStage = process.argv[4] === '--extra-stage';
+const fullSeason = process.argv[4] === '--playable-season' || extraStage;
 const privateFlag = fullSeason ? null : process.argv[4] ?? null;
 if (privateFlag !== null && privateFlag !== '--incognito' && privateFlag !== '--inprivate') {
   console.error('Unknown browser mode, expected --incognito or --inprivate');
@@ -345,7 +347,8 @@ async function run() {
 
     await send('Page.navigate', { url: targetUrl });
     if (fullSeason) {
-      await exercisePlayableSeason({
+      const exercise=extraStage?exerciseM2ExtraStageNative:exercisePlayableSeason;
+      await exercise({
         evaluate,
         reload: () => send('Page.reload', { ignoreCache: true }),
         browser: process.platform + ' ' + executable.split(/[\\/]/u).at(-1),

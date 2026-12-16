@@ -13,6 +13,8 @@ type Row={clubId:string;played:number;wins:number;draws:number;losses:number;
   awayWins:number;awayGoals:number;deductedPoints?:number};
 type Played={fixtureId:string;homeClubId:string;awayClubId:string;
   homeGoals:number;awayGoals:number};
+type LossScore={goalsFor:number;goalsAgainst:number};
+type Award={losingClubId:string;score:LossScore};
 type Input={phase:Phase;clubIds:readonly string[];played:readonly Played[];
   disciplinaryPoints?:Readonly<Record<string,number>>;
   previousSeasonPositions?:Readonly<Record<string,number>>};
@@ -59,22 +61,34 @@ const compare=(a:readonly number[],b:readonly number[])=>{
   return 0;
 };
 
-/** Article 22.1–4: only completed fixtures with caller-verified,
- * already effective, single-team standard 0:3 defeats are supported.
- * Decisions are separate inputs, not authority to change the source journal.
- * No pending decisions, alternate scores or double defeats.
+/** Article 22.1–4: completed fixtures with caller-verified effective
+ * single-team defeats. Standard claims retain their exact historical shape.
+ * An alternate losing score requires a separately verified regulatory basis;
+ * the reference is not authenticated here. No pending or double defeats.
  */
-function standardDefeats(raw:unknown,decisionIds:Set<string>):Map<string,string>|null{
+function awardedDefeats(raw:unknown,decisionIds:Set<string>):Map<string,Award>|null{
   if(!isDenseDataArray(raw,240))return null;
-  const byFixture=new Map<string,string>();
+  const byFixture=new Map<string,Award>();
   for(const item of raw){
-    if(!record(item)||!hasExactDataKeys(item,
-        ['decisionId','fixtureId','losingClubId'])||
+    const baseKeys=['decisionId','fixtureId','losingClubId'];
+    if(!record(item))return null;
+    const alternate=hasExactDataKeys(item,[...baseKeys,'regulationRef','awardedScore']);
+    if(!alternate&&!hasExactDataKeys(item,baseKeys)||
         !isStableId(item.decisionId)||!isStableId(item.fixtureId)||
         !isStableId(item.losingClubId)||decisionIds.has(item.decisionId)||
         byFixture.has(item.fixtureId))return null;
+    let awarded:LossScore={goalsFor:0,goalsAgainst:3};
+    if(alternate){
+      const rawScore=item.awardedScore;
+      if(!isStableId(item.regulationRef)||!record(rawScore)||
+          !hasExactDataKeys(rawScore,['goalsFor','goalsAgainst'])||
+          !score(rawScore.goalsFor)||!score(rawScore.goalsAgainst)||
+          typeof rawScore.goalsFor!=='number'||typeof rawScore.goalsAgainst!=='number'||
+          rawScore.goalsFor>=rawScore.goalsAgainst)return null;
+      awarded={goalsFor:rawScore.goalsFor,goalsAgainst:rawScore.goalsAgainst};
+    }
     decisionIds.add(item.decisionId);
-    byFixture.set(item.fixtureId,item.losingClubId);
+    byFixture.set(item.fixtureId,{losingClubId:item.losingClubId,score:awarded});
   }
   return byFixture;
 }
@@ -116,7 +130,7 @@ function finalDeductions(raw:unknown,phase:Phase,clubs:readonly string[],
  * caller must establish each decision's scope, effectiveness and authority.
  */
 export function deriveM2Rpl2026ResearchStandings(
-  raw:unknown,effectiveStandardDefeats:unknown=[],effectiveFinalDeductions?:unknown,
+  raw:unknown,effectiveDefeats:unknown=[],effectiveFinalDeductions?:unknown,
 ):M2RplStandingResult{
   if(!record(raw))return fail('INVALID_INPUT');
   const keys=['phase','clubIds','played',
@@ -139,7 +153,7 @@ export function deriveM2Rpl2026ResearchStandings(
      input.previousSeasonPositions!==undefined&&!previous)
     return fail('INVALID_INPUT');
   const decisionIds=new Set<string>();
-  const awards=standardDefeats(effectiveStandardDefeats,decisionIds);
+  const awards=awardedDefeats(effectiveDefeats,decisionIds);
   const deductions=finalDeductions(effectiveFinalDeductions,phase,ids,decisionIds);
   if(!awards||!deductions)return fail('INVALID_INPUT');
   const byId=new Map(ids.map(id=>[id,empty(id)]));
@@ -161,16 +175,18 @@ export function deriveM2Rpl2026ResearchStandings(
     if(knownFixtures.has(f.fixtureId)||directed.has(pair))
       return fail('DUPLICATE_FIXTURE');
     knownFixtures.add(f.fixtureId);directed.add(pair);
-    const losingClub=awards.get(f.fixtureId);
-    if(losingClub!==undefined){
-      if(losingClub!==f.homeClubId&&losingClub!==f.awayClubId)
+    const award=awards.get(f.fixtureId);
+    if(award!==undefined){
+      if(award.losingClubId!==f.homeClubId&&award.losingClubId!==f.awayClubId)
         return fail('INVALID_INPUT');
-      const homeLoses=losingClub===f.homeClubId;
+      const homeLoses=award.losingClubId===f.homeClubId;
       const actualLosingMargin=homeLoses?
         f.awayGoals-f.homeGoals:f.homeGoals-f.awayGoals;
-      // Article 22.3 retains an actual loss only when its margin is larger.
-      if(actualLosingMargin<=3)f={...f,
-        homeGoals:homeLoses?0:3,awayGoals:homeLoses?3:0};
+      const {goalsFor,goalsAgainst}=award.score;
+      // Article 22.3 compares with the applicable awarded margin, not always three.
+      if(actualLosingMargin<=goalsAgainst-goalsFor)f={...f,
+        homeGoals:homeLoses?goalsFor:goalsAgainst,
+        awayGoals:homeLoses?goalsAgainst:goalsFor};
       awards.delete(f.fixtureId);
     }
     countedFixtures.push(f);

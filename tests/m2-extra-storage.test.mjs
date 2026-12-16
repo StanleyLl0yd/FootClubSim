@@ -151,6 +151,16 @@ test('advisory extra pause rejects unfinished season and safely discards only in
       {...bad,expectedRevision:241},60),is('STALE_REVISION'));
     await assert.rejects(()=>advanceM2PersistedExtraPause(career.careerId,0,0,
       bad,60),is('INVALID_EXTRA_PAUSE'));
+    let read=false;
+    const accessor={...bad};
+    Object.defineProperty(accessor,'expectedRevision',{enumerable:true,get(){read=true;return 240;}});
+    await assert.rejects(()=>advanceM2PersistedExtraPause(career.careerId,0,0,
+      accessor,60),is('STALE_REVISION'));
+    assert.equal(read,false);
+    await assert.rejects(()=>commitM2PersistedExtraCompetitionMatch(career.careerId,0,0,
+      undefined,[],[],undefined),is('STALE_REVISION'));
+    await assert.rejects(()=>commitM2PersistedExtraCompetitionMatch(career.careerId,0,0,
+      undefined,[],[],bad),is('INVALID_EXTRA_PAUSE'));
     assert.deepEqual(stub.entries.get(key),bad);
     await discardInvalidM2PersistedExtraPause(career.careerId,0,0);
     assert.equal(stub.entries.has(key),false);

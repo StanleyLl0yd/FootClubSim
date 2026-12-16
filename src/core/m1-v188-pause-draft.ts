@@ -1,5 +1,5 @@
 import {sameCanonicalValue} from './canonical-value.js';
-import {isPlainJsonTree} from './plain-json-tree.js';
+import {isPlainJsonTree,isPlainJsonItemArray} from './plain-json-tree.js';
 import {prepareM1V188LeagueMatch,
   prepareM2ExtraCompetitionMatch,type M2ExtraCompetitionJournal,
   type M1V188Entry,type M1V188Journal,type M1V188ManagedXI,
@@ -268,10 +268,8 @@ export function appendM2ExtraPauseChoices(draft:M1V188PauseDraft,
   substitutions:unknown,coachingChoices:unknown):Readonly<{
   substitutions:readonly unknown[];coachingChoices:readonly unknown[];
 }>|null{
-  if(!isPlainJsonTree(substitutions)||!isPlainJsonTree(coachingChoices)||
-      !Array.isArray(substitutions)||!Array.isArray(coachingChoices)||
-      draft.substitutions.length+substitutions.length>5||
-      draft.coachingChoices.length+coachingChoices.length>8||
+  if(!isPlainJsonItemArray(substitutions,5-draft.substitutions.length)||
+      !isPlainJsonItemArray(coachingChoices,8-draft.coachingChoices.length)||
       ![...substitutions,...coachingChoices].every(choice=>record(choice)&&
         choice.elapsedSeconds===draft.pauseMinute*60))return null;
   return {substitutions:[...draft.substitutions,...substitutions],

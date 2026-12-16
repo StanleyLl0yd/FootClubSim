@@ -6,7 +6,7 @@ import {startM1V188LeagueJournal,validateM1V188LeagueJournal,
   from '../core/m1-v188-league-source-journal.js';
 import {isStableId} from '../core/identifiers.js';
 import {M2_EXTRA_MAX_FIXTURES} from '../core/m2-extra-competition.js';
-import {sameCanonicalValue} from '../core/canonical-value.js';
+import {sameCanonicalValue,sameCanonicalDataValue} from '../core/canonical-value.js';
 import {createM2ExtraPauseDraft,recoverM2ExtraPauseDraft,verifyM2ExtraPauseContinuation,
   advanceM2ExtraPauseDraft,appendM2ExtraPauseChoices,type M1V188RecoveredPause} from '../core/m1-v188-pause-draft.js';
 
@@ -297,7 +297,7 @@ export async function startM2PersistedExtraPause(careerId:string,
           expectedRevision,managedXI);
         const draft=proposal?.ok?createM2ExtraPauseDraft(proposal,pauseMinute):null;
         if(!draft||!proposal?.ok){abort(fail('DOMAIN_REJECTED'));return;}
-        if(raw!==undefined&&!sameCanonicalValue(raw,draft)){
+        if(raw!==undefined&&!sameCanonicalDataValue(raw,draft)){
           abort(fail('INVALID_EXTRA_PAUSE'));return;
         }
         if(raw===undefined){
@@ -326,7 +326,7 @@ export async function advanceM2PersistedExtraPause(careerId:string,
         abort(fail('STALE_REVISION'));return;
       }
       readExtraPause(store,careerId,abort,error,raw=>{
-        if(raw===undefined||!sameCanonicalValue(raw,expectedDraft)){
+        if(raw===undefined||!sameCanonicalDataValue(raw,expectedDraft)){
           abort(fail('STALE_REVISION'));return;
         }
         const recovered=recoverM2ExtraPauseDraft(initial,checked.journal,checked.extra,raw);
@@ -346,7 +346,7 @@ export async function cancelM2PersistedExtraPause(careerId:string,raw:unknown):P
   if(!isStableId(careerId))throw fail('INVALID_ID');
   await transact('readwrite',(store,abort,success,error)=>{
     readExtraPause(store,careerId,abort,error,prior=>{
-      if(prior===undefined||!sameCanonicalValue(prior,raw)){
+      if(prior===undefined||!sameCanonicalDataValue(prior,raw)){
         abort(fail('STALE_REVISION'));return;
       }
       const del=store.delete(extraPauseKey(careerId));
@@ -405,7 +405,7 @@ export async function commitM2PersistedExtraCompetitionMatch(
         abort(fail('STALE_REVISION'));return;
       }
       readExtraPause(store,careerId,abort,error,raw=>{
-        if(!sameCanonicalValue(raw,expectedDraft)){
+        if(!sameCanonicalDataValue(raw,expectedDraft)){
           abort(fail('STALE_REVISION'));return;
         }
         const recovered=raw===undefined?null:

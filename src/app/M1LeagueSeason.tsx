@@ -1039,6 +1039,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       <span className="season-counter">{journal?
         journal.revision+' / 240 матчей':'Сезон не открыт'}</span>
     </div>
+    {journal&&journal.revision>0&&journal.entries[0]?.source.specialGoalSourceVersion!==3&&
+      <p className="subtle" role="status">Эта карьера сохраняет прежнюю модель матча. Улучшенное влияние состава и тактики действует в новых карьерах; уже сыгранные матчи не пересчитываются.</p>}
     <details className="club-rules-note" open={!journal||undefined}>
     <summary>О тестовой версии и правилах</summary>
     <p className="subtle">
@@ -1046,6 +1048,14 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       Прогресс сохраняется в браузере. Составы вымышленные; таблица учитывает
       реализованные критерии статьи 18, но полный регламент ещё не реализован.
     </p>
+    {journal&&<p className="subtle" data-match-source={journal.revision===0?
+      (halfTime??preview)?.request.specialGoalSourceVersion??3:
+      journal.entries[0]?.source.specialGoalSourceVersion??0}>
+      {(journal.revision===0?(halfTime??preview)?.request.specialGoalSourceVersion??3:
+        journal.entries[0]?.source.specialGoalSourceVersion)===3?
+        'Модель матча 3: сила линий, состав и противодействие тактик.':
+        'Прежняя модель матча: сохранено исходное воспроизведение карьеры.'}
+    </p>}
     {journal&&<p className="subtle" data-discipline-policy={activeDiscipline===3?3:2}>
       {activeDiscipline===3?
         'Автоматические дисквалификации: правила РФС (ст. 15–17). Дополнительные решения КДК не моделируются.':

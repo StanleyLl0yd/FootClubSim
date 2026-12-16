@@ -206,13 +206,19 @@ export function recoverM1V188PauseDraft(
     [2,undefined],[3,undefined],[4,undefined],
     [undefined,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],
   ];
+  const witness=draft.prematchWitness.sourceVersions;
+  // Source 3 always carries a version witness. Never guess it for an
+  // unwitnessed legacy first-match draft that happens to share a prefix.
+  const source3Models:readonly Model[]=
+    ([5,6,7,8,2,3,4,undefined] as const).flatMap(medical=>
+      ([2,undefined] as const).map(calendar=>[medical,3,calendar] as const));
   const models:readonly Model[]=journal.revision===0?
-    [[5,3,2],[5,2,2],[6,2,2],[7,2,2],[8,2,2],...oldFirst.map(([medical,goal])=>
+    record(witness)&&witness.specialGoal===3?source3Models:
+    [[5,2,2],[6,2,2],[7,2,2],[8,2,2],...oldFirst.map(([medical,goal])=>
       [medical,goal,undefined] as const)]:
     [[journal.entries.at(-1)?.source.medicalPolicyVersion,
       journal.entries[0]?.source.specialGoalSourceVersion,
       journal.entries[0]?.source.fixtureCalendarPolicyVersion]];
-  const witness=draft.prematchWitness.sourceVersions;
   if(journal.disciplinePolicyVersion===3&&
       (!record(witness)||witness.discipline!==3))return null;
   const discipline=journal.revision>0?journal.disciplinePolicyVersion:

@@ -9,7 +9,7 @@ import {loadM1V188PersistedCareer,restoreM1V188PersistedCareer,
   createM1V188PersistedLeague,loadM1V188PersistedLeague,restoreM1V188PersistedLeague,
   commitM1V188PersistedLeagueMatch,changeM2PersistedLeagueDelegation,
   commitM2PersistedExtraCompetitionMatch,loadM2PersistedExtraPause,
-  startM2PersistedExtraPause,cancelM2PersistedExtraPause,discardInvalidM2PersistedExtraPause}
+  startM2PersistedExtraPause,advanceM2PersistedExtraPause,cancelM2PersistedExtraPause,discardInvalidM2PersistedExtraPause}
   from '../dist/browser/m1-v188-league-store.js';
 
 // Transactional test double: requests may enqueue more requests, and
@@ -147,8 +147,39 @@ test('advisory extra pause rejects unfinished season and safely discards only in
     await assert.rejects(()=>cancelM2PersistedExtraPause(career.careerId,{...bad,expectedRevision:241}),is('STALE_REVISION'));
     await assert.rejects(()=>discardInvalidM2PersistedExtraPause(career.careerId,1,0),is('STALE_REVISION'));
     assert.deepEqual(stub.entries.get(key),bad);
+    await assert.rejects(()=>advanceM2PersistedExtraPause(career.careerId,0,0,
+      {...bad,expectedRevision:241},60),is('STALE_REVISION'));
+    await assert.rejects(()=>advanceM2PersistedExtraPause(career.careerId,0,0,
+      bad,60),is('INVALID_EXTRA_PAUSE'));
+    let read=false;
+    const accessor={...bad};
+    Object.defineProperty(accessor,'expectedRevision',{enumerable:true,get(){read=true;return 240;}});
+    await assert.rejects(()=>advanceM2PersistedExtraPause(career.careerId,0,0,
+      accessor,60),is('STALE_REVISION'));
+    assert.equal(read,false);
+    await assert.rejects(()=>commitM2PersistedExtraCompetitionMatch(career.careerId,0,0,
+      undefined,[],[],undefined),is('STALE_REVISION'));
+    await assert.rejects(()=>commitM2PersistedExtraCompetitionMatch(career.careerId,0,0,
+      undefined,[],[],bad),is('INVALID_EXTRA_PAUSE'));
+    assert.deepEqual(stub.entries.get(key),bad);
     await discardInvalidM2PersistedExtraPause(career.careerId,0,0);
     assert.equal(stub.entries.has(key),false);
     assert.deepEqual(await loadM1V188PersistedCareer(career.careerId),{journal:zero.journal});
   }finally{if(original===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=original;}
+});
+
+
+test('extra checkpoint choice accumulation admits only new orders at the visible minute',async()=>{
+  const {appendM2ExtraPauseChoices}=await import('../dist/core/m1-v188-pause-draft.js');
+  const earlier={outPlayerId:'a',inPlayerId:'b',elapsedSeconds:2700};
+  const draft={pauseMinute:60,substitutions:[earlier],coachingChoices:[]};
+  const next={outPlayerId:'c',inPlayerId:'d',elapsedSeconds:3600};
+  const snapshot=JSON.stringify(draft);
+  assert.deepEqual(appendM2ExtraPauseChoices(draft,[next],[]),
+    {substitutions:[earlier,next],coachingChoices:[]});
+  for(const invalid of [{...next,elapsedSeconds:2700},{...next,elapsedSeconds:4200},null])
+    assert.equal(appendM2ExtraPauseChoices(draft,[invalid],[]),null);
+  assert.equal(appendM2ExtraPauseChoices(draft,Array(1),[]),null);
+  assert.equal(appendM2ExtraPauseChoices({...draft,substitutions:Array(5).fill(earlier)},[next],[]),null);
+  assert.equal(JSON.stringify(draft),snapshot);
 });

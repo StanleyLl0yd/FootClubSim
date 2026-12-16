@@ -223,3 +223,83 @@ test('Article 22 only admits explicit effective standard single-team claims for 
   assert.equal(accessed,false);
   assert.deepEqual(rank({...input,administrativeResults:[award]}),invalid);
 });
+
+
+const finalInput=()=>({phase:'final',clubIds:ids,
+  played:generateDoubleRoundRobin(ids).flatMap(r=>r.fixtures).map(f=>
+    fixture(f.id,f.homeClubId,f.awayClubId,0,0)),
+  disciplinaryPoints:blankCards()});
+const deduction=(decisionId,clubId,points)=>({decisionId,
+  targetCompetitionId:'liga-preview',targetSeasonId:'2026-27',clubId,points});
+const scope=decisions=>({competitionId:'liga-preview',seasonId:'2026-27',
+  tableStatus:'before-approval',decisions});
+
+test('Article 23 deductions adjust only final net points and ranking, preserving sporting totals',()=>{
+  const input=finalInput();
+  const claims=scope([deduction('kdk-1',A,3),deduction('kdk-2',A,2),
+    deduction('kdk-3',B,31)]);
+  const before=JSON.stringify({input,claims});
+  const base=rank(input);
+  const got=rank(input,[],claims);
+  assert.ok(base.ok&&got.ok);
+  for(const row of got.rows){
+    const original=base.rows.find(r=>r.clubId===row.clubId);
+    const expected=row.clubId===A?5:row.clubId===B?31:0;
+    assert.equal(row.points,original.points-expected);
+    if(expected)assert.equal(row.deductedPoints,expected);
+    else assert.equal(Object.hasOwn(row,'deductedPoints'),false);
+    const {points,deductedPoints,...sporting}=row;
+    const {points:earned,...originalSporting}=original;
+    assert.deepEqual(sporting,originalSporting);
+  }
+  assert.equal(got.rows.find(row=>row.clubId===B).points,-1);
+  assert.equal(got.tiers.find(tier=>tier.clubIds.includes(A)).position,15);
+  assert.equal(got.tiers.find(tier=>tier.clubIds.includes(B)).position,16);
+  assert.deepEqual(rank(input,[],claims),got);
+  assert.equal(JSON.stringify({input,claims}),before);
+});
+test('Article 23 rejects current, post-approval, wrong-season and malformed deduction inputs',()=>{
+  const input=finalInput(),valid=deduction('kdk-1',A,3);
+  const invalid={ok:false,error:'INVALID_INPUT'};
+  assert.deepEqual(rank({...input,phase:'current'},[],scope([valid])),invalid);
+  assert.deepEqual(rank({...input,played:input.played.slice(1)},[],scope([valid])),
+    {ok:false,error:'INCOMPLETE_FINAL_CALENDAR'});
+  for(const bad of [
+    null,[],{},scope(Array(1)),{...scope([valid]),tableStatus:'approved'},
+    {...scope([valid]),competitionId:'other'}, {...scope([valid]),seasonId:'2027-28'},
+    scope([valid,valid]),scope([{...valid,clubId:'unknown'}]),
+    scope([{...valid,points:0}]),scope([{...valid,points:-1}]),
+    scope([{...valid,points:1.5}]),scope([{...valid,points:Infinity}]),
+    scope([{...valid,points:Number.MAX_SAFE_INTEGER+1}]),
+    scope([deduction('kdk-a',A,Number.MAX_SAFE_INTEGER),deduction('kdk-b',A,1)]),
+    scope([{...valid,effective:false}]),scope([{...valid,targetSeasonId:'2027-28'}]),
+  ])assert.deepEqual(rank(input,[],bad),invalid);
+  const fixture=input.played[0];
+  const award={decisionId:valid.decisionId,fixtureId:fixture.fixtureId,losingClubId:fixture.homeClubId};
+  assert.deepEqual(rank(input,[award],scope([valid])),invalid);
+  let accessed=false;
+  const getter={...valid};
+  Object.defineProperty(getter,'points',{enumerable:true,get(){accessed=true;return 3;}});
+  assert.deepEqual(rank(input,[],scope([getter])),invalid);
+  assert.equal(accessed,false);
+  assert.deepEqual(rank(input,[],scope([])),rank(input));
+});
+test('Article 23 net points regroup teams before existing head-to-head tie-breaks',()=>{
+  const input=finalInput();
+  // A beats B twice; a six-point deduction ties their net points.
+  // A retains head-to-head precedence, while a seven-point deduction reverses it.
+  input.played=input.played.map(f=>f.homeClubId===A&&f.awayClubId===B?
+    {...f,homeGoals:1}:f.homeClubId===B&&f.awayClubId===A?
+      {...f,awayGoals:1}:f);
+  const base=rank(input);
+  const tied=rank(input,[],scope([deduction('kdk-tie',A,6)]));
+  assert.ok(base.ok&&tied.ok);
+  assert.equal(base.rows.find(r=>r.clubId===A).points,34);
+  assert.equal(base.rows.find(r=>r.clubId===B).points,28);
+  assert.equal(tied.rows.find(r=>r.clubId===A).points,28);
+  assert.equal(tied.tiers.find(t=>t.clubIds.includes(A)).position,15);
+  assert.equal(tied.tiers.find(t=>t.clubIds.includes(B)).position,16);
+  const lower=rank(input,[],scope([deduction('kdk-lower',A,7)]));
+  assert.equal(lower.tiers.find(t=>t.clubIds.includes(A)).position,16);
+  assert.equal(lower.tiers.find(t=>t.clubIds.includes(B)).position,15);
+});

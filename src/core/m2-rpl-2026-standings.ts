@@ -10,7 +10,7 @@ export const M2_RPL_2026_STANDINGS_VERSION=1 as const;
 type Phase='current'|'final';
 type Row={clubId:string;played:number;wins:number;draws:number;losses:number;
   goalsFor:number;goalsAgainst:number;goalDifference:number;points:number;
-  awayWins:number;awayGoals:number};
+  awayWins:number;awayGoals:number;deductedPoints?:number};
 type Played={fixtureId:string;homeClubId:string;awayClubId:string;
   homeGoals:number;awayGoals:number};
 type Input={phase:Phase;clubIds:readonly string[];played:readonly Played[];
@@ -62,11 +62,11 @@ const compare=(a:readonly number[],b:readonly number[])=>{
 /** Article 22.1–4: only completed fixtures with caller-verified,
  * already effective, single-team standard 0:3 defeats are supported.
  * Decisions are separate inputs, not authority to change the source journal.
- * No pending decisions, alternate scores, double defeats or deductions.
+ * No pending decisions, alternate scores or double defeats.
  */
-function standardDefeats(raw:unknown):Map<string,string>|null{
+function standardDefeats(raw:unknown,decisionIds:Set<string>):Map<string,string>|null{
   if(!isDenseDataArray(raw,240))return null;
-  const byFixture=new Map<string,string>(),decisionIds=new Set<string>();
+  const byFixture=new Map<string,string>();
   for(const item of raw){
     if(!record(item)||!hasExactDataKeys(item,
         ['decisionId','fixtureId','losingClubId'])||
@@ -79,12 +79,44 @@ function standardDefeats(raw:unknown):Map<string,string>|null{
   return byFixture;
 }
 
+/** Article 23(2–3): deduct only in the target competition's final
+ * standings before approval. The caller must establish effectiveness,
+ * authority and the correct season (including any valid carryover).
+ * This is not a KDK generator, appeal adjudicator or live-table penalty.
+ */
+function finalDeductions(raw:unknown,phase:Phase,clubs:readonly string[],
+  decisionIds:Set<string>):Map<string,number>|null{
+  const totals=new Map<string,number>();
+  if(raw===undefined)return totals;
+  if(phase!=='final'||!record(raw)||
+      !hasExactDataKeys(raw,['competitionId','seasonId','tableStatus','decisions'])||
+      !isStableId(raw.competitionId)||!isStableId(raw.seasonId)||
+      raw.tableStatus!=='before-approval'||!isDenseDataArray(raw.decisions,240))
+    return null;
+  const known=new Set(clubs);
+  for(const item of raw.decisions){
+    if(!record(item)||!hasExactDataKeys(item,
+        ['decisionId','targetCompetitionId','targetSeasonId','clubId','points'])||
+        !isStableId(item.decisionId)||decisionIds.has(item.decisionId)||
+        item.targetCompetitionId!==raw.competitionId||
+        item.targetSeasonId!==raw.seasonId||
+        !isStableId(item.clubId)||!known.has(item.clubId)||
+        typeof item.points!=='number'||!Number.isSafeInteger(item.points)||item.points<=0)
+      return null;
+    const total=(totals.get(item.clubId)??0)+item.points;
+    if(!Number.isSafeInteger(total))return null;
+    decisionIds.add(item.decisionId);
+    totals.set(item.clubId,total);
+  }
+  return totals;
+}
+
 /** Do not break unresolved ties by club ID or by an invented RPL ruling.
- * The optional separate input is a research-only table correction. The
- * caller must establish the decision's scope, effectiveness and authority.
+ * Optional separate inputs are research-only table corrections. The
+ * caller must establish each decision's scope, effectiveness and authority.
  */
 export function deriveM2Rpl2026ResearchStandings(
-  raw:unknown,effectiveStandardDefeats:unknown=[],
+  raw:unknown,effectiveStandardDefeats:unknown=[],effectiveFinalDeductions?:unknown,
 ):M2RplStandingResult{
   if(!record(raw))return fail('INVALID_INPUT');
   const keys=['phase','clubIds','played',
@@ -106,8 +138,10 @@ export function deriveM2Rpl2026ResearchStandings(
   if(input.disciplinaryPoints!==undefined&&!discipline||
      input.previousSeasonPositions!==undefined&&!previous)
     return fail('INVALID_INPUT');
-  const awards=standardDefeats(effectiveStandardDefeats);
-  if(!awards)return fail('INVALID_INPUT');
+  const decisionIds=new Set<string>();
+  const awards=standardDefeats(effectiveStandardDefeats,decisionIds);
+  const deductions=finalDeductions(effectiveFinalDeductions,phase,ids,decisionIds);
+  if(!awards||!deductions)return fail('INVALID_INPUT');
   const byId=new Map(ids.map(id=>[id,empty(id)]));
   const knownFixtures=new Set<string>(),directed=new Set<string>();
   const countedFixtures:Played[]=[];
@@ -157,9 +191,16 @@ export function deriveM2Rpl2026ResearchStandings(
   if(phase==='final'&&(input.played.length!==240||
       [...byId.values()].some(r=>r.played!==30)))
     return fail('INCOMPLETE_FINAL_CALENDAR');
-  for(const row of byId.values())
+  for(const row of byId.values()){
     row.goalDifference=row.goalsFor-row.goalsAgainst;
-  const byPoints=[...byId.values()].sort((a,b)=>b.points-a.points);
+    const deduction=deductions.get(row.clubId);
+    if(deduction!==undefined){
+      row.points-=deduction;
+      row.deductedPoints=deduction;
+    }
+  }
+  const byPoints=[...byId.values()].sort((a,b)=>
+    a.points===b.points?0:a.points>b.points?-1:1);
   const tiers:M2RplStandingTier[]=[];
   for(let i=0;i<byPoints.length;){
     let end=i+1;

@@ -1,5 +1,7 @@
 """Tests of Git inventory/rights heuristics without reading credentials."""
+import hashlib
 import tempfile
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 from sys import path
@@ -44,6 +46,19 @@ class RepositoryAuditTests(unittest.TestCase):
         self.assertEqual(audit_files(self.root, files, {"assets/club.png"})[1], [])
         self.assertTrue(any("does not exist" in c for c in
                             audit_files(self.root, [], {"assets/unused.png"})[1]))
+
+    def test_m2_artwork_digest_is_pinned_and_unknown_assets_still_fail(self):
+        name = "docs/artwork/coaches/custom.png"
+        original = b"exact original"
+        self.put(name, original)
+        allowed = {name}
+        with patch("repo_audit.SOURCE_ARTWORK", {name: hashlib.sha256(original).hexdigest()}):
+            self.assertEqual(audit_files(self.root, [name], allowed)[1], [])
+            self.put(name, b"changed")
+            self.assertTrue(any("digest mismatch" in c for c in audit_files(self.root, [name], allowed)[1]))
+            self.put("docs/artwork/coaches/unknown.png", original)
+            self.assertTrue(any("reviewed manifest" in c for c in audit_files(
+                self.root, [name, "docs/artwork/coaches/unknown.png"], allowed)[1]))
 
     def test_symlinks_and_generated_files_are_rejected(self):
         self.put("src/present.ts", "export const value = 1;\n")

@@ -1,4 +1,5 @@
 """Negative cases for the generated M0 Vite shipping boundary."""
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,6 +58,29 @@ class M0BundleTests(unittest.TestCase):
             self.put(name, b"content")
         _, concerns = inspect_bundle(self.root)
         self.assertEqual(len([c for c in concerns if "unexpected shipped" in c]), 5)
+
+    def test_m2_artwork_requires_exact_path_digest_and_unique_complete_set(self):
+        original = b"exact reviewed fixture"
+        approved = {"former-player": hashlib.sha256(original).hexdigest()}
+        name = "assets/former-player-ABCDef12.webp"
+        self.put(name, original)
+        self.assertEqual(inspect_bundle(self.root, reviewed_artwork=approved)[1], [])
+        self.assertTrue(any("unexpected shipped" in c for c in inspect_bundle(self.root)[1]))
+        self.put(name, b"changed")
+        self.assertTrue(any("digest mismatch" in c for c in inspect_bundle(
+            self.root, reviewed_artwork=approved)[1]))
+        self.put(name, original)
+        other = self.put("assets/former-player-12345678.webp", original)
+        self.assertTrue(any("duplicate" in c for c in inspect_bundle(
+            self.root, reviewed_artwork=approved)[1]))
+        other.unlink()
+        unknown = self.put("assets/unknown-12345678.webp", original)
+        self.assertTrue(any("unexpected shipped" in c for c in inspect_bundle(
+            self.root, reviewed_artwork=approved)[1]))
+        unknown.unlink()
+        (self.root / name).unlink()
+        self.assertTrue(any("missing reviewed artwork" in c for c in inspect_bundle(
+            self.root, reviewed_artwork=approved)[1]))
 
     def test_research_marker_inside_javascript_is_rejected(self):
         for marker in ("data/drafts/", "WIKIDATA.ORG", "reportedCoachLeads"):

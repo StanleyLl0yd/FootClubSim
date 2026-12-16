@@ -8,7 +8,7 @@ import {isStableId} from '../core/identifiers.js';
 import {M2_EXTRA_MAX_FIXTURES} from '../core/m2-extra-competition.js';
 import {sameCanonicalValue} from '../core/canonical-value.js';
 import {createM2ExtraPauseDraft,recoverM2ExtraPauseDraft,verifyM2ExtraPauseContinuation,
-  type M1V188RecoveredPause} from '../core/m1-v188-pause-draft.js';
+  advanceM2ExtraPauseDraft,appendM2ExtraPauseChoices,type M1V188RecoveredPause} from '../core/m1-v188-pause-draft.js';
 
 const DATABASE='footclubsim-m1-v188';
 const STORE='full-league-source-journals';
@@ -280,7 +280,7 @@ export async function loadM2PersistedExtraPause(careerId:string):
 /** Compare both revisions and save the exact half-time prefix in the
  * same transaction. An existing different draft is never overwritten. */
 export async function startM2PersistedExtraPause(careerId:string,
-  expectedRevision:number,expectedDelegationRevision:number,managedXI:unknown):
+  expectedRevision:number,expectedDelegationRevision:number,managedXI:unknown,pauseMinute=45):
   Promise<M1V188RecoveredPause>{
   if(!isStableId(careerId))throw fail('INVALID_ID');
   const initial=await loadInitialCareer(careerId);
@@ -295,7 +295,7 @@ export async function startM2PersistedExtraPause(careerId:string,
       readExtraPause(store,careerId,abort,error,raw=>{
         const proposal=prepareM2ExtraCompetitionMatch(initial,checked.journal,checked.extra,
           expectedRevision,managedXI);
-        const draft=proposal?.ok?createM2ExtraPauseDraft(proposal):null;
+        const draft=proposal?.ok?createM2ExtraPauseDraft(proposal,pauseMinute):null;
         if(!draft||!proposal?.ok){abort(fail('DOMAIN_REJECTED'));return;}
         if(raw!==undefined&&!sameCanonicalValue(raw,draft)){
           abort(fail('INVALID_EXTRA_PAUSE'));return;
@@ -305,6 +305,37 @@ export async function startM2PersistedExtraPause(careerId:string,
           put.onerror=()=>error(fail(quota(put.error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));
         }
         success({draft,proposal});
+      });
+    });
+  });
+}
+/** Advance only the exact draft the manager saw, within the same
+ * transaction as both verified journals and staff authority. */
+export async function advanceM2PersistedExtraPause(careerId:string,
+  expectedRevision:number,expectedDelegationRevision:number,expectedDraft:unknown,
+  nextMinute:number,manager:unknown=[],coachingChoices:unknown=[],
+):Promise<M1V188RecoveredPause>{
+  if(!isStableId(careerId))throw fail('INVALID_ID');
+  const initial=await loadInitialCareer(careerId);
+  return transact('readwrite',(store,abort,success,error)=>{
+    readCareerPair(store,careerId,abort,error,(regular,extra)=>{
+      const checked=checkedCareer(initial,regular,extra);
+      if(!checked){abort(fail('CORRUPTED'));return;}
+      if((checked.extra?.revision??0)!==expectedRevision||
+          (checked.journal.delegation?.revision??0)!==expectedDelegationRevision){
+        abort(fail('STALE_REVISION'));return;
+      }
+      readExtraPause(store,careerId,abort,error,raw=>{
+        if(raw===undefined||!sameCanonicalValue(raw,expectedDraft)){
+          abort(fail('STALE_REVISION'));return;
+        }
+        const recovered=recoverM2ExtraPauseDraft(initial,checked.journal,checked.extra,raw);
+        const next=recovered?advanceM2ExtraPauseDraft(initial,checked.journal,checked.extra,
+          recovered,nextMinute,manager,coachingChoices):null;
+        if(!next){abort(fail('INVALID_EXTRA_PAUSE'));return;}
+        const put=store.put(next.draft,extraPauseKey(careerId));
+        put.onerror=()=>error(fail(quota(put.error)?'QUOTA_EXCEEDED':'STORAGE_FAILED'));
+        success(next);
       });
     });
   });
@@ -355,6 +386,7 @@ export async function discardInvalidM2PersistedExtraPause(careerId:string,
 export async function commitM2PersistedExtraCompetitionMatch(
   careerId:string,expectedRevision:number,expectedDelegationRevision:number,
   managedXI:unknown=undefined,manager:unknown=[],coachingChoices:unknown=[],
+  expectedDraft:unknown=undefined,
 ):Promise<Extract<M2ExtraCompetitionGate,{ok:true}>>{
   if(!isStableId(careerId))throw fail('INVALID_ID');
   if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>=M2_EXTRA_MAX_FIXTURES||
@@ -373,14 +405,20 @@ export async function commitM2PersistedExtraCompetitionMatch(
         abort(fail('STALE_REVISION'));return;
       }
       readExtraPause(store,careerId,abort,error,raw=>{
+        if(!sameCanonicalValue(raw,expectedDraft)){
+          abort(fail('STALE_REVISION'));return;
+        }
         const recovered=raw===undefined?null:
           recoverM2ExtraPauseDraft(initial,checked.journal,checked.extra,raw);
         if(raw!==undefined&&(!recovered||managedXI!==undefined)){
           abort(fail('INVALID_EXTRA_PAUSE'));return;
         }
+        const choices=recovered?appendM2ExtraPauseChoices(recovered.draft,manager,coachingChoices):
+          {substitutions:manager,coachingChoices};
+        if(!choices){abort(fail('INVALID_EXTRA_PAUSE'));return;}
         const next=playM2ExtraCompetitionMatch(initial,checked.journal,
           checked.extra,expectedRevision,recovered?recovered.draft.managedXI:managedXI,
-          manager,coachingChoices);
+          choices.substitutions,choices.coachingChoices);
         if(!next.ok){
           abort(fail(next.error==='STALE_EXTRA_REVISION'?'STALE_REVISION':'DOMAIN_REJECTED',
             next.error));return;

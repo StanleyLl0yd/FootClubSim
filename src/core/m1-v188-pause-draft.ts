@@ -121,12 +121,10 @@ function parsePauseDraft(raw:unknown,minRevision:number,maxRevision:number):M1V1
 export function parseM1V188PauseDraft(raw:unknown):M1V188PauseDraft|null{
   return parsePauseDraft(raw,0,239);
 }
-/** Extra draft uses the absolute source index but a distinct storage key.
- * This slice supports exactly one halftime stop, before any manager order. */
+/** Extra draft uses the absolute source index and a distinct storage key.
+ * Earlier single-halftime drafts retain their exact shape. */
 export function parseM2ExtraPauseDraft(raw:unknown):M1V188PauseDraft|null{
-  const value=parsePauseDraft(raw,240,240+M2_EXTRA_MAX_FIXTURES-1);
-  return value&&value.pauseMinute===45&&value.substitutions.length===0&&
-    value.coachingChoices.length===0?value:null;
+  return parsePauseDraft(raw,240,240+M2_EXTRA_MAX_FIXTURES-1);
 }
 /** Only a bounded already-played prefix is persisted; future events,
  * scores and source authority must be independently regenerated.
@@ -153,9 +151,11 @@ function pauseEnvelope(proposal:Ready,pauseMinute:number,
     playedPrefix:played(proposal,pauseMinute*60),
   };
 }
-export function createM2ExtraPauseDraft(proposal:Ready):M1V188PauseDraft|null{
+export function createM2ExtraPauseDraft(proposal:Ready,pauseMinute=45,
+  substitutions:readonly unknown[]=[],coachingChoices:readonly unknown[]=[],
+):M1V188PauseDraft|null{
   return proposal.selectedClubFixture?
-    parseM2ExtraPauseDraft(pauseEnvelope(proposal,45,[],[])):null;
+    parseM2ExtraPauseDraft(pauseEnvelope(proposal,pauseMinute,substitutions,coachingChoices)):null;
 }
 /** A staff assignment change invalidates every uncommitted own-match
  * pause, even if the resulting XI, tactics and played prefix are identical.
@@ -252,16 +252,52 @@ export function recoverM2ExtraPauseDraft(initial:InitialCareerSave,
   if(!draft||draft.careerId!==initial.careerId||
       draft.expectedRevision!==240+revision||
       !samePauseAuthority(regular,draft.managedXI))return null;
-  const proposal=prepareM2ExtraCompetitionMatch(initial,regular,stage,revision,draft.managedXI);
+  const proposal=prepareM2ExtraCompetitionMatch(initial,regular,stage,revision,draft.managedXI,
+    draft.substitutions,draft.coachingChoices);
   if(!proposal?.ok||!proposal.selectedClubFixture||
       proposal.fixture.id!==draft.fixtureId||
       proposal.request.expectedRevision!==draft.expectedRevision||
       !sameCanonicalValue(sourcePrematch(proposal),draft.prematchWitness)||
-      !sameCanonicalValue(beforeCommands(proposal,2700),draft.commandPrefix)||
-      !sameCanonicalValue(played(proposal,2700),draft.playedPrefix))return null;
+      !sameCanonicalValue(beforeCommands(proposal,draft.pauseMinute*60),draft.commandPrefix)||
+      !sameCanonicalValue(played(proposal,draft.pauseMinute*60),draft.playedPrefix))return null;
   return {draft,proposal};
 }
-/** The accepted entry must preserve the recovered first-half source,
+/** Append only new choices at the currently recovered checkpoint.
+ * The original orders are retained; the source engine admits the combined choices. */
+export function appendM2ExtraPauseChoices(draft:M1V188PauseDraft,
+  substitutions:unknown,coachingChoices:unknown):Readonly<{
+  substitutions:readonly unknown[];coachingChoices:readonly unknown[];
+}>|null{
+  if(!isPlainJsonTree(substitutions)||!isPlainJsonTree(coachingChoices)||
+      !Array.isArray(substitutions)||!Array.isArray(coachingChoices)||
+      draft.substitutions.length+substitutions.length>5||
+      draft.coachingChoices.length+coachingChoices.length>8||
+      ![...substitutions,...coachingChoices].every(choice=>record(choice)&&
+        choice.elapsedSeconds===draft.pauseMinute*60))return null;
+  return {substitutions:[...draft.substitutions,...substitutions],
+    coachingChoices:[...draft.coachingChoices,...coachingChoices]};
+}
+export function advanceM2ExtraPauseDraft(initial:InitialCareerSave,
+  regular:M1V188Journal,stage:M2ExtraCompetitionJournal|undefined,
+  recovered:M1V188RecoveredPause,nextMinute:number,
+  substitutions:unknown,coachingChoices:unknown):M1V188RecoveredPause|null{
+  const old=recovered.draft;
+  if(!validMinute(nextMinute)||nextMinute<=old.pauseMinute)return null;
+  const choices=appendM2ExtraPauseChoices(old,substitutions,coachingChoices);
+  if(!choices)return null;
+  const proposal=prepareM2ExtraCompetitionMatch(initial,regular,stage,stage?.revision??0,
+    old.managedXI,choices.substitutions,choices.coachingChoices);
+  if(!proposal?.ok||!proposal.selectedClubFixture||
+      proposal.request.expectedRevision!==old.expectedRevision||
+      !sameCanonicalValue(sourcePrematch(proposal),old.prematchWitness)||
+      !sameCanonicalValue(proposal.request.managedXI,old.managedXI)||
+      !sameCanonicalValue(beforeCommands(proposal,old.pauseMinute*60),old.commandPrefix)||
+      !sameM1V188CheckpointPrefix(recovered.proposal.request.result as Good,
+        proposal.request.result as Good,old.pauseMinute*60))return null;
+  const draft=createM2ExtraPauseDraft(proposal,nextMinute,choices.substitutions,choices.coachingChoices);
+  return draft?{draft,proposal}:null;
+}
+/** The accepted entry must preserve the recovered played source,
  * exact starting lineups/tactics and every earlier manager command. */
 export function verifyM2ExtraPauseContinuation(
   recovered:M1V188RecoveredPause,entry:M1V188Entry,
@@ -272,6 +308,8 @@ export function verifyM2ExtraPauseContinuation(
     sameCanonicalValue(prematch,entry.source.prematch)&&
     sameCanonicalValue(recovered.draft.managedXI,entry.source.managedXI)&&
     sameCanonicalValue(recovered.draft.commandPrefix,entry.source.plannedCommands.filter(c=>
-      record(c)&&Number.isSafeInteger(c.elapsedSeconds)&&(c.elapsedSeconds as number)<2700))&&
-    sameM1V188CheckpointPrefix(recovered.proposal.request.result as Good,entry.result,2700);
+      record(c)&&Number.isSafeInteger(c.elapsedSeconds)&&
+      (c.elapsedSeconds as number)<recovered.draft.pauseMinute*60))&&
+    sameM1V188CheckpointPrefix(recovered.proposal.request.result as Good,
+      entry.result,recovered.draft.pauseMinute*60);
 }

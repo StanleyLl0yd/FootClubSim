@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile,writeFile,rename} from 'node:fs/promises';
+import {readFile,writeFile,unlink} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 
@@ -206,7 +206,9 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
   assert.ok((await stageText()).includes('Сыграно: 1 из 2'));
   assert.ok((await stageText()).includes('Этап 2'));
   const intermediate=join(directory,'intermediate-v2.json');
-  await rename(archive.path,intermediate);
+  await writeFile(intermediate,archive.json,'utf8');
+  assert.equal(await readFile(intermediate,'utf8'),archive.json);
+  await unlink(archive.path);
   let current=after;
   const observed=[{id:entry.fixtureId,score:[entry.result.report.home.goals,entry.result.report.away.goals]}];
   for(let phase=2;phase<=3;phase++){

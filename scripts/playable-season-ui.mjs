@@ -151,8 +151,8 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   assert.ok(journal.entries.every(entry=>entry.source.disciplinePolicyVersion===3),
     'Every fixture must keep the original discipline rules');
   assert.ok(journal.entries.every(entry=>
-    entry.source.specialGoalSourceVersion===2),
-  'New career silently fell back to pre-special-goal source');
+    entry.source.specialGoalSourceVersion===3),
+  'New career silently fell back from manager-agency source 3');
   assert.ok(journal.entries.every(entry=>
     entry.source.medicalPolicyVersion===5 &&
     Array.isArray(entry.source.autonomousMedicalOrigin)),

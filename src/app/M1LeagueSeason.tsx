@@ -105,7 +105,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     const target=pendingSectionFocus.current;
     if(target&&focusClubSection(workspaceSection,target))pendingSectionFocus.current=null;
   },[workspaceSection]);
-  // New careers start on medical v5 and special-goal source 2.
+  // New careers start on medical v5 and manager-agency source 3.
   // Medical policy upgrades are monotonic: use the most recently verified
   // fixture. Goal source and calendar stay pinned to the first fixture.
   const prepareSource=(saved:M1V188Journal,manager:unknown=[],
@@ -114,7 +114,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       undefined,saved.revision===0?
         5:saved.entries.at(-1)?.source.medicalPolicyVersion,
       selection,saved.revision===0?
-        2:saved.entries[0]?.source.specialGoalSourceVersion,coaching,
+        3:saved.entries[0]?.source.specialGoalSourceVersion,coaching,
       saved.revision===0?
         2:saved.entries[0]?.source.fixtureCalendarPolicyVersion,
       saved.revision===0?3:saved.disciplinePolicyVersion,

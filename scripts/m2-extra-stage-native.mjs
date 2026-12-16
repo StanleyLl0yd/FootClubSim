@@ -198,9 +198,12 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
   const focusOptions=await run(selector=>[...([...document.querySelectorAll(selector+' label')]
     .find(node=>node.textContent.trim().startsWith('Игрок для указания'))?.querySelector('select')?.options??[])]
     .map(option=>option.value),fieldSelector);
-  assert.ok(focusOptions.length>0&&!focusOptions.includes(out));
-  assert.ok(focusOptions.every(id=>ownPlayers.has(id)&&ownPlayers.get(id).primaryPosition!=='GK'));
-  const focus=focusOptions.includes(incoming)?incoming:focusOptions[0];
+  const prematch=later.draft.prematchWitness;
+  const starters=(prematch.fixture.homeClubId===fixture.selectedClubId?
+    prematch.homeLineup:prematch.awayLineup).starters;
+  assert.ok(focusOptions.length>0&&!focusOptions.includes(out)&&!focusOptions.includes(incoming));
+  assert.ok(focusOptions.every(id=>starters.includes(id)&&ownPlayers.has(id)&&ownPlayers.get(id).primaryPosition!=='GK'));
+  const focus=focusOptions[0];
   assert.equal(await labelSelect('Игрок для указания',focus),true);
   assert.equal(await labelSelect('Приоритет игрока','attack'),true);
   await waitButton('Продолжить и сохранить дополнительный матч');

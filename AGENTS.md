@@ -30,6 +30,12 @@ Preserve all applicable approved milestone criteria, source/rights obligations, 
 
 During ordinary development prefer 1–3 active implementation PRs. Consolidate compatible already-prepared audit fixes into dependency-aware, traceable batches with all applicable fresh exact-head checks, protected squash and exact-main verification. Preserve original findings, tests and evidence; close superseded drafts only after their changes are verified on main. Continue useful independent work while CI runs, without inventing access to local/native environments or background execution. Persist the verified checkpoint and next actions in GitHub; do not restart completed work or request routine signoff already delegated.
 
+### Protected auto-merge (owner direction 2026-12-16)
+
+Prefer GitHub protected squash auto-merge for eligible, reviewed and authorized PRs. Arm it after review and all additional non-enforced acceptance gates pass, while enforced required CI is still pending. If GitHub reports the candidate clean and every applicable gate has passed, use ordinary protected squash merge with the exact reviewed head instead of attempting to arm auto-merge on an already mergeable PR. If enabling or executing auto-merge fails, record the concrete error and inspect mergeability, signatures, current base, draft state, review requirements and check results; remediate the actual blocker instead of repeatedly retrying or waiting. Never use an administrative override. Recheck the current exact head and all applicable gates before any protected squash fallback. Before enabling it, confirm the exact reviewed head, correct base, applicable authorization, resolved review threads, no blocking findings, and active no-bypass protections. All applicable pre-merge gates must either be enforced by GitHub for that PR or already verified at its exact head; a green required-check subset is not a waiver for other required native, cohort, source/rights, audit or acceptance checks. Keep drafts unarmed until eligible. Do not arm auto-merge while an applicable non-enforced gate is outstanding, or on a candidate requiring independent approval that has not been granted. Revalidate changed heads and disable/revoke auto-merge before further candidate changes where needed. Preserve strict up-to-date checks, signed commits, squash-only merges, CodeQL and all release and milestone gates. Continue useful independent work after arming; record actual merge, signed main tree, exact-main checks and publication separately. Never claim a queued merge is complete, or bypass a blocked gate.
+
+Where repository rules require signatures, create GitHub-native verified signed commits before opening or arming a PR. If a REST-created candidate is unsigned, use a verified signed replacement on a new feature branch. A narrowly scoped, temporary GitHub Actions job may use its own short-lived repository token and GraphQL createCommitOnBranch to copy an allowlisted exact candidate tree, with a pinned expected head and verified signature. Do not use custom author identity, long-lived signing secrets, force pushes or bypass. Keep the signing job out of production PRs; create the reviewed PR separately and verify all fresh applicable gates on the signed head. Preserve prior evidence until verified integration.
+
 ### Product delivery after M1 (2026-12-09)
 
 M1 is accepted and closed in [#3](https://github.com/StanleyLl0yd/FootClubSim/issues/3#issuecomment-7548951265). Use [ROADMAP.md](ROADMAP.md) and the [M2 checkpoint #4](https://github.com/StanleyLl0yd/FootClubSim/issues/4) as the current delivery plan. Do not reopen M1 or rerun frozen research unless a concrete defect, material change or mandatory criterion requires it.
@@ -555,3 +561,17 @@ This rule applies automatically to all future milestones without a repeated owne
 - Do not overwrite, recompress, optimize in place, or otherwise rewrite the canonical PNG. Keep the uploaded source unchanged.
 - Platform-required derivatives may be generated only as raster derivatives of that PNG. Resizing and required raster packaging/container formats such as PNG size variants, ICO, or ICNS are allowed, but the visible artwork must remain unchanged: no cropping, padding, color changes, removed details, or other design edits unless explicitly requested.
 - If an older icon in another format is currently canonical, keep it until the project owner explicitly supplies a replacement PNG as the new app icon. Once supplied, that PNG becomes the canonical source and the asset pipeline should derive required icons from it rather than converting it to a vector source.
+
+### CI/CD Continuity Policy
+
+- Pending, queued, or running GitHub Actions workflows are temporary execution states, not terminal development blockers.
+- Never terminate an otherwise productive development session solely because CI is running.
+- Continue independent high-value implementation, testing, review, or remediation while awaiting CI results.
+- Follow the protected auto-merge decision procedure above: arm while enforced CI is pending only after all other gates pass; use protected exact-head squash when clean; diagnose concrete blockers.
+- Use event-driven workflows for deterministic downstream integration and release steps where appropriate.
+- When no independent work remains, use bounded, resource-efficient waiting where supported by the execution environment.
+- Resume from existing workflow results without restarting completed work.
+- Do not repeatedly poll unchanged workflow states or unnecessarily restart workflows.
+- Preserve all required checks, independent approvals, repository protections, security boundaries, full repository-wide audits, and release acceptance criteria.
+- If execution limits prevent further waiting, persist exact workflow IDs, commit SHAs, PR numbers, pending checks, and the next executable action in the canonical checkpoint.
+- Distinguish temporary CI dependencies from genuine external blockers requiring owner intervention.

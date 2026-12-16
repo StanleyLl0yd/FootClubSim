@@ -378,9 +378,26 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const halfTimeTactics=halfTimeInput?(
     halfTimeInput.fixture.homeClubId===career.selectedClubId?
       halfTimeInput.homeTactics:halfTimeInput.awayTactics):null;
+  const pauseSubOptions=halfTime?inspectM1V188PauseSubstitutions(
+    halfTime,career.selectedClubId,pauseMinute*60):null;
+  const pauseOutOptions=[...new Set((pauseSubOptions?.pairs??[])
+    .map(pair=>pair.outPlayerId))];
+  const actualPauseOut=pauseOutOptions.includes(pauseOutId)?
+    pauseOutId:pauseOutOptions[0]??'';
+  const pauseInOptions=(pauseSubOptions?.pairs??[])
+    .filter(pair=>pair.outPlayerId===actualPauseOut)
+    .map(pair=>pair.inPlayerId);
+  const actualPauseIn=pauseInOptions.includes(pauseInId)?
+    pauseInId:pauseInOptions[0]??'';
+  const pauseSnapshot=halfTime?.clock.snapshots.filter(
+    snapshot=>snapshot.runningSeconds<=pauseMinute*60).at(-1);
+  const physicallyPresent=pauseSnapshot?(halfTimeInput?.fixture.homeClubId===career.selectedClubId?
+    pauseSnapshot.homePresent:pauseSnapshot.awayPresent):halfTimeOwn?.starters;
   const focusCandidates=(halfTimeOwn?.starters??reviewedStaff?.starters??
     (delegatedLineup?[]:starterIds)).filter(id=>
-    playersById.get(id)?.primaryPosition!=='GK');
+    playersById.get(id)?.primaryPosition!=='GK'&&
+    (!halfTime||Boolean(physicallyPresent?.includes(id))&&
+      (!pauseSubEnabled||id!==actualPauseOut)));
   const actualFocusId=focusCandidates.includes(focusId)?
     focusId:focusCandidates[0]??'';
   const coachedPlan=halfTimeTactics??reviewedStaff?.tactics??xiChoice?.tactics;
@@ -393,6 +410,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     kind:'player-focus',elapsedSeconds:(halfTime?pauseMinute:coachMinute)*60,
     playerId:actualFocusId,focus:focusMode,
   }]:[])]:[];
+  const remainingPauseOrders=Math.max(0,8-inGameChoices.length);
+  const validPauseOrders=coachingChoices.length<=remainingPauseOrders;
   const halfTimeScore=halfTime&&halfTimeInput?
     deriveM1V188CheckpointScore(halfTimeInput,
       halfTime.request.result as Good,pauseMinute*60):null;
@@ -401,21 +420,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     deriveM2PauseAdvice(halfTimeScore,
       halfTimeInput.fixture.homeClubId===career.selectedClubId,adaptationSkill):null;
   function applyPauseAdvice():void{
-    if(!halfTime||!pauseAdvice||busy||disabled)return;
+    if(!halfTime||!pauseAdvice||busy||disabled||remainingPauseOrders===0)return;
     setCoachEnabled(true);setCoachMentality(pauseAdvice.mentality);
     setCoachPressing(pauseAdvice.pressing);setCoachTempo(pauseAdvice.tempo);
   }
-  const pauseSubOptions=halfTime?inspectM1V188PauseSubstitutions(
-    halfTime,career.selectedClubId,pauseMinute*60):null;
-  const pauseOutOptions=[...new Set((pauseSubOptions?.pairs??[])
-    .map(pair=>pair.outPlayerId))];
-  const actualPauseOut=pauseOutOptions.includes(pauseOutId)?
-    pauseOutId:pauseOutOptions[0]??'';
-  const pauseInOptions=(pauseSubOptions?.pairs??[])
-    .filter(pair=>pair.outPlayerId===actualPauseOut)
-    .map(pair=>pair.inPlayerId);
-  const actualPauseIn=pauseInOptions.includes(pauseInId)?
-    pauseInId:pauseInOptions[0]??'';
   // A read-only pitch preview. The tactical formation is persisted in v188,
   // while individual player-to-slot assignments are not yet modelled.
   const boardGoalkeeper=starterIds.find(id=>
@@ -660,6 +668,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   }
   async function finishHalfTime(nextMinute:number|null):Promise<void>{
     if(busy||disabled||!journal||!halfTime||!halfTimeInput)return;
+    if(!validPauseOrders){
+      setStatus('Превышен лимит указаний на матч. Сохранение не изменено.');
+      return;
+    }
     if(nextMinute!==null&&(nextMinute<=pauseMinute||nextMinute>85||
         nextMinute%5!==0)){
       setStatus('Следующая пауза должна быть позже текущей и кратна 5 минутам.');
@@ -1711,6 +1723,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             События после паузы пока не раскрываются.</p>
           <fieldset disabled={busy||disabled}>
             <legend>Указания тренера на оставшуюся часть матча</legend>
+            <p aria-label="Остаток указаний на матч">Осталось командных и индивидуальных указаний: {remainingPauseOrders} из 8.</p>
+            {!validPauseOrders&&<p role="alert">Уменьшите число новых указаний до доступного остатка.</p>}
             {pauseAdvice&&<section aria-label="Совет во время матча"
               className="season-club-details" data-pause-advice={JSON.stringify(pauseAdvice)}>
               <strong>Реакция по ходу матча · {pauseAdvice.skill}/20</strong>
@@ -1727,10 +1741,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 {' '}порог реакции на удары: {pauseAdvice.shotThreshold}.
                 Совет основан только на уже сыгранном отрезке, не на прогнозе.
                 Схема и индивидуальные указания не меняются.</p>
-              <button type="button" className="secondary-button"
+              <button type="button" className="secondary-button" disabled={remainingPauseOrders===0}
                 onClick={applyPauseAdvice}>Применить совет во время матча</button>
             </section>}
             <label><input type="checkbox" checked={coachEnabled}
+              disabled={remainingPauseOrders===0&&!coachEnabled}
               onChange={e=>setCoachEnabled(e.target.checked)}/>
               {' '}Изменить тактику</label>
             {coachEnabled&&<div className="season-tactics-grid">
@@ -1760,12 +1775,14 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   value={coachTempo}
                   onChange={e=>setCoachTempo(Number(e.target.value))}/>
               </label>
-              <label><input type="checkbox" checked={focusEnabled}
+              <label><input type="checkbox" checked={focusEnabled&&focusCandidates.length>0}
+                disabled={focusCandidates.length===0||remainingPauseOrders<2&&!focusEnabled}
                 onChange={e=>setFocusEnabled(e.target.checked)}/>
                 {' '}Индивидуальное указание</label>
-              {focusEnabled&&<>
+              {focusCandidates.length===0&&<p className="subtle">Нет доступного полевого игрока стартового состава.</p>}
+              {focusEnabled&&focusCandidates.length>0&&<>
                 <label>Игрок
-                  <select value={actualFocusId}
+                  <select aria-label="Игрок для указания на паузе" value={actualFocusId}
                     onChange={e=>setFocusId(e.target.value)}>
                     {focusCandidates.map(id=><option key={id} value={id}>
                       {playerNames.get(id)??id}</option>)}
@@ -1831,12 +1848,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                         {minute}-я минута</option>)}
                   </select>
                 </label>
-                <button type="button" disabled={busy||disabled}
+                <button type="button" disabled={busy||disabled||!validPauseOrders}
                   onClick={()=>void finishHalfTime(nextPauseMinute)}>
                   Продолжить до следующей паузы
                 </button>
               </>}
-              <button type="button" disabled={busy||disabled}
+              <button type="button" disabled={busy||disabled||!validPauseOrders}
                 onClick={()=>void finishHalfTime(null)}>До финального свистка</button>
               <button type="button" className="secondary-button"
                 onClick={()=>void cancelPausedMatch()}>

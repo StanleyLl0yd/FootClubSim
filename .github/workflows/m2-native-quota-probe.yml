@@ -1,0 +1,42 @@
+name: Native Chromium bounded quota probe
+
+on:
+  push:
+    branches: [evidence/m2-native-quota-probe]
+
+permissions: {}
+
+jobs:
+  quota:
+    name: Native Windows Chrome IndexedDB quota and transaction rollback
+    runs-on: windows-2025
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Compare actual disposable control and candidate quota profiles
+        shell: pwsh
+        run: |
+          $paths = @(
+            "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe"
+            "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+          )
+          $browser = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$browser) { throw 'Chrome not installed' }
+          node scripts/m2-native-quota-probe.mjs "$browser" "$env:RUNNER_TEMP/quota-probe.json"
+          if ($LASTEXITCODE -ne 0) { throw 'No genuine native quota rollback evidence' }
+      - name: Retain actual probe report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: m2-native-quota-probe
+          path: ${{ runner.temp }}/quota-probe.json
+          if-no-files-found: warn
+          retention-days: 30

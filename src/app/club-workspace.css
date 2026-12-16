@@ -351,8 +351,32 @@ html[data-footclubsim-theme="light"] body {
 #workspace-setup .m1-preview, #workspace-setup .matches li { border-color: var(--entry-border); }
 #workspace-setup .panel select, #workspace-setup #manager-name { background: var(--entry-input); color: inherit; border-color: var(--entry-control); }
 #workspace-setup input[type="radio"], #workspace-setup input[type="range"] { accent-color: var(--entry-accent); }
-#workspace-setup .manager-setup .manager-origin { border: 1px solid var(--entry-border); border-radius: .5rem; padding: .65rem; }
+#workspace-setup .manager-origin-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem;
+}
+#workspace-setup .manager-setup .manager-origin {
+  display: grid; grid-template-rows: auto auto 1fr; align-items: start; gap: .55rem;
+  min-width: 0; margin: 0; padding: .65rem; border: 2px solid var(--entry-border);
+  border-radius: .75rem; background: var(--entry-inner); cursor: pointer;
+}
 #workspace-setup .manager-origin:has(input:checked) { border-color: var(--entry-accent); }
+#workspace-setup .manager-origin:focus-within { outline: 2px solid var(--entry-accent); outline-offset: 2px; }
+#workspace-setup .manager-origin:hover:not(:has(input:disabled)) { border-color: var(--entry-accent); }
+#workspace-setup .manager-origin:has(input:disabled) { cursor: not-allowed; }
+#workspace-setup .manager-origin-art {
+  display: block; width: 100%; height: auto; max-height: 19rem;
+  aspect-ratio: 4 / 5; object-fit: contain; border-radius: .5rem; background: #faf1e8;
+}
+#workspace-setup .manager-origin-heading { display: flex; gap: .45rem; align-items: start; }
+#workspace-setup .manager-origin-heading input { flex-shrink: 0; accent-color: var(--entry-accent); }
+#workspace-setup .manager-origin-hint { line-height: 1.4; }
+@media (max-width: 600px) {
+  #workspace-setup .manager-origin-grid { grid-template-columns: minmax(0, 1fr); }
+  #workspace-setup .manager-setup .manager-origin {
+    grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr); grid-template-rows: auto 1fr;
+  }
+  #workspace-setup .manager-origin-art { grid-row: 1 / span 2; }
+}
 #workspace-setup .secondary-button { background: var(--entry-secondary); color: inherit; border-color: var(--entry-control); }
 #workspace-setup .secondary-button:hover:not(:disabled) { background: var(--entry-hover); }
 #workspace-setup button:focus-visible, #workspace-setup input:focus-visible, #workspace-setup select:focus-visible { outline-color: var(--entry-accent); }

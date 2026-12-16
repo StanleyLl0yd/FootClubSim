@@ -615,15 +615,34 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     seasonDisabled:document.querySelector('#workspace-season-tab')?.disabled,
     setupHidden:document.querySelector('#workspace-setup')?.hidden,
   })),{selected:'Тренер и клуб',seasonDisabled:true,setupHidden:false});
+  await waitFor(()=>run(()=>{
+    const cards=[...document.querySelectorAll('.manager-origin-grid .manager-origin')];
+    return cards.length===3&&cards.every(card=>{
+      const input=card.querySelector('input[name="manager-origin"]');
+      const image=card.querySelector('img.manager-origin-art');
+      return input&&image?.complete&&image.naturalWidth===640&&image.naturalHeight===800&&
+        new URL(image.src).origin===location.origin&&image.getClientRects().length>0;
+    });
+  }),'all three local full-body manager illustrations loaded');
+  assert.deepEqual(await run(()=>[...document.querySelectorAll('.manager-origin input')].map(input=>({
+    origin:input.value,selected:input.checked,
+    image:input.closest('label').querySelector('img').alt,
+  }))),[
+    {origin:'former-player',selected:true,image:''},
+    {origin:'theorist',selected:false,image:''},
+    {origin:'custom',selected:false,image:''},
+  ],'manager art cards preserve canonical choices and decorative alt text');
   await setValue('#manager-name', managerName);
   const wizard = () => run(managerWizardSnapshot);
   const origin = async index => {
     assert.equal(await run(i => {
       const input = document.querySelectorAll('input[name="manager-origin"]')[i];
       if (!input) return false;
-      input.click();
+      input.closest('label').querySelector('img').click();
       return true;
     }, index), true);
+    await waitFor(()=>run(i=>document.querySelectorAll('input[name="manager-origin"]')[i].checked,index),
+      'illustration selects the canonical radio option');
     return waitFor(async () => {
       const current = await wizard();
       return current?.skills.length === 12 && current.skills.every(value =>

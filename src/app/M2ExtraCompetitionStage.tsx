@@ -107,9 +107,9 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   const ownHome=halfInput?.fixture.homeClubId===career.selectedClubId;
   const snapshot=paused?.proposal.clock.snapshots.filter(
     item=>item.runningSeconds<=pauseMinute*60).at(-1);
-  const active=halfInput?(snapshot?(ownHome?snapshot.homePresent:snapshot.awayPresent):
-    (ownHome?halfInput.homeLineup:halfInput.awayLineup).starters):[];
-  const focusCandidates=active.filter(id=>players.has(id)&&
+  const starting=halfInput?(ownHome?halfInput.homeLineup:halfInput.awayLineup).starters:[];
+  const active=snapshot?(ownHome?snapshot.homePresent:snapshot.awayPresent):starting;
+  const focusCandidates=starting.filter(id=>active.includes(id)&&players.has(id)&&
     players.get(id)?.primaryPosition!=='GK'&&(!substitute||id!==selectedOut));
   const actualFocus=focusCandidates.includes(focusId)?focusId:focusCandidates[0]??'';
   const remainingOrders=8-(paused?.draft.coachingChoices.length??0);
@@ -226,6 +226,7 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
         disabled={remainingOrders===0||!focusEnabled&&focusCandidates.length===0}
         onChange={event=>setFocusEnabled(event.target.checked)}/>{' '}Индивидуальное указание</label>
       {focusEnabled&&<div>
+        <p>Указание доступно полевым игрокам стартового состава, которые остаются на поле.</p>
         <label>Игрок для указания{' '}<select value={actualFocus}
           onChange={event=>setFocusId(event.target.value)}>
           {focusCandidates.map(id=><option key={id} value={id}>{name(id)}</option>)}

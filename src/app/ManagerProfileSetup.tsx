@@ -11,10 +11,15 @@ const originLabels: Record<ManagerOrigin, string> = {
   theorist: 'Теоретик',
   custom: 'Свой тренер',
 };
+const originArtwork: Record<ManagerOrigin, string> = {
+  'former-player': new URL('./artwork/coaches/former-player.webp', import.meta.url).href,
+  theorist: new URL('./artwork/coaches/theorist.webp', import.meta.url).href,
+  custom: new URL('./artwork/coaches/custom.webp', import.meta.url).href,
+};
 const originHints: Record<ManagerOrigin, string> = {
-  'former-player': 'Опыт раздевалки, мотивации и решений по ходу матча.',
-  theorist: 'Сильная тактика, подготовка к матчам и аналитика.',
-  custom: 'Распределите очки между любыми навыками и создайте свою историю.',
+  'former-player': 'Знает раздевалку, поле и цену замены на 89-й минуте. Опыт мотивации и решений по ходу матча.',
+  theorist: 'Тактика, подготовка и аналитика. На всякий случай есть схема даже для разговора с судьёй.',
+  custom: 'Немного практики, немного теории. Распределите навыки сами: потом не на кого будет свалить выбор.',
 };
 const skillLabels: Record<ManagerSkill, string> = {
   tacticalKnowledge: 'Тактика',
@@ -143,12 +148,18 @@ export function ManagerProfileSetup({ disabled, onConfirm }: {
       disabled={disabled} onChange={event => { setName(event.target.value); setPreview(null); }} />
     <fieldset disabled={disabled}>
       <legend>Происхождение</legend>
-      {MANAGER_ORIGINS.map(option => <label key={option} className="manager-origin">
-        <input type="radio" name="manager-origin" checked={origin === option}
-          onChange={() => { setOrigin(option); setPreview(null); }} />
-        <span><strong>{originLabels[option]}</strong><br />
-          <span className="subtle">{originHints[option]}</span></span>
-      </label>)}
+      <div className="manager-origin-grid">
+        {MANAGER_ORIGINS.map(option => <label key={option} className="manager-origin">
+          <img className="manager-origin-art" src={originArtwork[option]} alt=""
+            width={640} height={800} decoding="async" />
+          <span className="manager-origin-heading">
+            <input type="radio" name="manager-origin" value={option} checked={origin === option}
+              onChange={() => { setOrigin(option); setPreview(null); }} />
+            <strong>{originLabels[option]}</strong>
+          </span>
+          <span className="subtle manager-origin-hint">{originHints[option]}</span>
+        </label>)}
+      </div>
     </fieldset>
     <p className="subtle">
       Шкала 1–{MANAGER_SKILL_SCALE}. На старте {MANAGER_START_MIN}–{MANAGER_START_MAX} на навык

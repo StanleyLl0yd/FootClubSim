@@ -14,7 +14,14 @@ type Row={clubId:string;played:number;wins:number;draws:number;losses:number;
 type Played={fixtureId:string;homeClubId:string;awayClubId:string;
   homeGoals:number;awayGoals:number};
 type LossScore={goalsFor:number;goalsAgainst:number};
-type Award={losingClubId:string;score:LossScore};
+type Award={kind:'single';losingClubId:string;score:LossScore}|
+  {kind:'double';losingClubIds:readonly string[]};
+type Counted=Played&{doubleLoss?:{home:LossScore;away:LossScore}};
+const standardLoss:LossScore={goalsFor:0,goalsAgainst:3};
+function effectiveLoss(actual:LossScore,awarded:LossScore):LossScore{
+  return actual.goalsAgainst-actual.goalsFor>awarded.goalsAgainst-awarded.goalsFor?
+    actual:awarded;
+}
 type Input={phase:Phase;clubIds:readonly string[];played:readonly Played[];
   disciplinaryPoints?:Readonly<Record<string,number>>;
   previousSeasonPositions?:Readonly<Record<string,number>>};
@@ -64,7 +71,8 @@ const compare=(a:readonly number[],b:readonly number[])=>{
 /** Article 22.1–4: completed fixtures with caller-verified effective
  * single-team defeats. Standard claims retain their exact historical shape.
  * An alternate losing score requires a separately verified regulatory basis;
- * the reference is not authenticated here. No pending or double defeats.
+ * the reference is not authenticated here. Standard double defeats are
+ * explicit two-club decisions, not an inferred draw. No pending decisions.
  */
 function awardedDefeats(raw:unknown,decisionIds:Set<string>):Map<string,Award>|null{
   if(!isDenseDataArray(raw,240))return null;
@@ -72,12 +80,22 @@ function awardedDefeats(raw:unknown,decisionIds:Set<string>):Map<string,Award>|n
   for(const item of raw){
     const baseKeys=['decisionId','fixtureId','losingClubId'];
     if(!record(item))return null;
+    if(hasExactDataKeys(item,['decisionId','fixtureId','losingClubIds'])){
+      if(!isStableId(item.decisionId)||!isStableId(item.fixtureId)||
+          decisionIds.has(item.decisionId)||byFixture.has(item.fixtureId)||
+          !isDenseDataArray(item.losingClubIds,2)||item.losingClubIds.length!==2||
+          !item.losingClubIds.every(isStableId)||new Set(item.losingClubIds).size!==2)
+        return null;
+      decisionIds.add(item.decisionId);
+      byFixture.set(item.fixtureId,{kind:'double',losingClubIds:[...item.losingClubIds]});
+      continue;
+    }
     const alternate=hasExactDataKeys(item,[...baseKeys,'regulationRef','awardedScore']);
     if(!alternate&&!hasExactDataKeys(item,baseKeys)||
         !isStableId(item.decisionId)||!isStableId(item.fixtureId)||
         !isStableId(item.losingClubId)||decisionIds.has(item.decisionId)||
         byFixture.has(item.fixtureId))return null;
-    let awarded:LossScore={goalsFor:0,goalsAgainst:3};
+    let awarded:LossScore=standardLoss;
     if(alternate){
       const rawScore=item.awardedScore;
       if(!isStableId(item.regulationRef)||!record(rawScore)||
@@ -88,7 +106,7 @@ function awardedDefeats(raw:unknown,decisionIds:Set<string>):Map<string,Award>|n
       awarded={goalsFor:rawScore.goalsFor,goalsAgainst:rawScore.goalsAgainst};
     }
     decisionIds.add(item.decisionId);
-    byFixture.set(item.fixtureId,{losingClubId:item.losingClubId,score:awarded});
+    byFixture.set(item.fixtureId,{kind:'single',losingClubId:item.losingClubId,score:awarded});
   }
   return byFixture;
 }
@@ -158,7 +176,7 @@ export function deriveM2Rpl2026ResearchStandings(
   if(!awards||!deductions)return fail('INVALID_INPUT');
   const byId=new Map(ids.map(id=>[id,empty(id)]));
   const knownFixtures=new Set<string>(),directed=new Set<string>();
-  const countedFixtures:Played[]=[];
+  const countedFixtures:Counted[]=[];
   for(const candidate of input.played){
     if(!record(candidate)||!hasExactDataKeys(candidate,
          ['fixtureId','homeClubId','awayClubId','homeGoals','awayGoals'])||
@@ -170,28 +188,43 @@ export function deriveM2Rpl2026ResearchStandings(
        !byId.has(candidate.homeClubId)||!byId.has(candidate.awayClubId)||
        !score(candidate.homeGoals)||!score(candidate.awayGoals))
       return fail('INVALID_INPUT');
-    let f=candidate as Played;
+    let f=candidate as Counted;
     const pair=JSON.stringify([f.homeClubId,f.awayClubId]);
     if(knownFixtures.has(f.fixtureId)||directed.has(pair))
       return fail('DUPLICATE_FIXTURE');
     knownFixtures.add(f.fixtureId);directed.add(pair);
     const award=awards.get(f.fixtureId);
     if(award!==undefined){
-      if(award.losingClubId!==f.homeClubId&&award.losingClubId!==f.awayClubId)
-        return fail('INVALID_INPUT');
-      const homeLoses=award.losingClubId===f.homeClubId;
-      const actualLosingMargin=homeLoses?
-        f.awayGoals-f.homeGoals:f.homeGoals-f.awayGoals;
-      const {goalsFor,goalsAgainst}=award.score;
-      // Article 22.3 compares with the applicable awarded margin, not always three.
-      if(actualLosingMargin<=goalsAgainst-goalsFor)f={...f,
-        homeGoals:homeLoses?goalsFor:goalsAgainst,
-        awayGoals:homeLoses?goalsAgainst:goalsFor};
+      const actualHome={goalsFor:f.homeGoals,goalsAgainst:f.awayGoals};
+      const actualAway={goalsFor:f.awayGoals,goalsAgainst:f.homeGoals};
+      if(award.kind==='double'){
+        if(!award.losingClubIds.includes(f.homeClubId)||!award.losingClubIds.includes(f.awayClubId))
+          return fail('INVALID_INPUT');
+        f={...f,doubleLoss:{home:effectiveLoss(actualHome,standardLoss),
+          away:effectiveLoss(actualAway,standardLoss)}};
+      }else{
+        if(award.losingClubId!==f.homeClubId&&award.losingClubId!==f.awayClubId)
+          return fail('INVALID_INPUT');
+        const homeLoses=award.losingClubId===f.homeClubId;
+        const {goalsFor,goalsAgainst}=effectiveLoss(homeLoses?actualHome:actualAway,award.score);
+        f={...f,homeGoals:homeLoses?goalsFor:goalsAgainst,
+          awayGoals:homeLoses?goalsAgainst:goalsFor};
+      }
       awards.delete(f.fixtureId);
     }
     countedFixtures.push(f);
     const home=byId.get(f.homeClubId)!,away=byId.get(f.awayClubId)!;
     home.played++;away.played++;
+    if(f.doubleLoss){
+      // Article 22.2: neither club wins or draws. Each has its own
+      // administrative losing score; no symmetric physical score is fabricated.
+      const h=f.doubleLoss.home,a=f.doubleLoss.away;
+      home.losses++;away.losses++;
+      home.goalsFor+=h.goalsFor;home.goalsAgainst+=h.goalsAgainst;
+      away.goalsFor+=a.goalsFor;away.goalsAgainst+=a.goalsAgainst;
+      away.awayGoals+=a.goalsFor;
+      continue;
+    }
     home.goalsFor+=f.homeGoals;home.goalsAgainst+=f.awayGoals;
     away.goalsFor+=f.awayGoals;away.goalsAgainst+=f.homeGoals;
     away.awayGoals+=f.awayGoals;
@@ -232,6 +265,12 @@ export function deriveM2Rpl2026ResearchStandings(
       const home=head.get(fixture.homeClubId)!;
       const away=head.get(fixture.awayClubId)!;
       home.games++;away.games++;
+      if(fixture.doubleLoss){
+        const h=fixture.doubleLoss.home,a=fixture.doubleLoss.away;
+        home.goals+=h.goalsFor;away.goals+=a.goalsFor;
+        home.diff+=h.goalsFor-h.goalsAgainst;away.diff+=a.goalsFor-a.goalsAgainst;
+        continue;
+      }
       home.goals+=fixture.homeGoals;away.goals+=fixture.awayGoals;
       home.diff+=fixture.homeGoals-fixture.awayGoals;
       away.diff+=fixture.awayGoals-fixture.homeGoals;

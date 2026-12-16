@@ -4,7 +4,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
 export async function exerciseM2QuotaGame({evaluate,waitText,click,clickSeason,setupManager,send,until,profile}){
-  const report={scope:'native Chrome actual game CAS, export and recovery; not full release acceptance',
+  const report={scope:'native Edge actual game CAS, export and recovery; not full release acceptance',
     browserFlags:['StorageQuotaSettings:PoolSizeBytes/2097152/PoolSizeRatio/0.8','disable StaticStorageQuota']};
   const run=(fn,...args)=>evaluate('('+fn.toString()+')(...'+JSON.stringify(args)+')');
   const snapshot=()=>run(async()=>{

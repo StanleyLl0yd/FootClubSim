@@ -378,9 +378,26 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const halfTimeTactics=halfTimeInput?(
     halfTimeInput.fixture.homeClubId===career.selectedClubId?
       halfTimeInput.homeTactics:halfTimeInput.awayTactics):null;
+  const pauseSubOptions=halfTime?inspectM1V188PauseSubstitutions(
+    halfTime,career.selectedClubId,pauseMinute*60):null;
+  const pauseOutOptions=[...new Set((pauseSubOptions?.pairs??[])
+    .map(pair=>pair.outPlayerId))];
+  const actualPauseOut=pauseOutOptions.includes(pauseOutId)?
+    pauseOutId:pauseOutOptions[0]??'';
+  const pauseInOptions=(pauseSubOptions?.pairs??[])
+    .filter(pair=>pair.outPlayerId===actualPauseOut)
+    .map(pair=>pair.inPlayerId);
+  const actualPauseIn=pauseInOptions.includes(pauseInId)?
+    pauseInId:pauseInOptions[0]??'';
+  const pauseSnapshot=halfTime?.clock.snapshots.filter(
+    snapshot=>snapshot.runningSeconds<=pauseMinute*60).at(-1);
+  const physicallyPresent=pauseSnapshot?(halfTimeInput?.fixture.homeClubId===career.selectedClubId?
+    pauseSnapshot.homePresent:pauseSnapshot.awayPresent):halfTimeOwn?.starters;
   const focusCandidates=(halfTimeOwn?.starters??reviewedStaff?.starters??
     (delegatedLineup?[]:starterIds)).filter(id=>
-    playersById.get(id)?.primaryPosition!=='GK');
+    playersById.get(id)?.primaryPosition!=='GK'&&
+    (!halfTime||Boolean(physicallyPresent?.includes(id))&&
+      (!pauseSubEnabled||id!==actualPauseOut)));
   const actualFocusId=focusCandidates.includes(focusId)?
     focusId:focusCandidates[0]??'';
   const coachedPlan=halfTimeTactics??reviewedStaff?.tactics??xiChoice?.tactics;
@@ -405,17 +422,6 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     setCoachEnabled(true);setCoachMentality(pauseAdvice.mentality);
     setCoachPressing(pauseAdvice.pressing);setCoachTempo(pauseAdvice.tempo);
   }
-  const pauseSubOptions=halfTime?inspectM1V188PauseSubstitutions(
-    halfTime,career.selectedClubId,pauseMinute*60):null;
-  const pauseOutOptions=[...new Set((pauseSubOptions?.pairs??[])
-    .map(pair=>pair.outPlayerId))];
-  const actualPauseOut=pauseOutOptions.includes(pauseOutId)?
-    pauseOutId:pauseOutOptions[0]??'';
-  const pauseInOptions=(pauseSubOptions?.pairs??[])
-    .filter(pair=>pair.outPlayerId===actualPauseOut)
-    .map(pair=>pair.inPlayerId);
-  const actualPauseIn=pauseInOptions.includes(pauseInId)?
-    pauseInId:pauseInOptions[0]??'';
   // A read-only pitch preview. The tactical formation is persisted in v188,
   // while individual player-to-slot assignments are not yet modelled.
   const boardGoalkeeper=starterIds.find(id=>
@@ -1760,12 +1766,14 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   value={coachTempo}
                   onChange={e=>setCoachTempo(Number(e.target.value))}/>
               </label>
-              <label><input type="checkbox" checked={focusEnabled}
+              <label><input type="checkbox" checked={focusEnabled&&focusCandidates.length>0}
+                disabled={focusCandidates.length===0}
                 onChange={e=>setFocusEnabled(e.target.checked)}/>
                 {' '}Индивидуальное указание</label>
-              {focusEnabled&&<>
+              {focusCandidates.length===0&&<p className="subtle">Нет доступного полевого игрока стартового состава.</p>}
+              {focusEnabled&&focusCandidates.length>0&&<>
                 <label>Игрок
-                  <select value={actualFocusId}
+                  <select aria-label="Игрок для указания на паузе" value={actualFocusId}
                     onChange={e=>setFocusId(e.target.value)}>
                     {focusCandidates.map(id=><option key={id} value={id}>
                       {playerNames.get(id)??id}</option>)}

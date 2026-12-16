@@ -303,3 +303,114 @@ test('Article 23 net points regroup teams before existing head-to-head tie-break
   assert.equal(lower.tiers.find(t=>t.clubIds.includes(A)).position,16);
   assert.equal(lower.tiers.find(t=>t.clubIds.includes(B)).position,15);
 });
+
+test('Article 22 alternate regulation-bound score uses its own margin in the table and H2H',()=>{
+  const played=[fixture('a',A,B,2,1),fixture('b',B,C,1,5),
+    fixture('c',D,A,2,0),fixture('d',D,E,4,1)];
+  const input={phase:'current',clubIds:ids,played,disciplinaryPoints:blankCards()};
+  const alternate=(id,fixtureId,losingClubId,goalsFor,goalsAgainst)=>({
+    decisionId:id,fixtureId,losingClubId,regulationRef:'verified-rule-fixture',
+    awardedScore:{goalsFor,goalsAgainst},
+  });
+  const decisions=[alternate('alt-1','a',A,1,5),
+    alternate('alt-2','b',B,0,2),alternate('alt-3','c',A,1,3),
+    alternate('alt-4','d',E,0,4)];
+  const before=JSON.stringify({input,decisions});
+  const expected=rank({...input,played:[
+    fixture('a',A,B,1,5),played[1],fixture('c',D,A,3,1),fixture('d',D,E,4,0),
+  ]});
+  assert.ok(expected.ok);
+  assert.deepEqual(rank(input,decisions),expected);
+  assert.equal(JSON.stringify({input,decisions}),before);
+  const current={phase:'current',clubIds:ids,played:[fixture('x',A,B,4,0),fixture('y',D,A,0,1)]};
+  const corrected=rank(current,[alternate('alt-h2h','x',A,0,2)]);
+  assert.ok(corrected.ok);
+  assert.equal(corrected.tiers.find(t=>t.clubIds.includes(B)).position,1);
+  assert.equal(corrected.tiers.find(t=>t.clubIds.includes(A)).position,2);
+});
+
+test('Article 22 rejects alternate scores without explicit regulation reference or strict loss',()=>{
+  const input={phase:'current',clubIds:ids,played:[fixture('x',A,B,0,0)]};
+  const claim={decisionId:'alt',fixtureId:'x',losingClubId:A,regulationRef:'verified-rule',
+    awardedScore:{goalsFor:1,goalsAgainst:2}};
+  const invalid={ok:false,error:'INVALID_INPUT'};
+  assert.equal(rank(input,[claim]).ok,true);
+  const {regulationRef,...noRef}=claim;
+  const {awardedScore,...noScore}=claim;
+  for(const bad of [noRef,noScore,{...claim,regulationRef:''},
+    {...claim,awardedScore:{goalsFor:2,goalsAgainst:2}},
+    {...claim,awardedScore:{goalsFor:3,goalsAgainst:1}},
+    {...claim,awardedScore:{goalsFor:-1,goalsAgainst:2}},
+    {...claim,awardedScore:{goalsFor:0,goalsAgainst:100}},
+    {...claim,awardedScore:{goalsFor:1.5,goalsAgainst:3}},
+    {...claim,awardedScore:{goalsFor:0,goalsAgainst:3,extra:true}},
+    {...claim,losingClubId:'both'}])
+    assert.deepEqual(rank(input,[bad]),invalid);
+  let accessed=false;
+  const hostile={...claim,awardedScore:{goalsAgainst:3}};
+  Object.defineProperty(hostile.awardedScore,'goalsFor',{enumerable:true,get(){accessed=true;return 0;}});
+  assert.deepEqual(rank(input,[hostile]),invalid);
+  assert.equal(accessed,false);
+});
+
+const doubleDefeat=(decisionId,fixtureId,losingClubIds)=>({decisionId,fixtureId,losingClubIds});
+test('Article 22 double defeat counts two losses, not a draw or a fabricated winner',()=>{
+  const input={phase:'current',clubIds:ids,played:[fixture('x',A,B,1,1)],
+    disciplinaryPoints:blankCards()};
+  input.disciplinaryPoints[A]=2;
+  const claims=[doubleDefeat('double','x',[A,B])];
+  const before=JSON.stringify({input,claims});
+  const got=rank(input,claims);
+  assert.ok(got.ok);
+  for(const clubId of [A,B]){
+    const row=got.rows.find(r=>r.clubId===clubId);
+    assert.deepEqual(row,{clubId,played:1,wins:0,draws:0,losses:1,
+      goalsFor:0,goalsAgainst:3,goalDifference:-3,points:0,awayWins:0,awayGoals:0});
+  }
+  assert.deepEqual(rank(input,[doubleDefeat('double','x',[B,A])]),got);
+  assert.equal(JSON.stringify({input,claims}),before);
+});
+test('Article 22 double defeat retains larger actual losing margin separately and in head-to-head',()=>{
+  const input={phase:'current',clubIds:ids,played:[fixture('x',A,B,6,1)]};
+  const got=rank(input,[doubleDefeat('double','x',[A,B])]);
+  assert.ok(got.ok);
+  assert.equal(got.rows.find(r=>r.clubId===A).goalsAgainst,3);
+  assert.equal(got.rows.find(r=>r.clubId===B).goalsFor,1);
+  assert.equal(got.rows.find(r=>r.clubId===B).goalsAgainst,6);
+  assert.equal(got.rows.find(r=>r.clubId===B).awayGoals,1);
+  assert.equal(got.rows.find(r=>r.clubId===B).awayWins,0);
+  // Only A/B are tied at three points; H2H administrative difference
+  // takes precedence over B's much better overall difference.
+  const contested={phase:'current',clubIds:ids,played:[
+    fixture('x',A,B,6,1),fixture('y',A,C,1,0),fixture('z',B,D,9,0),
+  ]};
+  const corrected=rank(contested,[doubleDefeat('double','x',[A,B])]);
+  assert.ok(corrected.ok);
+  assert.equal(corrected.tiers.find(t=>t.clubIds.includes(A)).position,1);
+  assert.equal(corrected.tiers.find(t=>t.clubIds.includes(B)).position,2);
+});
+test('Article 22 double defeat remains a single counted fixture in a complete final table',()=>{
+  const input=finalInput(),f=input.played[0];
+  const got=rank(input,[doubleDefeat('double',f.fixtureId,[f.homeClubId,f.awayClubId])]);
+  assert.ok(got.ok);
+  assert.equal(got.rows.reduce((n,r)=>n+r.played,0),480);
+  for(const clubId of [f.homeClubId,f.awayClubId]){
+    const row=got.rows.find(r=>r.clubId===clubId);
+    assert.equal(row.played,30);assert.equal(row.points,29);
+    assert.equal(row.draws,29);assert.equal(row.losses,1);
+  }
+});
+test('Article 22 double defeat rejects malformed, unrelated, duplicate or conflicting decisions',()=>{
+  const input={phase:'current',clubIds:ids,played:[fixture('x',A,B,0,0)]};
+  const claim=doubleDefeat('double','x',[A,B]),invalid={ok:false,error:'INVALID_INPUT'};
+  for(const bad of [[doubleDefeat('double','x',[A,A])],[doubleDefeat('double','x',[A,C])],
+    [doubleDefeat('double','x',[A])],[doubleDefeat('double','x',[A,B,C])],
+    [doubleDefeat('double','x',Array(2))],[doubleDefeat('double','future',[A,B])],
+    [claim,claim],[claim,{decisionId:'single',fixtureId:'x',losingClubId:A}],
+    [{...claim,losingClubId:A}],[{...claim,awardedScore:{goalsFor:0,goalsAgainst:2}}]])
+    assert.deepEqual(rank(input,bad),invalid);
+  let accessed=false;
+  const getter={...claim};
+  Object.defineProperty(getter,'losingClubIds',{enumerable:true,get(){accessed=true;return [A,B];}});
+  assert.deepEqual(rank(input,[getter]),invalid);assert.equal(accessed,false);
+});

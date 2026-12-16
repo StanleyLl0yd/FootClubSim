@@ -286,12 +286,20 @@ function agencyTeam(ids: readonly string[], players: ReadonlyMap<string, Player>
   }
   const targets=m1V2FormationTargets(plan.formation);
   const fit=targets?m1V2FitForBuckets(targets,buckets).fit:0.75;
+  // A nominal formation cannot create players who are absent or unsuitable.
+  // Effective line numbers blend the actual positions and planned deployment.
+  const actualCentral=buckets.holding+buckets.midfield+buckets.advanced*0.55;
+  const actualBack=buckets.defenders+buckets.holding*0.5;
+  const actualFront=buckets.strikers+buckets.advanced*0.65;
+  const central=targets?Math.min(actualCentral,targets.holding+targets.midfield*0.8):actualCentral;
+  const back=targets?Math.min(actualBack,targets.defenders+targets.holding*0.5):actualBack;
+  const front=targets?Math.min(actualFront,targets.forwards+targets.midfield*0.5):actualFront;
   const missing=Math.max(0,10-n);
   return {control:control/Math.max(1,cw)-missing*4,
     progression:progression/Math.max(1,aw)-missing*4,
     cover:cover/Math.max(1,dw)-missing*5,
     pace:pace/Math.max(1,n),effort:effort/Math.max(1,n),
-    width:clamp(width/4,0,1.5),fit,plan};
+    width:clamp(width/4,0,1.5),fit,central,back,front,plan};
 }
 type AgencyTeam=ReturnType<typeof agencyTeam>;
 function agencyMatchup(a:AgencyTeam,d:AgencyTeam,phase:number) {
@@ -303,18 +311,24 @@ function agencyMatchup(a:AgencyTeam,d:AgencyTeam,phase:number) {
   const compact=(q.compactness-50)/50;
   const fatigue=phase/17;
   // Pressure obstructs build-up; fast/direct sides can break it.
-  const pressure=press*(0.075+clamp((d.effort-a.control)/250,-0.035,0.035)-
+  const pressure=press*(0.055+clamp((d.effort-a.control)/250,-0.035,0.035)-
     direct*0.035-tempo*0.025)*(1-fatigue*0.35);
+  // Intensive pressing has a late-match cost, especially with a low-work-rate
+  // or low-stamina side. This avoids an unconditional maximum-press strategy.
+  const pressCost=Math.max(0,press)*fatigue*
+    clamp((105-d.effort)/650,0.025,0.13);
   // High lines compress slower attacks but expose space to fast direct runs.
-  const space=line*(0.02+direct*0.065+clamp((a.pace-d.pace)/220,-0.07,0.07));
+  const space=line*(0.015+direct*0.095+tempo*0.045+
+    clamp((a.pace-d.pace)/160,-0.10,0.10));
   // Compact central defending concedes wider routes.
   const central=compact*(0.065-0.085*a.width);
   const risk=direct*(0.025+clamp((a.control-d.cover)/300,-0.05,0.05));
   const strength=(a.progression-d.cover)/175;
-  const shape=(a.fit-0.75)*0.18-(d.fit-0.75)*0.15;
+  const shape=(a.fit-0.75)*0.24-(d.fit-0.75)*0.20+
+    (a.front-2.5)*0.035-(d.back-4.5)*0.045;
   const exposure=(p.mentality-q.mentality)*0.012+q.mentality*0.025+
     (q.passingRisk-50)*0.0007;
-  const delta=strength+shape-pressure+space-central+risk+exposure;
+  const delta=strength+shape-pressure+pressCost+space-central+risk+exposure;
   return {chance:clamp(delta,-0.30,0.30),
     quality:clamp(1+delta*2.0+space*1.1-central*0.6,0.52,1.65)};
 }
@@ -347,9 +361,10 @@ function computeM1ShotKernel(
     const awayAgency=agency?agencyTeam(awayIds,players,awayTactics):null;
     const homePossession = homeAgency&&awayAgency?clamp(
       0.535+(homeAgency.control-awayAgency.control)/230+
-      (homeAgency.fit-awayAgency.fit)*0.13+
+      (homeAgency.fit-awayAgency.fit)*0.17+
+      (homeAgency.central-awayAgency.central)*0.025+
       (homeTactics.mentality-awayTactics.mentality)*0.025+
-      (homeTactics.pressing-awayTactics.pressing)*0.0008,0.22,0.78):clamp(
+      (homeTactics.pressing-awayTactics.pressing)*0.0005,0.22,0.78):clamp(
       0.535 + (homePass - awayPass) / 500 + (homeDec - awayDec) / 900 +
       (homeTactics.mentality - awayTactics.mentality) * 0.017, 0.27, 0.73,
     );

@@ -1,0 +1,76 @@
+name: M2 exact manager artwork signing
+on:
+  push:
+    branches: [evidence/m2-sign-manager-artwork]
+permissions: {}
+jobs:
+  sign:
+    if: github.repository == 'StanleyLl0yd/FootClubSim' && github.ref == 'refs/heads/evidence/m2-sign-manager-artwork'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - name: Sign only pinned manager artwork and UI paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import base64, hashlib, json, os, urllib.request
+          repo = "StanleyLl0yd/FootClubSim"
+          base = "64d457151ae386b1c81bc9a2eda6d621104c74de"
+          source = "9ce42eac49256a353190649ff98918ff1363507d"
+          expected_tree = "84dcd5307a2947afc972fa6a98e69fb617bdbf0d"
+          branch = "m2/signed-manager-origin-artwork"
+          groups = [["docs/artwork/coaches/former-player.png"],["docs/artwork/coaches/theorist.png"],["docs/artwork/coaches/custom.png"],["README.md","docs/artwork/coaches/README.md","scripts/playable-season-ui.mjs","src/app/ManagerProfileSetup.tsx","src/app/club-workspace.css","src/app/artwork/coaches/former-player.webp","src/app/artwork/coaches/theorist.webp","src/app/artwork/coaches/custom.webp","tests/manager-origin-artwork.test.mjs"]]
+          paths = [p for group in groups for p in group]
+          token = os.environ["GH_TOKEN"]
+          def call(path, payload=None):
+              req = urllib.request.Request("https://api.github.com" + path,
+                  data=None if payload is None else json.dumps(payload).encode(),
+                  headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json",
+                           "Content-Type":"application/json","X-GitHub-Api-Version":"2022-11-28"})
+              with urllib.request.urlopen(req, timeout=60) as response:
+                  return json.load(response)
+          root = "/repos/" + repo
+          assert os.environ["GITHUB_REPOSITORY"] == repo
+          assert call(root+"/git/ref/heads/main")["object"]["sha"] == base
+          assert call(root+"/git/ref/heads/"+branch)["object"]["sha"] == base
+          assert call(root+"/git/commits/"+source)["tree"]["sha"] == expected_tree
+          comparison = call(root+"/compare/"+base+"..."+source)
+          assert comparison["behind_by"] == 0
+          assert sorted(f["filename"] for f in comparison["files"]) == sorted(paths)
+          assert all(f["status"] in ("modified","added") for f in comparison["files"])
+          files = {f["path"]:f for f in call(root+"/git/trees/"+expected_tree+"?recursive=1")["tree"] if f["type"]=="blob"}
+          query = """mutation($input: CreateCommitOnBranchInput!) {
+            createCommitOnBranch(input: $input) { commit { oid url } }
+          }"""
+          parent = base
+          for index, group in enumerate(groups):
+              additions = []
+              for path in group:
+                  entry = files[path]
+                  assert entry["mode"] == "100644"
+                  blob = call(root+"/git/blobs/"+entry["sha"])
+                  assert blob["encoding"] == "base64"
+                  raw = base64.b64decode(blob["content"])
+                  assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest() == entry["sha"]
+                  additions.append({"path":path,"contents":base64.b64encode(raw).decode("ascii")})
+              headline = "art: preserve original "+group[0].split("/")[-1] if index<3 else "feat(ui): illustrate three manager origins in new career setup"
+              result = call("/graphql",{"query":query,"variables":{"input":{
+                  "branch":{"repositoryNameWithOwner":repo,"branchName":branch},
+                  "expectedHeadOid":parent,
+                  "message":{"headline":headline,"body":"Exact owner-approved artwork candidate, preserving original bytes. Protected PR and checks required."},
+                  "fileChanges":{"additions":additions}
+              }}})
+              if result.get("errors"):
+                  raise RuntimeError(json.dumps(result["errors"]))
+              oid = result["data"]["createCommitOnBranch"]["commit"]["oid"]
+              commit = call(root+"/commits/"+oid)
+              assert [p["sha"] for p in commit["parents"]] == [parent]
+              assert commit["commit"]["verification"]["verified"] is True
+              assert call(root+"/git/ref/heads/"+branch)["object"]["sha"] == oid
+              parent = oid
+              print(json.dumps({"group":index+1,"head":oid,"signature":"valid"}),flush=True)
+          assert commit["commit"]["tree"]["sha"] == expected_tree
+          print(json.dumps({"status":"SIGNED_EXACT_ARTWORK_TREE_PASS","head":parent,"tree":expected_tree}),flush=True)

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {createHash} from 'node:crypto';
+import {createManagerProfile,startingManagerSkills} from '../dist/core/manager-profile.js';
+import {exportInitialCareer} from '../dist/core/save.js';
 
 const WAIT=10*60_000;
 async function until(read,label){
@@ -20,10 +23,19 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
   assert.ok(process.env.FOOTCLUBSIM_EXTRA_FIXTURE_DIR);
   const directory=resolve(process.env.FOOTCLUBSIM_EXTRA_FIXTURE_DIR);
   const fixture=JSON.parse(await readFile(join(directory,'fixture.json'),'utf8'));
-  const inputPath=join(directory,'regular.json');
-  const input=JSON.parse(await readFile(inputPath,'utf8'));
-  assert.equal(input.version,1);
-  assert.equal(input.careerId,fixture.careerId);
+  const retained=JSON.parse(await readFile(join(directory,'regular.json'),'utf8'));
+  assert.equal(retained.version,1);
+  assert.equal(retained.careerId,fixture.careerId);
+  const initialOriginal=JSON.parse(JSON.parse(retained.initialPayload).payload);
+  // This is a derived controlled fixture, not a natural manager career.
+  // Preserve the retained match journal byte-for-byte; import must replay it.
+  const managerProfile=createManagerProfile('Тренер проверки','former-player',
+    startingManagerSkills('former-player'),2026);
+  const initialPayload=await exportInitialCareer({...initialOriginal,saveSchemaVersion:2,managerProfile});
+  const input={...retained,initialPayload,initialChecksum:createHash('sha256').update(initialPayload).digest('hex')};
+  const inputPath=join(directory,'regular-with-manager.json');
+  await writeFile(inputPath,JSON.stringify(input),'utf8');
+  assert.equal(input.journalPayload,retained.journalPayload);
   const run=(fn,...args)=>evaluate('('+fn.toString()+')(...'+JSON.stringify(args)+')');
   const pageStatus=()=>evaluate('document.querySelector(".shell > .status")?.textContent.trim()??""');
   const waitPage=(prefix)=>until(async()=>{
@@ -149,15 +161,16 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
     .map(option=>option.value),fieldSelector);
   const out=options.find(id=>ownPlayers.get(id)?.primaryPosition!=='GK');
   assert.ok(out);
-  if(initial.managerProfile?.skills.inGameAdaptation!==undefined){
-    const advice=await run(()=>document.querySelector('[aria-label="Совет во время дополнительного матча"]')?.textContent??'');
-    assert.ok(advice.includes(initial.managerProfile.skills.inGameAdaptation+'/20'));
-    await click('Применить совет во время матча',stageSelector);
-    const advised=await run(selector=>[...document.querySelectorAll(selector+' label')]
-      .find(node=>node.textContent.trim().startsWith('Тактика продолжения'))?.querySelector('select')?.value,fieldSelector);
-    assert.ok(['balanced','attack','defend'].includes(advised));
-  }
-  assert.equal(await labelSelect('Тактика продолжения','attack'),true);
+  const advice=await run(()=>document.querySelector('[aria-label="Совет во время дополнительного матча"]')?.textContent??'');
+  assert.ok(advice.includes(managerProfile.skills.inGameAdaptation+'/20'));
+  const expected=advice.includes('отрезка: атака')?{preset:'attack',mentality:1,intensity:70}:
+    advice.includes('отрезка: сдерживание')?{preset:'defend',mentality:-1,intensity:30}:
+    advice.includes('отрезка: баланс')?{preset:'balanced',mentality:0,intensity:50}:null;
+  assert.ok(expected&&advice.includes('прессинг '+expected.intensity+', темп '+expected.intensity));
+  await click('Применить совет во время матча',stageSelector);
+  const advised=await run(selector=>[...document.querySelectorAll(selector+' label')]
+    .find(node=>node.textContent.trim().startsWith('Тактика продолжения'))?.querySelector('select')?.value,fieldSelector);
+  assert.equal(advised,expected.preset);
   assert.equal(await labelSelect('Заменить',out),true);
   const incoming=await run(selector=>[...document.querySelectorAll(selector+' label')]
     .find(node=>node.textContent.trim().startsWith('Выпустить'))?.querySelector('select')?.value??null,fieldSelector);
@@ -225,7 +238,8 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
   assert.deepEqual(entry.result.events.filter(event=>event.elapsedSeconds<2700),before.draft.playedPrefix);
   assert.deepEqual(entry.source.plannedCommands.filter(command=>command.elapsedSeconds<2700),before.draft.commandPrefix);
   assert.ok(entry.source.plannedCommands.some(command=>command.kind==='set-tactics'&&
-    command.elapsedSeconds===2700&&command.plan.mentality===1));
+    command.elapsedSeconds===2700&&command.plan.mentality===expected.mentality&&
+    command.plan.pressing===expected.intensity&&command.plan.tempo===expected.intensity));
   assert.ok(entry.source.plannedCommands.some(command=>command.kind==='substitute-normal'&&
     command.elapsedSeconds===2700&&command.outPlayerId===out&&command.inPlayerId===incoming));
   assert.deepEqual(entry.result.events.filter(event=>event.elapsedSeconds<3600),later.draft.playedPrefix);
@@ -239,6 +253,7 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
   const envelope=JSON.parse(archive.json);
   assert.equal(envelope.version,2);
   assert.equal(envelope.journalPayload,input.journalPayload);
+  assert.deepEqual(JSON.parse(JSON.parse(envelope.initialPayload).payload).managerProfile,managerProfile);
   assert.deepEqual(JSON.parse(envelope.extraPayload),after.extra);
   assert.equal(Object.hasOwn(envelope,'pauseDraft'),false);
   await importArchive({...archive,selector:'#verify-full-file'});
@@ -265,7 +280,7 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
     regularUnchanged:true,archiveBytes:Buffer.byteLength(archive.json),reusedArtifact:16918204119,
     secondCheckpoint:60,secondPrefixEvents:later.draft.playedPrefix.length,secondReload:true,
     bothPrefixesPreserved:true,secondTacticalChange:true,individualFocus:focus,
-    adviceExercised:initial.managerProfile?.skills.inGameAdaptation!==undefined};
+    adviceExercised:true,controlledManagerProfile:true,adviceApplied:expected};
   await writeFile(join(directory,'coaching-result.json'),JSON.stringify(report,null,2)+'\n');
   console.log('M2_EXTRA_CHECKPOINTS_NATIVE',JSON.stringify(report));
 }

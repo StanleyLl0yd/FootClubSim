@@ -35,6 +35,8 @@ jobs:
           path: ${{ runner.temp }}/m2-extra-fixture
       - name: Typecheck production and app
         run: npm run typecheck
+      - name: Build core for controlled manager fixture
+        run: npm run build:core
       - name: Build isolated evidence output
         env:
           FOOTCLUBSIM_EXTRA_FIXTURE_DIR: ${{ runner.temp }}/m2-extra-fixture

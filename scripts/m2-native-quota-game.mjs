@@ -125,8 +125,21 @@ export async function exerciseM2QuotaGame({evaluate,waitText,click,clickSeason,s
     assert.equal(after.league.values[0].revision,revision);
     await send('Page.reload',{ignoreCache:true});
     await waitText('Создайте тренера, выберите клуб');
+    await click('Загрузить карьеру →');
+    await until(()=>run(id=>[...document.querySelector('#career-saved-select').options]
+      .some(option=>option.value===id),id),'exact saved career listed after quota retry');
+    assert.equal(await run(id=>{
+      const select=document.querySelector('#career-saved-select');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,id);
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      return select.value===id;
+    },id),true);
     await click('Восстановить из браузера');
-    await waitText('Стартовая карьера восстановлена и проверена по SHA-256');
+    await until(async()=>{
+      const status=await evaluate("document.querySelector('.shell > .status')?.textContent??''");
+      if(status.startsWith('Восстановление отклонено'))throw Error(status);
+      return status.startsWith('Стартовая карьера восстановлена и проверена по SHA-256')?status:null;
+    },'exact saved career restored after quota retry');
     await clickSeason('Начать или продолжить сезон');
     await waitText('Сезон проверен и загружен. Сыграно матчей: '+revision+' из 240.');
     assert.deepEqual(await snapshot(),after);

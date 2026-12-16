@@ -7,6 +7,7 @@ import {commitM2PersistedExtraCompetitionMatch,loadM2PersistedExtraPause,
   discardInvalidM2PersistedExtraPause,M1V188StorageError}
   from '../browser/m1-v188-league-store.js';
 import {deriveM1V188CheckpointScore} from '../core/m1-v188-half-time.js';
+import {deriveM2PauseAdvice} from '../core/m2-pause-advice.js';
 import {inspectM1V188PauseSubstitutions} from '../core/m1-v188-pause-substitutions.js';
 import type {M1V188RecoveredPause} from '../core/m1-v188-pause-draft.js';
 import type {M1PrematchInput} from '../core/m1-clock.js';
@@ -46,6 +47,9 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   const [firstMinute,setFirstMinute]=useState(45);
   const [nextMinute,setNextMinute]=useState(60);
   const [halfFormation,setHalfFormation]=useState('unchanged');
+  const [focusEnabled,setFocusEnabled]=useState(false);
+  const [focusId,setFocusId]=useState('');
+  const [focusMode,setFocusMode]=useState('balanced');
   const [substitute,setSubstitute]=useState(false);
   const [outId,setOutId]=useState('');
   const [inId,setInId]=useState('');
@@ -100,6 +104,24 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   const selectedOut=outs.includes(outId)?outId:outs[0]??'';
   const ins=pairs.filter(pair=>pair.outPlayerId===selectedOut).map(pair=>pair.inPlayerId);
   const selectedIn=ins.includes(inId)?inId:ins[0]??'';
+  const ownHome=halfInput?.fixture.homeClubId===career.selectedClubId;
+  const snapshot=paused?.proposal.clock.snapshots.filter(
+    item=>item.runningSeconds<=pauseMinute*60).at(-1);
+  const active=halfInput?(snapshot?(ownHome?snapshot.homePresent:snapshot.awayPresent):
+    (ownHome?halfInput.homeLineup:halfInput.awayLineup).starters):[];
+  const focusCandidates=active.filter(id=>players.has(id)&&
+    players.get(id)?.primaryPosition!=='GK'&&(!substitute||id!==selectedOut));
+  const actualFocus=focusCandidates.includes(focusId)?focusId:focusCandidates[0]??'';
+  const remainingOrders=8-(paused?.draft.coachingChoices.length??0);
+  const teamOrderRequested=halfPreset!=='unchanged'||halfFormation!=='unchanged';
+  const validOrders=Number(teamOrderRequested)+Number(focusEnabled)<=remainingOrders&&
+    (!focusEnabled||Boolean(actualFocus));
+  const skill=career.managerProfile?.skills.inGameAdaptation;
+  const advice=halfScore&&skill!==undefined?deriveM2PauseAdvice(halfScore,ownHome,skill):null;
+  function resetOrders(){
+    setHalfPreset('unchanged');setHalfFormation('unchanged');setSubstitute(false);
+    setOutId('');setInId('');setFocusEnabled(false);setFocusId('');setFocusMode('balanced');
+  }
   async function begin(){
     if(locked||!own||!legal||!choice||paused)return;
     setBusy(true);setError('');
@@ -114,7 +136,7 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
     if(locked||!paused)return;
     setBusy(true);setError('');
     try{await cancelM2PersistedExtraPause(career.careerId,paused.draft);
-      setPaused(null);setSubstitute(false);setHalfPreset('unchanged');setHalfFormation('unchanged');}
+      setPaused(null);resetOrders();}
     catch(reason){setError(reason instanceof Error?reason.message:String(reason));}
     finally{setBusy(false);}
   }
@@ -130,24 +152,25 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   }
   async function play(stop:number|null=null){
     if(locked||!paused&&(!legal||own&&!choice)||
-        paused&&(!halfInput||!halfScore||substitute&&(!selectedOut||!selectedIn))||
+        paused&&(!halfInput||!halfScore||!validOrders||substitute&&(!selectedOut||!selectedIn))||
         stop!==null&&(!paused||stop<=pauseMinute||stop>85||stop%5!==0))return;
     setBusy(true);setError('');
     try{
       const chosen=PRESETS.find(item=>item.id===halfPreset);
-      const orders=paused&&currentTactics&&(chosen||halfFormation!=='unchanged')?
+      const orders:unknown[]=[...(paused&&currentTactics&&(chosen||halfFormation!=='unchanged')?
         [{kind:'team-tactics',elapsedSeconds:pauseMinute*60,
           plan:{...currentTactics,schemaVersion:2,
             ...(halfFormation==='unchanged'?{}:{formation:halfFormation}),
-            ...(chosen?{mentality:chosen.mentality,pressing:chosen.pressing,tempo:chosen.tempo}:{})}}]:[];
+            ...(chosen?{mentality:chosen.mentality,pressing:chosen.pressing,tempo:chosen.tempo}:{})}}]:[]),
+        ...(paused&&focusEnabled&&actualFocus?[{kind:'player-focus',elapsedSeconds:pauseMinute*60,
+          playerId:actualFocus,focus:focusMode}]:[])];
       const changes=paused&&substitute?[{outPlayerId:selectedOut,
         inPlayerId:selectedIn,elapsedSeconds:pauseMinute*60}]:[];
       if(paused&&stop!==null){
         const continued=await advanceM2PersistedExtraPause(career.careerId,
           gate.journal.revision,regular.delegation?.revision??0,paused.draft,stop,changes,orders);
         setPaused(continued);setNextMinute(Math.min(85,stop+15));
-        setHalfPreset('unchanged');setHalfFormation('unchanged');setSubstitute(false);
-        setOutId('');setInId('');
+        resetOrders();
         return;
       }
       const result=await commitM2PersistedExtraCompetitionMatch(career.careerId,
@@ -165,14 +188,23 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
       <p>Счёт: <strong>{halfScore.homeGoals} : {halfScore.awayGoals}</strong>.
         Удары: {halfScore.homeShots} : {halfScore.awayShots}.</p>
       <p>Сыгранный отрезок сохранён. Указания не изменят уже сыгранные события.</p>
+      {advice&&<section aria-label="Совет во время дополнительного матча">
+        <strong>Реакция по ходу матча · {advice.skill}/20</strong>
+        <p>Совет на основе сыгранного отрезка: {advice.mentality>0?'атака':
+          advice.mentality<0?'сдерживание':'баланс'}, прессинг {advice.pressing}, темп {advice.tempo}.</p>
+        <button type="button" className="secondary-button" disabled={remainingOrders===0}
+          onClick={()=>setHalfPreset(advice.mentality>0?'attack':advice.mentality<0?'defend':'balanced')}>
+          Применить совет во время матча</button>
+      </section>}
+      <p>Осталось командных и индивидуальных указаний: {remainingOrders} из 8.</p>
       <label>Тактика продолжения{' '}
-        <select value={halfPreset} onChange={event=>setHalfPreset(event.target.value)}>
+        <select value={halfPreset} disabled={remainingOrders===0} onChange={event=>setHalfPreset(event.target.value)}>
           <option value="unchanged">Без изменений</option>
           {PRESETS.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
       </label>
       <label>Схема после паузы{' '}
-        <select value={halfFormation} onChange={event=>setHalfFormation(event.target.value)}>
+        <select value={halfFormation} disabled={remainingOrders===0} onChange={event=>setHalfFormation(event.target.value)}>
           <option value="unchanged">Без изменений</option>
           {FORMATIONS.map(value=><option key={value}>{value}</option>)}
         </select>
@@ -190,6 +222,21 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
           {ins.map(id=><option key={id} value={id}>{name(id)}</option>)}
         </select></label>
       </div>}
+      <label><input type="checkbox" checked={focusEnabled}
+        disabled={remainingOrders===0||!focusEnabled&&focusCandidates.length===0}
+        onChange={event=>setFocusEnabled(event.target.checked)}/>{' '}Индивидуальное указание</label>
+      {focusEnabled&&<div>
+        <label>Игрок для указания{' '}<select value={actualFocus}
+          onChange={event=>setFocusId(event.target.value)}>
+          {focusCandidates.map(id=><option key={id} value={id}>{name(id)}</option>)}
+        </select></label>
+        <label>Приоритет игрока{' '}<select value={focusMode}
+          onChange={event=>setFocusMode(event.target.value)}>
+          <option value="attack">Атака</option><option value="balanced">Баланс</option>
+          <option value="defend">Защита</option>
+        </select></label>
+      </div>}
+      {!validOrders&&<p role="alert">Уменьшите число указаний или выберите доступного полевого игрока.</p>}
       {pairs.length===0&&<p>{substitutionInfo?.reason==='NO_REFEREE_STOP'?
         'На этой минуте нет остановки судьи для замены.':'Нет доступной разрешённой замены.'}</p>}
       {substitutionInfo&&<p>Использовано замен: {substitutionInfo.usedSubstitutions} из 5.</p>}
@@ -200,7 +247,7 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
               .map(minute=><option key={minute} value={minute}>{minute}′</option>)}
           </select>
         </label>
-        <button type="button" disabled={locked||substitute&&(!selectedOut||!selectedIn)}
+        <button type="button" disabled={locked||!validOrders||substitute&&(!selectedOut||!selectedIn)}
           onClick={()=>{void play(nextMinute);}}>Продолжить до следующей паузы</button>
       </div>}
       <button type="button" className="secondary-button" onClick={()=>{void discard();}}>
@@ -269,7 +316,7 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
           'Сыграть до выбранной паузы'}</button>
     </>}
     <button type="button" disabled={locked||(!paused&&(!legal||own&&!prematch))||
-      Boolean(paused&&(!halfScore||substitute&&(!selectedOut||!selectedIn)))}
+      Boolean(paused&&(!halfScore||!validOrders||substitute&&(!selectedOut||!selectedIn)))}
       onClick={()=>{void play();}}>{busy?'Сохраняется матч…':paused?
         'Продолжить и сохранить дополнительный матч':'Сыграть дополнительный матч'}</button>
     {invalidPause&&<button type="button" className="secondary-button"

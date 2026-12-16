@@ -1,0 +1,29 @@
+name: M2 reconciled successor focused checks
+on:
+  push:
+    branches: [evidence/m2-next-after-artwork]
+permissions: {}
+jobs:
+  verify:
+    if: github.repository == 'StanleyLl0yd/FootClubSim' && github.ref == 'refs/heads/evidence/m2-next-after-artwork'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 9b63c58d0467f42cf3ae97b71d2f4efdc8e62fc2
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --check scripts/playable-season-ui.mjs
+          npm run typecheck
+          npm run lint
+          npm run build:core
+          node --test tests/m2-rpl-2026-standings.test.mjs tests/manager-origin-artwork.test.mjs
+          python3 scripts/repo_audit.py

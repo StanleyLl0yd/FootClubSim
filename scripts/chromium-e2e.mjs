@@ -7,11 +7,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { exercisePlayableSeason } from './playable-season-ui.mjs';
+import { exerciseM2QuotaGame } from './m2-native-quota-game.mjs';
 
 const executable = process.argv[2];
 const targetUrl = process.argv[3] ?? 'http://127.0.0.1:4173/';
 const fullSeason = process.argv[4] === '--playable-season';
-const privateFlag = fullSeason ? null : process.argv[4] ?? null;
+const quotaGame = process.argv[4] === '--quota-game';
+const privateFlag = fullSeason || quotaGame ? null : process.argv[4] ?? null;
 if (privateFlag !== null && privateFlag !== '--incognito' && privateFlag !== '--inprivate') {
   console.error('Unknown browser mode, expected --incognito or --inprivate');
   process.exit(2);
@@ -76,7 +78,7 @@ function cdpClient(socket) {
     const timeout = setTimeout(() => {
       pending.delete(id);
       reject(new Error('CDP timed out: ' + method));
-    }, fullSeason && method === 'Runtime.evaluate' ? 10 * 60_000 : 20_000);
+    }, (fullSeason || quotaGame) && method === 'Runtime.evaluate' ? 10 * 60_000 : 20_000);
     pending.set(id, { resolve, reject, timeout });
     socket.send(JSON.stringify({ id, method, params }));
   });
@@ -95,6 +97,8 @@ async function startBrowser(reuseProfile = null) {
     const browser = spawn(executable, [
       '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
       ...(privateFlag ? [privateFlag] : []),
+      ...(quotaGame ? ['--enable-features=StorageQuotaSettings:PoolSizeBytes/2097152/PoolSizeRatio/0.8',
+        '--disable-features=StaticStorageQuota'] : []),
       '--disable-extensions', '--remote-debugging-port=0',
       '--remote-allow-origins=*', '--user-data-dir=' + profile,
       'about:blank',
@@ -344,6 +348,10 @@ async function run() {
     }
 
     await send('Page.navigate', { url: targetUrl });
+    if (quotaGame) {
+      await exerciseM2QuotaGame({evaluate,waitText,click,clickSeason,setupManager,send,until,profile});
+      return;
+    }
     if (fullSeason) {
       await exercisePlayableSeason({
         evaluate,

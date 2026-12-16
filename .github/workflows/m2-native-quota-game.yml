@@ -1,0 +1,59 @@
+name: Native Windows game quota recovery
+on:
+  push:
+    branches: [evidence/m2-native-quota-game]
+permissions: {}
+jobs:
+  quota-game:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:web
+      - name: Native real game quota rejection, archive, retry and reload
+        shell: pwsh
+        env:
+          FOOTCLUBSIM_QUOTA_GAME_REPORT: ${{ runner.temp }}/quota-game.json
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $paths = @(
+            "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe"
+            "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+          )
+          $browser = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$browser) { throw 'Chrome not installed' }
+          $preview = Start-Process -FilePath 'node' -ArgumentList @(
+            'node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort'
+          ) -PassThru -NoNewWindow
+          try {
+            $ready = $false
+            foreach ($attempt in 1..40) {
+              try {
+                $response = Invoke-WebRequest -Uri 'http://127.0.0.1:4173/' -TimeoutSec 2
+                if ($response.StatusCode -eq 200) { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) { throw 'Preview did not start' }
+            node scripts/chromium-e2e.mjs "$browser" 'http://127.0.0.1:4173/' --quota-game
+            if ($LASTEXITCODE -ne 0) { throw 'Game quota evidence failed' }
+          } finally {
+            Stop-Process -Id $preview.Id -Force -ErrorAction SilentlyContinue
+          }
+      - name: Retain actual game quota report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: m2-native-quota-game
+          path: ${{ runner.temp }}/quota-game.json
+          if-no-files-found: warn
+          retention-days: 30

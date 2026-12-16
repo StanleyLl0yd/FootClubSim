@@ -1,11 +1,14 @@
 import {sameCanonicalValue} from './canonical-value.js';
 import {isPlainJsonTree} from './plain-json-tree.js';
 import {prepareM1V188LeagueMatch,
-  type M1V188Journal,type M1V188ManagedXI,
+  prepareM2ExtraCompetitionMatch,type M2ExtraCompetitionJournal,
+  type M1V188Entry,type M1V188Journal,type M1V188ManagedXI,
   type M1V188Proposal} from './m1-v188-league-source-journal.js';
 import type {M1V105Run} from './m1-v105-special-goal-chronology.js';
 import type {M1PrematchInput} from './m1-clock.js';
 import type {InitialCareerSave} from './save.js';
+import {M2_EXTRA_MAX_FIXTURES} from './m2-extra-competition.js';
+import {sameM1V188CheckpointPrefix} from './m1-v188-half-time.js';
 
 type Ready=Extract<M1V188Proposal,{ok:true}>;
 type Good=Extract<M1V105Run,{ok:true}>;
@@ -64,7 +67,7 @@ const beforeCommands=(proposal:Ready,second:number)=>
     Number.isSafeInteger(c.elapsedSeconds)&&
     (c.elapsedSeconds as number)<second);
 
-const validEnvelope=(raw:unknown):raw is M1V188PauseDraft=>{
+const validEnvelope=(raw:unknown,minRevision=0,maxRevision=239):raw is M1V188PauseDraft=>{
   if(!isPlainJsonTree(raw)||!record(raw))return false;
   const expected=Object.hasOwn(raw,'managedXI')?
     [...keys,'managedXI']:keys;
@@ -74,8 +77,8 @@ const validEnvelope=(raw:unknown):raw is M1V188PauseDraft=>{
       typeof raw.careerId!=='string'||!raw.careerId||
       typeof raw.fixtureId!=='string'||!raw.fixtureId||
       !Number.isSafeInteger(raw.expectedRevision)||
-      (raw.expectedRevision as number)<0||
-      (raw.expectedRevision as number)>239||
+      (raw.expectedRevision as number)<minRevision||
+      (raw.expectedRevision as number)>maxRevision||
       !validMinute(raw.pauseMinute)||
       !Array.isArray(raw.substitutions)||raw.substitutions.length>5||
       !Array.isArray(raw.coachingChoices)||
@@ -105,15 +108,25 @@ const validEnvelope=(raw:unknown):raw is M1V188PauseDraft=>{
       Number.isSafeInteger(c.elapsedSeconds)&&
       (c.elapsedSeconds as number)<stop);
 };
-export function parseM1V188PauseDraft(raw:unknown):M1V188PauseDraft|null{
-  if(!validEnvelope(raw))return null;
+function parsePauseDraft(raw:unknown,minRevision:number,maxRevision:number):M1V188PauseDraft|null{
+  if(!validEnvelope(raw,minRevision,maxRevision))return null;
   try{
     const text=JSON.stringify(raw);
     if(text.length>M1_V188_PAUSE_DRAFT_MAX_CHARS)return null;
     const cloned:unknown=JSON.parse(text);
-    return validEnvelope(cloned)&&sameCanonicalValue(raw,cloned)?
+    return validEnvelope(cloned,minRevision,maxRevision)&&sameCanonicalValue(raw,cloned)?
       cloned:null;
   }catch{return null;}
+}
+export function parseM1V188PauseDraft(raw:unknown):M1V188PauseDraft|null{
+  return parsePauseDraft(raw,0,239);
+}
+/** Extra draft uses the absolute source index but a distinct storage key.
+ * This slice supports exactly one halftime stop, before any manager order. */
+export function parseM2ExtraPauseDraft(raw:unknown):M1V188PauseDraft|null{
+  const value=parsePauseDraft(raw,240,240+M2_EXTRA_MAX_FIXTURES-1);
+  return value&&value.pauseMinute===45&&value.substitutions.length===0&&
+    value.coachingChoices.length===0?value:null;
 }
 /** Only a bounded already-played prefix is persisted; future events,
  * scores and source authority must be independently regenerated.
@@ -124,7 +137,11 @@ export function createM1V188PauseDraft(
   coachingChoices:readonly unknown[]=[],
 ):M1V188PauseDraft|null{
   if(!validMinute(pauseMinute)||!proposal.selectedClubFixture)return null;
-  return parseM1V188PauseDraft({
+  return parseM1V188PauseDraft(pauseEnvelope(proposal,pauseMinute,substitutions,coachingChoices));
+}
+function pauseEnvelope(proposal:Ready,pauseMinute:number,
+  substitutions:readonly unknown[],coachingChoices:readonly unknown[]){
+  return {
     schemaVersion:1,careerId:proposal.request.careerId,
     fixtureId:proposal.fixture.id,
     expectedRevision:proposal.request.expectedRevision,pauseMinute,
@@ -134,7 +151,11 @@ export function createM1V188PauseDraft(
     prematchWitness:sourcePrematch(proposal),
     commandPrefix:beforeCommands(proposal,pauseMinute*60),
     playedPrefix:played(proposal,pauseMinute*60),
-  });
+  };
+}
+export function createM2ExtraPauseDraft(proposal:Ready):M1V188PauseDraft|null{
+  return proposal.selectedClubFixture?
+    parseM2ExtraPauseDraft(pauseEnvelope(proposal,45,[],[])):null;
 }
 /** A staff assignment change invalidates every uncommitted own-match
  * pause, even if the resulting XI, tactics and played prefix are identical.
@@ -218,4 +239,39 @@ export function recoverM1V188PauseDraft(
     return {draft,proposal:restored};
   }
   return null;
+}
+
+
+/** Recreate the extra pause from its actual regular/stage history and
+ * matchday choice. A draft can never supply an authoritative score. */
+export function recoverM2ExtraPauseDraft(initial:InitialCareerSave,
+  regular:M1V188Journal,stage:M2ExtraCompetitionJournal|undefined,
+  raw:unknown):M1V188RecoveredPause|null{
+  const draft=parseM2ExtraPauseDraft(raw);
+  const revision=stage?.revision??0;
+  if(!draft||draft.careerId!==initial.careerId||
+      draft.expectedRevision!==240+revision||
+      !samePauseAuthority(regular,draft.managedXI))return null;
+  const proposal=prepareM2ExtraCompetitionMatch(initial,regular,stage,revision,draft.managedXI);
+  if(!proposal?.ok||!proposal.selectedClubFixture||
+      proposal.fixture.id!==draft.fixtureId||
+      proposal.request.expectedRevision!==draft.expectedRevision||
+      !sameCanonicalValue(sourcePrematch(proposal),draft.prematchWitness)||
+      !sameCanonicalValue(beforeCommands(proposal,2700),draft.commandPrefix)||
+      !sameCanonicalValue(played(proposal,2700),draft.playedPrefix))return null;
+  return {draft,proposal};
+}
+/** The accepted entry must preserve the recovered first-half source,
+ * exact starting lineups/tactics and every earlier manager command. */
+export function verifyM2ExtraPauseContinuation(
+  recovered:M1V188RecoveredPause,entry:M1V188Entry,
+):boolean{
+  const {catalog:_catalog,...prematch}=recovered.proposal.request.prematch as M1PrematchInput;
+  void _catalog;
+  return entry.fixtureId===recovered.draft.fixtureId&&
+    sameCanonicalValue(prematch,entry.source.prematch)&&
+    sameCanonicalValue(recovered.draft.managedXI,entry.source.managedXI)&&
+    sameCanonicalValue(recovered.draft.commandPrefix,entry.source.plannedCommands.filter(c=>
+      record(c)&&Number.isSafeInteger(c.elapsedSeconds)&&(c.elapsedSeconds as number)<2700))&&
+    sameM1V188CheckpointPrefix(recovered.proposal.request.result as Good,entry.result,2700);
 }

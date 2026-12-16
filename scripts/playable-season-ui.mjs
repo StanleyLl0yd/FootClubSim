@@ -1292,6 +1292,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           assert.equal(await run(()=>document.querySelector(
             'section[aria-label="Пауза матча"] h3')?.textContent.trim()),
           'Пауза · 45′');
+          const orderBudget=()=>run(()=>document.querySelector('[aria-label="Остаток указаний на матч"]')?.textContent.trim());
+          assert.equal(await orderBudget(),'Осталось командных и индивидуальных указаний: 8 из 8.');
           const enableCoach=async()=>{
             const enabled=await run(()=>{
               const input=document.querySelector(
@@ -1349,6 +1351,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           assert.equal(await run(()=>document.querySelector(
             'section[aria-label="Пауза матча"] h3')?.textContent.trim()),
           'Пауза · 60′');
+          assert.equal(await orderBudget(),'Осталось командных и индивидуальных указаний: 7 из 8.');
           const advice=await run(()=>{
             const card=document.querySelector('[aria-label="Совет во время матча"]');
             return {values:JSON.parse(card.dataset.pauseAdvice),text:card.textContent};

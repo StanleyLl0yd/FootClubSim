@@ -1,0 +1,24 @@
+name: M2 successor coaching integration focused checks
+on:
+  push:
+    branches: [evidence/m2-next-verified-batch]
+permissions: {}
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: node --check scripts/playable-season-ui.mjs
+      - run: npm run build:web

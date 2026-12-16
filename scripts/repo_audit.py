@@ -6,11 +6,14 @@ Only Git-tracked files are examined; no external data sources are contacted.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
+
+from m2_manager_artwork import SOURCE_ARTWORK
 
 ASSET_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".icns", ".svg",
@@ -83,6 +86,8 @@ def audit_files(root: Path, files: list[str], declared_assets: set[str]):
             stats["assetFiles"] += 1
             if path not in declared_assets:
                 concerns.append(f"{path}: asset/data file is not listed in the reviewed manifest")
+            if path in SOURCE_ARTWORK and hashlib.sha256(data).hexdigest() != SOURCE_ARTWORK[path]:
+                concerns.append(f"{path}: reviewed M2 artwork digest mismatch")
         if suffix == ".md":
             stats["documentationFiles"] += 1
         if path.startswith(("tests/", "scripts/tests/")):
@@ -150,7 +155,7 @@ def main() -> int:
         print("ERROR: unable to enumerate the Git-tracked repository", file=sys.stderr)
         return 1
     allowed, errors = read_manifest(root)
-    stats, concerns = audit_files(root, paths, allowed)
+    stats, concerns = audit_files(root, paths, allowed | SOURCE_ARTWORK.keys())
     print("TRACKED_REPO_METRICS=" + json.dumps(stats, sort_keys=True))
     for error in errors + concerns:
         print("ERROR: " + error, file=sys.stderr)

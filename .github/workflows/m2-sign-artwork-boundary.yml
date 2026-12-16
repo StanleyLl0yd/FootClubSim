@@ -1,0 +1,88 @@
+name: M2 exact artwork boundary validation and signing
+on:
+  push:
+    branches: [evidence/m2-sign-artwork-boundary]
+permissions: {}
+jobs:
+  verify:
+    if: github.repository == 'StanleyLl0yd/FootClubSim' && github.ref == 'refs/heads/evidence/m2-sign-artwork-boundary'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f8efce02e556f6b2fc2167eb566a01998ff40ced
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s scripts/tests -p 'test_repo_audit.py'
+          python3 -m unittest discover -s scripts/tests -p 'test_m0_bundle.py'
+          python3 scripts/repo_audit.py
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build:web
+          python3 scripts/check_m0_bundle.py
+  sign:
+    needs: verify
+    if: github.repository == 'StanleyLl0yd/FootClubSim' && github.ref == 'refs/heads/evidence/m2-sign-artwork-boundary'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Sign only the five validated boundary files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import base64, json, os, urllib.request
+          repo = "StanleyLl0yd/FootClubSim"
+          main = "64d457151ae386b1c81bc9a2eda6d621104c74de"
+          parent = "70ef033bbe40fa294330f286b799eb2e1a4cb6be"
+          source = "f8efce02e556f6b2fc2167eb566a01998ff40ced"
+          expected_tree = "521599427d5510adb140f50b03d71db848941e94"
+          branch = "m2/signed-manager-origin-artwork"
+          paths = ["scripts/repo_audit.py","scripts/check_m0_bundle.py","scripts/tests/test_repo_audit.py","scripts/tests/test_m0_bundle.py","scripts/m2_manager_artwork.py"]
+          def call(path, payload=None):
+              req = urllib.request.Request("https://api.github.com" + path,
+                  data=None if payload is None else json.dumps(payload).encode(),
+                  headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","Content-Type":"application/json","X-GitHub-Api-Version":"2022-11-28"})
+              with urllib.request.urlopen(req, timeout=45) as response:
+                  return json.load(response)
+          root = "/repos/" + repo
+          assert os.environ["GITHUB_REPOSITORY"] == repo
+          assert call(root+"/git/ref/heads/main")["object"]["sha"] == main
+          assert call(root+"/git/ref/heads/"+branch)["object"]["sha"] == parent
+          assert call(root+"/git/commits/"+source)["tree"]["sha"] == expected_tree
+          comparison = call(root+"/compare/"+parent+"..."+source)
+          assert comparison["behind_by"] == 0 and comparison["ahead_by"] == 1
+          assert sorted(f["filename"] for f in comparison["files"]) == sorted(paths)
+          assert all(f["status"] in ("modified","added") for f in comparison["files"])
+          additions = []
+          for path in paths:
+              blob = call(root+"/contents/"+path+"?ref="+source)
+              assert blob["type"] == "file" and blob["encoding"] == "base64"
+              additions.append({"path":path,"contents":base64.b64encode(base64.b64decode(blob["content"])).decode("ascii")})
+          query = """mutation($input: CreateCommitOnBranchInput!) {
+            createCommitOnBranch(input: $input) { commit { oid url } }
+          }"""
+          result = call("/graphql",{"query":query,"variables":{"input":{
+              "branch":{"repositoryNameWithOwner":repo,"branchName":branch},
+              "expectedHeadOid":parent,
+              "message":{"headline":"fix(ci): admit only exact owner-requested M2 artwork"},
+              "fileChanges":{"additions":additions}
+          }}})
+          if result.get("errors"):
+              raise RuntimeError(json.dumps(result["errors"]))
+          oid = result["data"]["createCommitOnBranch"]["commit"]["oid"]
+          commit = call(root+"/commits/"+oid)
+          assert commit["commit"]["tree"]["sha"] == expected_tree
+          assert [p["sha"] for p in commit["parents"]] == [parent]
+          assert commit["commit"]["verification"]["verified"] is True
+          assert call(root+"/git/ref/heads/"+branch)["object"]["sha"] == oid
+          print(json.dumps({"status":"SIGNED_EXACT_TREE_PASS","head":oid,"tree":expected_tree}))

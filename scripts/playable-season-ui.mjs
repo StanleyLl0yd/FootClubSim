@@ -1320,28 +1320,29 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
             const incoming=document.querySelector('#season-pause-in');
             return Boolean(out?.value&&incoming?.value&&out.value!==incoming.value);
           }), 'valid live substitution pair');
-          const chosenSub=await run(()=>{
+          const togglePauseFocus=()=>run(()=>{
             const scope=document.querySelector('section[aria-label="Пауза матча"]');
             const toggle=[...scope.querySelectorAll('label')].find(label=>
               label.textContent.trim()==='Индивидуальное указание')?.querySelector('input');
-            if(!toggle||toggle.disabled)return null;
-            toggle.click();
-            const select=scope.querySelector('[aria-label="Игрок для указания на паузе"]');
-            return {out:document.querySelector('#season-pause-out').value,
-              incoming:document.querySelector('#season-pause-in').value,
-              choices:[...(select?.options??[])].map(option=>option.value)};
+            if(!toggle||toggle.disabled)return false;
+            toggle.click();return true;
           });
+          const focusSelector='section[aria-label="Пауза матча"] [aria-label="Игрок для указания на паузе"]';
+          const waitFocus=()=>waitFor(()=>run(selector=>
+            Boolean(document.querySelector(selector)?.options.length),focusSelector),'visible legal focus choices');
+          assert.equal(await togglePauseFocus(),true);
+          await waitFocus();
+          const chosenSub=await run(selector=>({
+            out:document.querySelector('#season-pause-out').value,
+            incoming:document.querySelector('#season-pause-in').value,
+            choices:[...document.querySelector(selector).options].map(option=>option.value),
+          }),focusSelector);
           assert.ok(chosenSub&&chosenSub.choices.length>0);
           assert.ok(!chosenSub.choices.includes(chosenSub.out)&&!chosenSub.choices.includes(chosenSub.incoming),
             'Only present original outfield starters may receive focus; outgoing/incoming must be excluded');
           // Turn off the individual order for this existing tactical journey.
-          assert.equal(await run(()=>{
-            const scope=document.querySelector('section[aria-label="Пауза матча"]');
-            const toggle=[...scope.querySelectorAll('label')].find(label=>
-              label.textContent.trim()==='Индивидуальное указание')?.querySelector('input');
-            if(!toggle?.checked)return false;
-            toggle.click();return true;
-          }),true);
+          assert.equal(await togglePauseFocus(),true);
+          await waitFor(()=>run(selector=>!document.querySelector(selector),focusSelector),'individual order disabled');
           await seasonClick('Продолжить до следующей паузы');
           await waitSeason(value=>value.status.startsWith(
             'Игра продолжена до 60-й минуты'),'second live pause');
@@ -1356,17 +1357,12 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           assert.match(advice.text,/Реакция по ходу матча · 10\/20/u);
           assert.equal(advice.values.elapsedSeconds,3600);
           await seasonClick('Применить совет во время матча');
-          const liveFocus=await run(()=>{
-            const scope=document.querySelector('section[aria-label="Пауза матча"]');
-            const toggle=[...scope.querySelectorAll('label')].find(label=>
-              label.textContent.trim()==='Индивидуальное указание')?.querySelector('input');
-            if(!toggle||toggle.disabled)return null;
-            toggle.click();
-            const select=scope.querySelector('[aria-label="Игрок для указания на паузе"]');
-            const choices=[...(select?.options??[])].map(option=>option.value);
-            toggle.click();
-            return choices;
-          });
+          assert.equal(await togglePauseFocus(),true);
+          await waitFocus();
+          const liveFocus=await run(selector=>[...document.querySelector(selector).options]
+            .map(option=>option.value),focusSelector);
+          assert.equal(await togglePauseFocus(),true);
+          await waitFor(()=>run(selector=>!document.querySelector(selector),focusSelector),'later individual order disabled');
           assert.ok(liveFocus&&liveFocus.length>0&&!liveFocus.includes(chosenSub.out)&&
             !liveFocus.includes(chosenSub.incoming),'Substituted players cannot receive focus at later pause');
           const pausePlan=await run(()=>{

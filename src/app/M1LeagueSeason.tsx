@@ -149,12 +149,18 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const [xiMentality,setXiMentality]=useState(0);
   const [xiPressing,setXiPressing]=useState(50);
   const [xiTempo,setXiTempo]=useState(50);
+  const [xiCompactness,setXiCompactness]=useState(50);
+  const [xiDefensiveLine,setXiDefensiveLine]=useState(50);
+  const [xiPassingRisk,setXiPassingRisk]=useState(50);
   const [coachEnabled,setCoachEnabled]=useState(false);
   const [coachMinute,setCoachMinute]=useState(45);
   const [coachFormation,setCoachFormation]=useState('4-2-3-1');
   const [coachMentality,setCoachMentality]=useState(0);
   const [coachPressing,setCoachPressing]=useState(50);
   const [coachTempo,setCoachTempo]=useState(50);
+  const [coachCompactness,setCoachCompactness]=useState(50);
+  const [coachDefensiveLine,setCoachDefensiveLine]=useState(50);
+  const [coachPassingRisk,setCoachPassingRisk]=useState(50);
   const [focusEnabled,setFocusEnabled]=useState(false);
   const [focusId,setFocusId]=useState('');
   const [focusMode,setFocusMode]=useState('attack');
@@ -349,7 +355,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const xiChoice:M1V188ManagedXI|undefined=xiSetup&&xiBaseTactics?{
     schemaVersion:2,clubId:career.selectedClubId,starters:starterIds,bench:xiBench,
     tactics:{...xiBaseTactics,schemaVersion:2 as const,formation:xiFormation,
-      mentality:xiMentality,pressing:xiPressing,tempo:xiTempo},
+      mentality:xiMentality,pressing:xiPressing,tempo:xiTempo,
+      compactness:xiCompactness,defensiveLine:xiDefensiveLine,
+      passingRisk:xiPassingRisk},
   }:undefined;
   const reviewedStaff=staffReview&&journal&&xiChoice&&
     staffReview.revision===journal.revision&&
@@ -405,7 +413,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     kind:'team-tactics',elapsedSeconds:(halfTime?pauseMinute:coachMinute)*60,
     plan:{...coachedPlan,schemaVersion:2 as const,
       formation:coachFormation,mentality:coachMentality,
-      pressing:coachPressing,tempo:coachTempo},
+      pressing:coachPressing,tempo:coachTempo,
+      compactness:coachCompactness,defensiveLine:coachDefensiveLine,
+      passingRisk:coachPassingRisk},
   },...(focusEnabled&&actualFocusId?[{
     kind:'player-focus',elapsedSeconds:(halfTime?pauseMinute:coachMinute)*60,
     playerId:actualFocusId,focus:focusMode,
@@ -478,6 +488,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     const plan=tacticalAdvice.plan;
     setXiFormation(plan.formation);setXiMentality(plan.mentality);
     setXiPressing(plan.pressing);setXiTempo(plan.tempo);
+    setXiCompactness(plan.compactness);
+    setXiDefensiveLine(plan.defensiveLine);setXiPassingRisk(plan.passingRisk);
     setManagerSetup(null);
     setStatus('Применён тактический совет. Состав не изменён; проверьте установки.');
   }
@@ -552,6 +564,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         setCoachFormation(tactics.formation);
         setCoachMentality(tactics.mentality);
         setCoachPressing(tactics.pressing);setCoachTempo(tactics.tempo);
+        setCoachCompactness(tactics.compactness);
+        setCoachDefensiveLine(tactics.defensiveLine);
+        setCoachPassingRisk(tactics.passingRisk);
         setStatus('Восстановлена пауза матча · '+draft.pauseMinute+
           '-я минута. Уже сыгранные события проверены и неизменны.');
         return;
@@ -655,6 +670,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       setCoachFormation(tactics.formation);
       setCoachMentality(tactics.mentality);
       setCoachPressing(tactics.pressing);setCoachTempo(tactics.tempo);
+        setCoachCompactness(tactics.compactness);
+        setCoachDefensiveLine(tactics.defensiveLine);
+        setCoachPassingRisk(tactics.passingRisk);
       setHalfTime(prepared);setInGameChoices([]);
       setInGameSubstitutions([]);setPauseSubEnabled(false);
       setPauseOutId('');setPauseInId('');
@@ -811,12 +829,18 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     setXiFilter('all');
     setXiMentality(tactics.mentality);
     setXiPressing(tactics.pressing);
-    setXiTempo(tactics.tempo);setForceAutoXI(false);
+    setXiTempo(tactics.tempo);
+    setXiCompactness(tactics.compactness);
+    setXiDefensiveLine(tactics.defensiveLine);
+    setXiPassingRisk(tactics.passingRisk);setForceAutoXI(false);
     setCoachEnabled(false);setFocusEnabled(false);
     setCoachFormation(tactics.formation);
     setCoachMentality(tactics.mentality);
     setCoachPressing(tactics.pressing);
     setCoachTempo(tactics.tempo);
+    setCoachCompactness(tactics.compactness);
+    setCoachDefensiveLine(tactics.defensiveLine);
+    setCoachPassingRisk(tactics.passingRisk);
     setManagerSetup(null);
     setStatus(remembered?
       'Восстановлены состав и тактика прошлого матча. Проверьте доступность игроков.':
@@ -1591,6 +1615,21 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 value={xiTempo} disabled={delegatedTactics}
                 onChange={event=>{setXiTempo(Number(event.target.value));setManagerSetup(null);}}/>
             </label>
+            <label>Компактность · {xiCompactness}
+              <input id="season-compactness" type="range" min="0" max="100" step="10"
+                value={xiCompactness} disabled={delegatedTactics}
+                onChange={event=>{setXiCompactness(Number(event.target.value));setManagerSetup(null);}}/>
+            </label>
+            <label>Высота обороны · {xiDefensiveLine}
+              <input id="season-defensive-line" type="range" min="0" max="100" step="10"
+                value={xiDefensiveLine} disabled={delegatedTactics}
+                onChange={event=>{setXiDefensiveLine(Number(event.target.value));setManagerSetup(null);}}/>
+            </label>
+            <label>Риск передач · {xiPassingRisk}
+              <input id="season-passing-risk" type="range" min="0" max="100" step="10"
+                value={xiPassingRisk} disabled={delegatedTactics}
+                onChange={event=>{setXiPassingRisk(Number(event.target.value));setManagerSetup(null);}}/>
+            </label>
           </div>
 
           {(delegatedLineup||delegatedTactics)&&<section
@@ -1641,6 +1680,21 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               <input type="range" min="0" max="100" step="10"
                 value={coachTempo}
                 onChange={e=>{setCoachTempo(Number(e.target.value));setManagerSetup(null);}}/>
+            </label>
+            <label>Новая компактность · {coachCompactness}
+              <input type="range" min="0" max="100" step="10"
+                value={coachCompactness}
+                onChange={e=>{setCoachCompactness(Number(e.target.value));setManagerSetup(null);}}/>
+            </label>
+            <label>Новая высота обороны · {coachDefensiveLine}
+              <input type="range" min="0" max="100" step="10"
+                value={coachDefensiveLine}
+                onChange={e=>{setCoachDefensiveLine(Number(e.target.value));setManagerSetup(null);}}/>
+            </label>
+            <label>Новый риск передач · {coachPassingRisk}
+              <input type="range" min="0" max="100" step="10"
+                value={coachPassingRisk}
+                onChange={e=>{setCoachPassingRisk(Number(e.target.value));setManagerSetup(null);}}/>
             </label>
             <label>
               <input type="checkbox" checked={focusEnabled&&focusCandidates.length>0}
@@ -1784,6 +1838,21 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 <input type="range" min="0" max="100" step="10"
                   value={coachTempo}
                   onChange={e=>setCoachTempo(Number(e.target.value))}/>
+              </label>
+              <label>Компактность · {coachCompactness}
+                <input type="range" min="0" max="100" step="10"
+                  value={coachCompactness}
+                  onChange={e=>setCoachCompactness(Number(e.target.value))}/>
+              </label>
+              <label>Высота обороны · {coachDefensiveLine}
+                <input type="range" min="0" max="100" step="10"
+                  value={coachDefensiveLine}
+                  onChange={e=>setCoachDefensiveLine(Number(e.target.value))}/>
+              </label>
+              <label>Риск передач · {coachPassingRisk}
+                <input type="range" min="0" max="100" step="10"
+                  value={coachPassingRisk}
+                  onChange={e=>setCoachPassingRisk(Number(e.target.value))}/>
               </label>
               <label><input type="checkbox" checked={focusEnabled&&focusCandidates.length>0}
                 disabled={focusCandidates.length===0||remainingPauseOrders<2&&!focusEnabled}

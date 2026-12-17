@@ -133,7 +133,7 @@ test('P3-4: first-fixture paused medical-v5/calendar-v2 source survives exact re
 test('recovered first-fixture pauses continue on their original source',()=>{
   for(const [medical,goal,calendar] of [
     [undefined,undefined,undefined],[undefined,2,undefined],
-    [5,2,undefined],[5,2,2],
+    [5,2,undefined],[5,2,2],[5,3,2],
   ]){
     const original=prepareM1V188LeagueMatch(initial,journal,
       [],undefined,medical,undefined,goal,[],calendar);

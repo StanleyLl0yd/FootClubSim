@@ -6,6 +6,7 @@ import {prepareM1V188LeagueMatch,
   type M1V188Proposal} from './m1-v188-league-source-journal.js';
 import type {M1V105Run} from './m1-v105-special-goal-chronology.js';
 import type {M1PrematchInput} from './m1-clock.js';
+import type {TacticalPlan} from './tactics.js';
 import type {InitialCareerSave} from './save.js';
 import {M2_EXTRA_MAX_FIXTURES} from './m2-extra-competition.js';
 import {sameM1V188CheckpointPrefix} from './m1-v188-half-time.js';
@@ -66,6 +67,20 @@ const beforeCommands=(proposal:Ready,second:number)=>
   proposal.request.plannedCommands.filter(c=>record(c)&&
     Number.isSafeInteger(c.elapsedSeconds)&&
     (c.elapsedSeconds as number)<second);
+
+/** Read the last admitted team instruction strictly before a verified pause.
+ * The proposal must have been prepared or recovered by the source engine. */
+export function deriveM1V188PauseTactics(
+  proposal:Ready,clubId:string,pauseMinute:number,
+):TacticalPlan|null{
+  const input=proposal.request.prematch as M1PrematchInput;
+  const baseline=input.fixture.homeClubId===clubId?input.homeTactics:
+    input.fixture.awayClubId===clubId?input.awayTactics:null;
+  if(!baseline||!validMinute(pauseMinute))return null;
+  const last=beforeCommands(proposal,pauseMinute*60).filter(command=>
+    record(command)&&command.kind==='set-tactics'&&command.teamId===clubId).at(-1);
+  return record(last)?last.plan as TacticalPlan:baseline;
+}
 
 const validEnvelope=(raw:unknown,minRevision=0,maxRevision=239):raw is M1V188PauseDraft=>{
   if(!isPlainJsonTree(raw)||!record(raw))return false;
@@ -197,7 +212,7 @@ export function recoverM1V188PauseDraft(
   // the whole original physical event and command prefix must replay.
   // After any committed fixture, read versions from the verified journal.
   type Model=readonly [
-    2|3|4|5|6|7|8|undefined,1|2|undefined,2|undefined];
+    2|3|4|5|6|7|8|undefined,1|2|3|undefined,2|undefined];
   const oldFirst:readonly (readonly [
     Model[0],Model[1]])[]=[
     [8,2],[7,2],[6,2],[5,2],[undefined,2],[undefined,undefined],
@@ -206,13 +221,19 @@ export function recoverM1V188PauseDraft(
     [2,undefined],[3,undefined],[4,undefined],
     [undefined,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],
   ];
+  const witness=draft.prematchWitness.sourceVersions;
+  // Source 3 always carries a version witness. Never guess it for an
+  // unwitnessed legacy first-match draft that happens to share a prefix.
+  const source3Models:readonly Model[]=
+    ([5,6,7,8,2,3,4,undefined] as const).flatMap(medical=>
+      ([2,undefined] as const).map(calendar=>[medical,3,calendar] as const));
   const models:readonly Model[]=journal.revision===0?
+    record(witness)&&witness.specialGoal===3?source3Models:
     [[5,2,2],[6,2,2],[7,2,2],[8,2,2],...oldFirst.map(([medical,goal])=>
       [medical,goal,undefined] as const)]:
     [[journal.entries.at(-1)?.source.medicalPolicyVersion,
       journal.entries[0]?.source.specialGoalSourceVersion,
       journal.entries[0]?.source.fixtureCalendarPolicyVersion]];
-  const witness=draft.prematchWitness.sourceVersions;
   if(journal.disciplinePolicyVersion===3&&
       (!record(witness)||witness.discipline!==3))return null;
   const discipline=journal.revision>0?journal.disciplinePolicyVersion:

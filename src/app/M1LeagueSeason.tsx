@@ -27,7 +27,7 @@ import {inspectM1V188PauseSubstitutions,
   type M1V188PauseSubstitutionChoice}
   from '../core/m1-v188-pause-substitutions.js';
 import {createM1V188PauseDraft,recoverM1V188PauseDraft,
-  prepareM1V188PauseContinuation}
+  prepareM1V188PauseContinuation,deriveM1V188PauseTactics}
   from '../core/m1-v188-pause-draft.js';
 import {saveM1V188PauseDraft,loadM1V188PauseDraft,
   clearM1V188PauseDraft}
@@ -42,6 +42,7 @@ import {deriveM2PlayableStandings,deriveM2FinalPodium,deriveM2ExtraCompetitionGr
 import {planM1V188NextOwnMatch,resolveM1V188CalendarPolicy}
   from '../core/m1-v188-season-navigation.js';
 import type {M1PrematchInput} from '../core/m1-clock.js';
+import type {TacticalPlan} from '../core/tactics.js';
 import {inspectM1V188FictionalHolds,inspectM1V188LeagueCalendar,prepareM1V188LeagueMatch,inspectM2StaffPrematch,
   inspectM2ExtraCompetition,type M2ExtraCompetitionGate,
   type M1V188Journal,type M1V188Proposal,type M1V188ManagedXI}
@@ -105,7 +106,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     const target=pendingSectionFocus.current;
     if(target&&focusClubSection(workspaceSection,target))pendingSectionFocus.current=null;
   },[workspaceSection]);
-  // New careers start on medical v5 and special-goal source 2.
+  // New careers start on medical v5 and manager-agency source 3.
   // Medical policy upgrades are monotonic: use the most recently verified
   // fixture. Goal source and calendar stay pinned to the first fixture.
   const prepareSource=(saved:M1V188Journal,manager:unknown=[],
@@ -114,7 +115,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       undefined,saved.revision===0?
         5:saved.entries.at(-1)?.source.medicalPolicyVersion,
       selection,saved.revision===0?
-        2:saved.entries[0]?.source.specialGoalSourceVersion,coaching,
+        3:saved.entries[0]?.source.specialGoalSourceVersion,coaching,
       saved.revision===0?
         2:saved.entries[0]?.source.fixtureCalendarPolicyVersion,
       saved.revision===0?3:saved.disciplinePolicyVersion,
@@ -149,12 +150,18 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const [xiMentality,setXiMentality]=useState(0);
   const [xiPressing,setXiPressing]=useState(50);
   const [xiTempo,setXiTempo]=useState(50);
+  const [xiCompactness,setXiCompactness]=useState(50);
+  const [xiDefensiveLine,setXiDefensiveLine]=useState(50);
+  const [xiPassingRisk,setXiPassingRisk]=useState(50);
   const [coachEnabled,setCoachEnabled]=useState(false);
   const [coachMinute,setCoachMinute]=useState(45);
   const [coachFormation,setCoachFormation]=useState('4-2-3-1');
   const [coachMentality,setCoachMentality]=useState(0);
   const [coachPressing,setCoachPressing]=useState(50);
   const [coachTempo,setCoachTempo]=useState(50);
+  const [coachCompactness,setCoachCompactness]=useState(50);
+  const [coachDefensiveLine,setCoachDefensiveLine]=useState(50);
+  const [coachPassingRisk,setCoachPassingRisk]=useState(50);
   const [focusEnabled,setFocusEnabled]=useState(false);
   const [focusId,setFocusId]=useState('');
   const [focusMode,setFocusMode]=useState('attack');
@@ -349,7 +356,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const xiChoice:M1V188ManagedXI|undefined=xiSetup&&xiBaseTactics?{
     schemaVersion:2,clubId:career.selectedClubId,starters:starterIds,bench:xiBench,
     tactics:{...xiBaseTactics,schemaVersion:2 as const,formation:xiFormation,
-      mentality:xiMentality,pressing:xiPressing,tempo:xiTempo},
+      mentality:xiMentality,pressing:xiPressing,tempo:xiTempo,
+      compactness:xiCompactness,defensiveLine:xiDefensiveLine,
+      passingRisk:xiPassingRisk},
   }:undefined;
   const reviewedStaff=staffReview&&journal&&xiChoice&&
     staffReview.revision===journal.revision&&
@@ -375,9 +384,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const halfTimeOwn=halfTimeInput?(
     halfTimeInput.fixture.homeClubId===career.selectedClubId?
       halfTimeInput.homeLineup:halfTimeInput.awayLineup):null;
-  const halfTimeTactics=halfTimeInput?(
-    halfTimeInput.fixture.homeClubId===career.selectedClubId?
-      halfTimeInput.homeTactics:halfTimeInput.awayTactics):null;
+  const halfTimeTactics=halfTime?deriveM1V188PauseTactics(
+    halfTime,career.selectedClubId,pauseMinute):null;
   const pauseSubOptions=halfTime?inspectM1V188PauseSubstitutions(
     halfTime,career.selectedClubId,pauseMinute*60):null;
   const pauseOutOptions=[...new Set((pauseSubOptions?.pairs??[])
@@ -405,7 +413,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     kind:'team-tactics',elapsedSeconds:(halfTime?pauseMinute:coachMinute)*60,
     plan:{...coachedPlan,schemaVersion:2 as const,
       formation:coachFormation,mentality:coachMentality,
-      pressing:coachPressing,tempo:coachTempo},
+      pressing:coachPressing,tempo:coachTempo,
+      compactness:coachCompactness,defensiveLine:coachDefensiveLine,
+      passingRisk:coachPassingRisk},
   },...(focusEnabled&&actualFocusId?[{
     kind:'player-focus',elapsedSeconds:(halfTime?pauseMinute:coachMinute)*60,
     playerId:actualFocusId,focus:focusMode,
@@ -419,6 +429,15 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const pauseAdvice=halfTimeScore&&halfTimeInput&&adaptationSkill!==undefined?
     deriveM2PauseAdvice(halfTimeScore,
       halfTimeInput.fixture.homeClubId===career.selectedClubId,adaptationSkill):null;
+  function resetPauseEditor(tactics:TacticalPlan|null,minute:number):void{
+    setCoachMinute(minute);setCoachEnabled(false);setFocusEnabled(false);
+    setPauseSubEnabled(false);setPauseOutId('');setPauseInId('');
+    if(!tactics)return;
+    setCoachFormation(tactics.formation);setCoachMentality(tactics.mentality);
+    setCoachPressing(tactics.pressing);setCoachTempo(tactics.tempo);
+    setCoachCompactness(tactics.compactness);
+    setCoachDefensiveLine(tactics.defensiveLine);setCoachPassingRisk(tactics.passingRisk);
+  }
   function applyPauseAdvice():void{
     if(!halfTime||!pauseAdvice||busy||disabled||remainingPauseOrders===0)return;
     setCoachEnabled(true);setCoachMentality(pauseAdvice.mentality);
@@ -478,6 +497,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     const plan=tacticalAdvice.plan;
     setXiFormation(plan.formation);setXiMentality(plan.mentality);
     setXiPressing(plan.pressing);setXiTempo(plan.tempo);
+    setXiCompactness(plan.compactness);
+    setXiDefensiveLine(plan.defensiveLine);setXiPassingRisk(plan.passingRisk);
     setManagerSetup(null);
     setStatus('Применён тактический совет. Состав не изменён; проверьте установки.');
   }
@@ -539,19 +560,14 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         recoverM1V188PauseDraft(career,loaded,savedDraft);
       if(resumed){
         const {draft,proposal}=resumed;
-        const input=proposal.request.prematch as M1PrematchInput;
-        const tactics=input.fixture.homeClubId===career.selectedClubId?
-          input.homeTactics:input.awayTactics;
         setHalfTime(proposal);setPauseMinute(draft.pauseMinute);
         setWorkspaceSection('match');
         setNextPauseMinute(Math.min(85,draft.pauseMinute+15));
         setInGameChoices([...draft.coachingChoices]);
         setInGameSubstitutions(
           [...draft.substitutions] as M1V188PauseSubstitutionChoice[]);
-        setCoachMinute(draft.pauseMinute);
-        setCoachFormation(tactics.formation);
-        setCoachMentality(tactics.mentality);
-        setCoachPressing(tactics.pressing);setCoachTempo(tactics.tempo);
+        resetPauseEditor(deriveM1V188PauseTactics(
+          proposal,career.selectedClubId,draft.pauseMinute),draft.pauseMinute);
         setStatus('Восстановлена пауза матча · '+draft.pauseMinute+
           '-я минута. Уже сыгранные события проверены и неизменны.');
         return;
@@ -648,16 +664,10 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       }
       // Do not reveal a pause as resumable until its source prefix is durable.
       await saveM1V188PauseDraft(draft);
-      const input=prepared.request.prematch as M1PrematchInput;
-      const tactics=input.fixture.homeClubId===career.selectedClubId?
-        input.homeTactics:input.awayTactics;
-      setCoachMinute(pauseMinute);setCoachEnabled(false);setFocusEnabled(false);
-      setCoachFormation(tactics.formation);
-      setCoachMentality(tactics.mentality);
-      setCoachPressing(tactics.pressing);setCoachTempo(tactics.tempo);
+      resetPauseEditor(deriveM1V188PauseTactics(
+        prepared,career.selectedClubId,pauseMinute),pauseMinute);
       setHalfTime(prepared);setInGameChoices([]);
-      setInGameSubstitutions([]);setPauseSubEnabled(false);
-      setPauseOutId('');setPauseInId('');
+      setInGameSubstitutions([]);
       setNextPauseMinute(Math.min(85,pauseMinute+15));
       setManagerSetup(null);
       setStatus('Матч рассчитан до выбранной паузы. '+
@@ -721,11 +731,11 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         }
         await saveM1V188PauseDraft(draft);
         setInGameChoices(choices);setInGameSubstitutions(changes);
-        setPauseSubEnabled(false);setPauseOutId('');setPauseInId('');
         setHalfTime(prepared);
         setPauseMinute(nextMinute);
         setNextPauseMinute(Math.min(85,nextMinute+15));
-        setCoachEnabled(false);setFocusEnabled(false);
+        resetPauseEditor(deriveM1V188PauseTactics(
+          prepared,career.selectedClubId,nextMinute),nextMinute);
         setStatus('Игра продолжена до '+nextMinute+'-й минуты. '+
           'Предыдущие события не изменены. Можно дать новый приказ.');
       }else{
@@ -811,12 +821,18 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     setXiFilter('all');
     setXiMentality(tactics.mentality);
     setXiPressing(tactics.pressing);
-    setXiTempo(tactics.tempo);setForceAutoXI(false);
+    setXiTempo(tactics.tempo);
+    setXiCompactness(tactics.compactness);
+    setXiDefensiveLine(tactics.defensiveLine);
+    setXiPassingRisk(tactics.passingRisk);setForceAutoXI(false);
     setCoachEnabled(false);setFocusEnabled(false);
     setCoachFormation(tactics.formation);
     setCoachMentality(tactics.mentality);
     setCoachPressing(tactics.pressing);
     setCoachTempo(tactics.tempo);
+    setCoachCompactness(tactics.compactness);
+    setCoachDefensiveLine(tactics.defensiveLine);
+    setCoachPassingRisk(tactics.passingRisk);
     setManagerSetup(null);
     setStatus(remembered?
       'Восстановлены состав и тактика прошлого матча. Проверьте доступность игроков.':
@@ -1039,6 +1055,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       <span className="season-counter">{journal?
         journal.revision+' / 240 матчей':'Сезон не открыт'}</span>
     </div>
+    {journal&&journal.revision>0&&journal.entries[0]?.source.specialGoalSourceVersion!==3&&
+      <p className="subtle" role="status">Эта карьера сохраняет прежнюю модель матча. Улучшенное влияние состава и тактики действует в новых карьерах; уже сыгранные матчи не пересчитываются.</p>}
     <details className="club-rules-note" open={!journal||undefined}>
     <summary>О тестовой версии и правилах</summary>
     <p className="subtle">
@@ -1046,6 +1064,14 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       Прогресс сохраняется в браузере. Составы вымышленные; таблица учитывает
       реализованные критерии статьи 18, но полный регламент ещё не реализован.
     </p>
+    {journal&&<p className="subtle" data-match-source={journal.revision===0?
+      (halfTime??preview)?.request.specialGoalSourceVersion??3:
+      journal.entries[0]?.source.specialGoalSourceVersion??0}>
+      {(journal.revision===0?(halfTime??preview)?.request.specialGoalSourceVersion??3:
+        journal.entries[0]?.source.specialGoalSourceVersion)===3?
+        'Модель матча 3: сила линий, состав и противодействие тактик.':
+        'Прежняя модель матча: сохранено исходное воспроизведение карьеры.'}
+    </p>}
     {journal&&<p className="subtle" data-discipline-policy={activeDiscipline===3?3:2}>
       {activeDiscipline===3?
         'Автоматические дисквалификации: правила РФС (ст. 15–17). Дополнительные решения КДК не моделируются.':
@@ -1581,6 +1607,21 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 value={xiTempo} disabled={delegatedTactics}
                 onChange={event=>{setXiTempo(Number(event.target.value));setManagerSetup(null);}}/>
             </label>
+            <label>Компактность · {xiCompactness}
+              <input id="season-compactness" type="range" min="0" max="100" step="10"
+                value={xiCompactness} disabled={delegatedTactics}
+                onChange={event=>{setXiCompactness(Number(event.target.value));setManagerSetup(null);}}/>
+            </label>
+            <label>Высота обороны · {xiDefensiveLine}
+              <input id="season-defensive-line" type="range" min="0" max="100" step="10"
+                value={xiDefensiveLine} disabled={delegatedTactics}
+                onChange={event=>{setXiDefensiveLine(Number(event.target.value));setManagerSetup(null);}}/>
+            </label>
+            <label>Риск передач · {xiPassingRisk}
+              <input id="season-passing-risk" type="range" min="0" max="100" step="10"
+                value={xiPassingRisk} disabled={delegatedTactics}
+                onChange={event=>{setXiPassingRisk(Number(event.target.value));setManagerSetup(null);}}/>
+            </label>
           </div>
 
           {(delegatedLineup||delegatedTactics)&&<section
@@ -1631,6 +1672,21 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               <input type="range" min="0" max="100" step="10"
                 value={coachTempo}
                 onChange={e=>{setCoachTempo(Number(e.target.value));setManagerSetup(null);}}/>
+            </label>
+            <label>Новая компактность · {coachCompactness}
+              <input type="range" min="0" max="100" step="10"
+                value={coachCompactness}
+                onChange={e=>{setCoachCompactness(Number(e.target.value));setManagerSetup(null);}}/>
+            </label>
+            <label>Новая высота обороны · {coachDefensiveLine}
+              <input type="range" min="0" max="100" step="10"
+                value={coachDefensiveLine}
+                onChange={e=>{setCoachDefensiveLine(Number(e.target.value));setManagerSetup(null);}}/>
+            </label>
+            <label>Новый риск передач · {coachPassingRisk}
+              <input type="range" min="0" max="100" step="10"
+                value={coachPassingRisk}
+                onChange={e=>{setCoachPassingRisk(Number(e.target.value));setManagerSetup(null);}}/>
             </label>
             <label>
               <input type="checkbox" checked={focusEnabled&&focusCandidates.length>0}
@@ -1774,6 +1830,21 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 <input type="range" min="0" max="100" step="10"
                   value={coachTempo}
                   onChange={e=>setCoachTempo(Number(e.target.value))}/>
+              </label>
+              <label>Компактность · {coachCompactness}
+                <input type="range" min="0" max="100" step="10"
+                  aria-label="Компактность" value={coachCompactness}
+                  onChange={e=>setCoachCompactness(Number(e.target.value))}/>
+              </label>
+              <label>Высота обороны · {coachDefensiveLine}
+                <input type="range" min="0" max="100" step="10"
+                  aria-label="Высота обороны" value={coachDefensiveLine}
+                  onChange={e=>setCoachDefensiveLine(Number(e.target.value))}/>
+              </label>
+              <label>Риск передач · {coachPassingRisk}
+                <input type="range" min="0" max="100" step="10"
+                  aria-label="Риск передач" value={coachPassingRisk}
+                  onChange={e=>setCoachPassingRisk(Number(e.target.value))}/>
               </label>
               <label><input type="checkbox" checked={focusEnabled&&focusCandidates.length>0}
                 disabled={focusCandidates.length===0||remainingPauseOrders<2&&!focusEnabled}

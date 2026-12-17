@@ -670,9 +670,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       setCoachFormation(tactics.formation);
       setCoachMentality(tactics.mentality);
       setCoachPressing(tactics.pressing);setCoachTempo(tactics.tempo);
-        setCoachCompactness(tactics.compactness);
-        setCoachDefensiveLine(tactics.defensiveLine);
-        setCoachPassingRisk(tactics.passingRisk);
+      setCoachCompactness(tactics.compactness);
+      setCoachDefensiveLine(tactics.defensiveLine);
+      setCoachPassingRisk(tactics.passingRisk);
       setHalfTime(prepared);setInGameChoices([]);
       setInGameSubstitutions([]);setPauseSubEnabled(false);
       setPauseOutId('');setPauseInId('');

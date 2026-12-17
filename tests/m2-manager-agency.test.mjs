@@ -83,3 +83,26 @@ test('source 3 preserves the played prefix when coaching at a legal pause',()=>{
   assert.ok(committed.ok,JSON.stringify(committed).slice(0,250));
   assert.equal(committed.journal.entries[0].source.specialGoalSourceVersion,3);
 });
+
+test('source 3 applies a complete legal tactical plan while preserving its replay',()=>{
+  const {initial,journal}=setup(67);
+  const base=prepare(initial,journal);
+  assert.ok(base?.ok&&base.selectedClubFixture);
+  const prematch=base.request.prematch;
+  const mine=prematch.fixture.homeClubId===selected?'home':'away';
+  const lineup=prematch[mine+'Lineup'];
+  const old=prematch[mine+'Tactics'];
+  const alternative={
+    schemaVersion:2,clubId:selected,starters:[...lineup.starters],
+    bench:[...lineup.bench],
+    tactics:{...old,schemaVersion:2,compactness:90,
+      defensiveLine:20,passingRisk:80},
+  };
+  const proposal=prepare(initial,journal,3,alternative);
+  assert.ok(proposal?.ok,JSON.stringify(proposal).slice(0,200));
+  assert.equal(proposal.request.managedXI?.tactics.compactness,90);
+  assert.equal(proposal.request.managedXI?.tactics.defensiveLine,20);
+  assert.equal(proposal.request.managedXI?.tactics.passingRisk,80);
+  assert.deepEqual(prepare(initial,journal,3,alternative).request,proposal.request);
+  assert.ok(applyM1V188LeagueMatch(initial,journal,proposal.request).ok);
+});

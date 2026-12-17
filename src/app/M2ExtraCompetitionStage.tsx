@@ -9,9 +9,9 @@ import {commitM2PersistedExtraCompetitionMatch,loadM2PersistedExtraPause,
 import {deriveM1V188CheckpointScore} from '../core/m1-v188-half-time.js';
 import {deriveM2PauseAdvice} from '../core/m2-pause-advice.js';
 import {inspectM1V188PauseSubstitutions} from '../core/m1-v188-pause-substitutions.js';
-import type {M1V188RecoveredPause} from '../core/m1-v188-pause-draft.js';
+import {deriveM1V188PauseTactics,type M1V188RecoveredPause}
+  from '../core/m1-v188-pause-draft.js';
 import type {M1PrematchInput} from '../core/m1-clock.js';
-import type {TacticalPlan} from '../core/tactics.js';
 import type {M1V105Run} from '../core/m1-v105-special-goal-chronology.js';
 import {m2DefaultBench} from '../core/m2-matchday-selection.js';
 import {validateLineup} from '../core/validation.js';
@@ -94,12 +94,8 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   const substitutionInfo=paused?inspectM1V188PauseSubstitutions(
     paused.proposal,career.selectedClubId,pauseMinute*60):null;
   const pairs=substitutionInfo?.pairs??[];
-  const baseline=halfInput?(halfInput.fixture.homeClubId===career.selectedClubId?
-    halfInput.homeTactics:halfInput.awayTactics):null;
-  const lastTactics=paused?.draft.coachingChoices.filter(value=>value!==null&&
-    typeof value==='object'&&'kind' in value&&value.kind==='team-tactics').at(-1) as
-      {plan:TacticalPlan}|undefined;
-  const currentTactics=lastTactics?.plan??baseline;
+  const currentTactics=paused?deriveM1V188PauseTactics(
+    paused.proposal,career.selectedClubId,pauseMinute):null;
   const outs=[...new Set(pairs.map(pair=>pair.outPlayerId))];
   const selectedOut=outs.includes(outId)?outId:outs[0]??'';
   const ins=pairs.filter(pair=>pair.outPlayerId===selectedOut).map(pair=>pair.inPlayerId);

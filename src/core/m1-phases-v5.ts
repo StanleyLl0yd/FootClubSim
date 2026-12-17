@@ -12,7 +12,7 @@ import {
 import { M1_CLOCK_MAX_EVENTS, M1_CLOCK_STEP_SECONDS, type M1PrematchInput } from './m1-clock.js';
 import type { MatchLedgerReport, ShotOutcome } from './match-contracts.js';
 import type { Player } from './model.js';
-import {m1V2TacticalShape} from './m1-v2-formation-fit.js';
+import {m1V2TacticalShape, m1V2FormationTargets, m1V2PositionGroup, m1V2FitForBuckets} from './m1-v2-formation-fit.js';
 import { RNG_VERSION, SeededRng } from './rng.js';
 
 /**
@@ -28,12 +28,15 @@ export interface M1V104ResearchParameters {
   readonly shotOpportunityMultiplier: number;
   readonly xgMultiplier: number;
   readonly saveMultiplier: number;
+  readonly agencyVersion?: 1;
 }
 export function validM1V104ResearchParameters(v: unknown): v is M1V104ResearchParameters {
   if (!isPlainJsonTree(v) || !v || typeof v !== 'object' || Array.isArray(v)) return false;
   const p = v as Record<string, unknown>;
   const names = ['shotOpportunityMultiplier', 'xgMultiplier', 'saveMultiplier'];
-  if (Object.keys(p).length !== 3 || !names.every(k => Object.hasOwn(p, k))) return false;
+  const agency = Object.hasOwn(p, 'agencyVersion');
+  if (Object.keys(p).length !== (agency ? 4 : 3) ||
+      (agency && p.agencyVersion !== 1) || !names.every(k => Object.hasOwn(p, k))) return false;
   return typeof p.shotOpportunityMultiplier === 'number' &&
     Number.isFinite(p.shotOpportunityMultiplier) &&
     p.shotOpportunityMultiplier >= 0.5 && p.shotOpportunityMultiplier <= 1.5 &&
@@ -254,6 +257,81 @@ export function computeM1V104ResearchPhaseShot(
   if (!validM1V104ResearchParameters(research)) throw Error('INVALID_V104_PARAMETERS');
   return computeM1ShotKernel(input, state, players, active, phase, rng, sequence, research);
 }
+/** Version 3: role-weighted line strengths and opposing tactical matchups.
+ * All inputs are current physically present, conditioned players.
+ * Neutral tactical settings have zero slider adjustment. A depleted side
+ * loses cover and control rather than improving its averages by removal.
+ */
+function agencyTeam(ids: readonly string[], players: ReadonlyMap<string, Player>,
+  plan: M1PlayerControlState['controlled']['tactics']['home']) {
+  let control=0, progression=0, cover=0, pace=0, effort=0;
+  let cw=0, aw=0, dw=0, n=0, width=0;
+  const buckets={defenders:0,holding:0,midfield:0,advanced:0,strikers:0};
+  for (const id of ids) {
+    const p=players.get(id)!;
+    const group=m1V2PositionGroup(p.primaryPosition);
+    if (!group) continue;
+    buckets[group]++;
+    const a=p.attributes;
+    const c=group==='holding'||group==='midfield'?2:group==='advanced'?1.3:0.65;
+    const f=group==='strikers'||group==='advanced'?2:group==='midfield'?1.2:0.6;
+    const d=group==='defenders'||group==='holding'?2:group==='midfield'?1:0.5;
+    control+=c*(a.shortPassing+a.decisions+a.vision)/3;cw+=c;
+    progression+=f*(a.offBallMovement+a.dribbling+a.shortPassing+a.finishing)/4;aw+=f;
+    cover+=d*(a.marking+a.tackling+a.defensivePositioning+a.anticipation)/4;dw+=d;
+    pace+=(a.acceleration+a.sprintSpeed)/2;
+    effort+=(a.workRate+a.stamina+a.teamwork)/3;
+    if (['DL','DR','WBL','WBR','ML','MR','AML','AMR'].includes(p.primaryPosition)) width++;
+    n++;
+  }
+  const targets=m1V2FormationTargets(plan.formation);
+  const fit=targets?m1V2FitForBuckets(targets,buckets).fit:0.75;
+  // A nominal formation cannot create players who are absent or unsuitable.
+  // Effective line numbers blend the actual positions and planned deployment.
+  const actualCentral=buckets.holding+buckets.midfield+buckets.advanced*0.55;
+  const actualBack=buckets.defenders+buckets.holding*0.5;
+  const actualFront=buckets.strikers+buckets.advanced*0.65;
+  const central=targets?Math.min(actualCentral,targets.holding+targets.midfield*0.8):actualCentral;
+  const back=targets?Math.min(actualBack,targets.defenders+targets.holding*0.5):actualBack;
+  const front=targets?Math.min(actualFront,targets.forwards+targets.midfield*0.5):actualFront;
+  const missing=Math.max(0,10-n);
+  return {control:control/Math.max(1,cw)-missing*4,
+    progression:progression/Math.max(1,aw)-missing*4,
+    cover:cover/Math.max(1,dw)-missing*5,
+    pace:pace/Math.max(1,n),effort:effort/Math.max(1,n),
+    width:clamp(width/4,0,1.5),fit,central,back,front,plan};
+}
+type AgencyTeam=ReturnType<typeof agencyTeam>;
+function agencyMatchup(a:AgencyTeam,d:AgencyTeam,phase:number) {
+  const p=a.plan,q=d.plan;
+  const press=(q.pressing-50)/50;
+  const direct=(p.passingRisk-50)/50;
+  const tempo=(p.tempo-50)/50;
+  const line=(q.defensiveLine-50)/50;
+  const compact=(q.compactness-50)/50;
+  const fatigue=phase/17;
+  // Pressure obstructs build-up; fast/direct sides can break it.
+  const pressure=press*(0.055+clamp((d.effort-a.control)/250,-0.035,0.035)-
+    direct*0.035-tempo*0.025)*(1-fatigue*0.35);
+  // Intensive pressing has a late-match cost, especially with a low-work-rate
+  // or low-stamina side. This avoids an unconditional maximum-press strategy.
+  const pressCost=Math.max(0,press)*fatigue*
+    clamp((105-d.effort)/650,0.025,0.13);
+  // High lines compress slower attacks but expose space to fast direct runs.
+  const space=line*(0.015+direct*0.095+tempo*0.045+
+    clamp((a.pace-d.pace)/160,-0.10,0.10));
+  // Compact central defending concedes wider routes.
+  const central=compact*(0.065-0.085*a.width);
+  const risk=direct*(0.025+clamp((a.control-d.cover)/300,-0.05,0.05));
+  const strength=(a.progression-d.cover)/175;
+  const shape=(a.fit-0.75)*0.24-(d.fit-0.75)*0.20+
+    (a.front-2.5)*0.035-(d.back-4.5)*0.045;
+  const exposure=(p.mentality-q.mentality)*0.012+q.mentality*0.025+
+    (q.passingRisk-50)*0.0007;
+  const delta=strength+shape-pressure+pressCost+space-central+risk+exposure;
+  return {chance:clamp(delta,-0.30,0.30),
+    quality:clamp(1+delta*2.0+space*1.1-central*0.6,0.52,1.65)};
+}
 function computeM1ShotKernel(
   input: M1PrematchInput, state: M1PlayerControlState,
   players: ReadonlyMap<string, Player>,
@@ -278,7 +356,15 @@ function computeM1ShotKernel(
     const awayTactics = state.controlled.tactics.away;
     const homeShape = m1V2TacticalShape(homeTactics, homeIds, players);
     const awayShape = m1V2TacticalShape(awayTactics, awayIds, players);
-    const homePossession = clamp(
+    const agency=research?.agencyVersion===1;
+    const homeAgency=agency?agencyTeam(homeIds,players,homeTactics):null;
+    const awayAgency=agency?agencyTeam(awayIds,players,awayTactics):null;
+    const homePossession = homeAgency&&awayAgency?clamp(
+      0.535+(homeAgency.control-awayAgency.control)/230+
+      (homeAgency.fit-awayAgency.fit)*0.17+
+      (homeAgency.central-awayAgency.central)*0.025+
+      (homeTactics.mentality-awayTactics.mentality)*0.025+
+      (homeTactics.pressing-awayTactics.pressing)*0.0005,0.22,0.78):clamp(
       0.535 + (homePass - awayPass) / 500 + (homeDec - awayDec) / 900 +
       (homeTactics.mentality - awayTactics.mentality) * 0.017, 0.27, 0.73,
     );
@@ -294,11 +380,13 @@ function computeM1ShotKernel(
       x.teamId === teamId && activeIds.includes(x.playerId) && x.focus === 'attack').length;
     const defenseFocus = state.instructions.filter(x =>
       x.teamId === teamId && activeIds.includes(x.playerId) && x.focus === 'defend').length;
+    const matchup=homeAgency&&awayAgency?agencyMatchup(
+      homeTeam?homeAgency:awayAgency,homeTeam?awayAgency:homeAgency,phase):null;
     const chance = clamp(
       0.40 + (attack.tempo - 50) * 0.003 +
       (attack.passingRisk - 50) * 0.001 +
       attack.mentality * 0.028 +
-      (offense - defense) / 400 + (homeTeam ? 0.025 : 0) +
+      (matchup?matchup.chance:(offense - defense) / 400) + (homeTeam ? 0.025 : 0) +
       (attackFocus - defenseFocus) * 0.012 - phase * 0.002 +
       attackShape.attack - defenseShape.defense,
       0.08, 0.75,
@@ -322,6 +410,8 @@ function computeM1ShotKernel(
           (player.attributes.composure - 50) * 1.2 -
           (keeper.attributes.reflexes - 50) * 0.9 +
           quality * 220 + zoneBonus + focusBonus) * fatigue / 1000 *
+          (matchup?matchup.quality*clamp(1-(keeper.attributes.handling+
+            keeper.attributes.oneOnOnes-140)/300,0.72,1.28):1) *
           (research ? research.xgMultiplier : 1) *
           clamp(1 + attackShape.attack * 1.8 -
             defenseShape.defense * 1.5, 0.85, 1.15),

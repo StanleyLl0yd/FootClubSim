@@ -6,6 +6,8 @@ import {summarizeM1P5ScorelineOutcomes}
   from './m1-p5-scoreline-outcomes.mjs';
 import {createLigaPrikolovPreviewCatalog}
   from '../dist/app/ligaPrikolovPreviewCatalog.js';
+import {createLigaPrikolovFullPersonnelCatalog}
+  from '../dist/app/ligaPrikolovPersonnelPreviewCatalog.js';
 import {createInitialCareer} from '../dist/core/save.js';
 import {startM1V188LeagueJournal,prepareM1V188LeagueMatch,
   applyM1V188LeagueMatch,validateM1V188LeagueJournal}
@@ -25,8 +27,8 @@ const fixtureCalendarPolicyVersion=calendarArg==='2'?2:undefined;
 if(medicalArg!==undefined&&medicalArg!=='5')
   throw Error('Only existing medical source 5 is supported');
 const medicalPolicyVersion=medicalArg==='5'?5:undefined;
-if(specialArg!==undefined&&specialArg!=='1'&&specialArg!=='2')
-  throw Error('Only source versions 1 (v190) or 2 (v191) are supported');
+if(specialArg!==undefined&&!['1','2','3'].includes(specialArg))
+  throw Error('Only source versions 1, 2 or 3 are supported');
 const specialGoalSourceVersion=specialArg===undefined?undefined:
   Number(specialArg);
 const seeds=seedArg.split(',').map(s=>{
@@ -38,7 +40,9 @@ const seeds=seedArg.split(',').map(s=>{
 });
 if(seeds.length<2||seeds.length>24||new Set(seeds).size!==seeds.length)
   throw Error('Provide 2–24 distinct uint32 seeds');
-const catalog=createLigaPrikolovPreviewCatalog(2026);
+const agency=specialGoalSourceVersion===3;
+const catalog=agency?createLigaPrikolovFullPersonnelCatalog():
+  createLigaPrikolovPreviewCatalog(2026);
 assert.equal(catalog.clubs.length,16);
 assert.ok(catalog.clubs.every(c=>
   typeof c.displayName==='string'&&c.displayName.trim().length>0),
@@ -58,7 +62,7 @@ for(const seed of seeds){
   for(let played=0;played<240;played++){
     const next=prepareM1V188LeagueMatch(career,journal,[],
       undefined,medicalPolicyVersion,undefined,specialGoalSourceVersion,
-      [],fixtureCalendarPolicyVersion);
+      [],fixtureCalendarPolicyVersion,agency?3:undefined,agency?1:undefined);
     assert.ok(next?.ok,
       'Could not prepare fixture '+(played+1)+' for '+seed+': '+
       JSON.stringify(next));
@@ -206,7 +210,9 @@ const rankSpans=catalog.clubs.map(club=>{
     maxRank:Math.max(...positions)};
 });
 const report={
-  provenance:specialGoalSourceVersion===2?
+  provenance:agency?
+    'FootClubSim v188 journal with versioned manager-agency source 3 and full fictional personnel':
+    specialGoalSourceVersion===2?
     'FootClubSim v188 journal with versioned v191 shot and v190 internal special-goal hypotheses':
     specialGoalSourceVersion===1?
       'FootClubSim v188 journal with versioned v190 experimental internal special-goal source':
@@ -218,7 +224,8 @@ const report={
   rankSpans,results,
   caveat:'Reproducible prototype smoke, NOT competition realism calibration, '+
     'source rights clearance or owner acceptance.',
-  specialGoalDecisionSource:specialGoalSourceVersion===2?
+  specialGoalDecisionSource:agency?'M2_MANAGER_AGENCY_SOURCE_3_PROVISIONAL':
+    specialGoalSourceVersion===2?
     'V191_TUNED_SHOTS_AND_V190_SPECIAL_GOALS_NOT_CALIBRATED':
     specialGoalSourceVersion===1?
       'V190_INTERNAL_NEW_CAREER_PROVISIONAL_NOT_CALIBRATED':

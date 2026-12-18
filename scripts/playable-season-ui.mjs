@@ -88,6 +88,10 @@ function finalSnapshot() {
         '.season-report-events li .season-event-player .liga-club-label')]
         .map(node=>text(node)),
       rows:rows('.season-report-stat','strong, span'),
+      startingTactics:[...document.querySelectorAll(
+        '#club-reports [data-starting-tactic]')].map(row=>[
+          row.dataset.startingTactic,...[...row.querySelectorAll('td')].map(td=>td.textContent.trim()),
+        ]),
       events:[...document.querySelectorAll('.season-report-events li')]
         .map(node=>node.textContent.trim().replace(/\s+/g,' ')),
     },
@@ -462,6 +466,11 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   assert.deepEqual(snapshot.report.rows[1],[
     String(lastResult.home.shotsOnTarget),'В створ',
     String(lastResult.away.shotsOnTarget)]);
+  assert.deepEqual(snapshot.report.startingTactics,
+    ['formation','mentality','pressing','tempo','compactness','defensiveLine','passingRisk']
+      .map(key=>[key,String(lastOwn.source.prematch.homeTactics[key]),
+        String(lastOwn.source.prematch.awayTactics[key])]),
+    'Match report starting tactics must match the exact archived plans for both clubs');
   const players=new Map(initial.catalog.players.map(p=>[p.id,p.displayName]));
   for(const event of lastOwn.result.events){
     if(event.type==='source'&&event.source.type==='shot'&&

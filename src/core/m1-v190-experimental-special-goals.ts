@@ -18,6 +18,10 @@ export const M1_V190_EXPERIMENTAL_SOURCE_VERSION=190 as const;
 export const M1_V191_SHOT_HYPOTHESIS:Readonly<M1V104ResearchParameters>=
   Object.freeze({shotOpportunityMultiplier:1.08,xgMultiplier:0.60,
     saveMultiplier:0.68});
+/** Source 3 changes only the open-play kernel; 1/2 remain exact replay. */
+export type M1PlayableGoalSourceVersion=1|2|3;
+export const M2_MANAGER_AGENCY_SHOT_PARAMETERS:Readonly<M1V104ResearchParameters>=
+  Object.freeze({...M1_V191_SHOT_HYPOTHESIS,xgMultiplier:0.54,agencyVersion:1});
 type Good=Extract<M1V105Run,{ok:true}>;
 type ErrorKind='INVALID_SOURCE'|'INVALID_CLOCK'|'NO_LEGAL_ACTOR'|
   'SPECIAL_GOAL_SOURCE_REJECTED';
@@ -46,14 +50,15 @@ function validRngSeed(v:unknown):v is number{
 export function simulateM1V190ExperimentalSpecialGoals(
   prematch:unknown,policy:unknown,
   plannedCommands:unknown=[],checkpointMedical:unknown=[],
-  shotSourceVersion:1|2=1,
+  shotSourceVersion:M1PlayableGoalSourceVersion=1,
   intraphaseMedical:unknown=[],
 ):M1V190ExperimentalResult{
-  if((shotSourceVersion!==1&&shotSourceVersion!==2)||
+  if((shotSourceVersion!==1&&shotSourceVersion!==2&&shotSourceVersion!==3)||
       ![prematch,policy,plannedCommands,checkpointMedical,
         intraphaseMedical].every(isPlainJsonTree))
     return{ok:false,error:'INVALID_SOURCE'};
-  const shotParameters=shotSourceVersion===2?
+  const shotParameters=shotSourceVersion===3?M2_MANAGER_AGENCY_SHOT_PARAMETERS:
+    shotSourceVersion===2?
     M1_V191_SHOT_HYPOTHESIS:undefined;
   const source=simulateM1V105SpecialGoalChronology(
     prematch,policy,plannedCommands,checkpointMedical,
@@ -165,7 +170,7 @@ export function simulateM1V190ExperimentalSpecialGoals(
 export function verifyM1V190ExperimentalSpecialGoals(
   prematch:unknown,policy:unknown,
   plannedCommands:unknown,checkpointMedical:unknown,
-  claimed:unknown,shotSourceVersion:1|2=1,
+  claimed:unknown,shotSourceVersion:M1PlayableGoalSourceVersion=1,
   intraphaseMedical:unknown=[],
 ):boolean{
   if(!isPlainJsonTree(claimed))return false;

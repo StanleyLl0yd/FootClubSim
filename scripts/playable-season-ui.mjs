@@ -151,8 +151,8 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   assert.ok(journal.entries.every(entry=>entry.source.disciplinePolicyVersion===3),
     'Every fixture must keep the original discipline rules');
   assert.ok(journal.entries.every(entry=>
-    entry.source.specialGoalSourceVersion===2),
-  'New career silently fell back to pre-special-goal source');
+    entry.source.specialGoalSourceVersion===3),
+  'New career silently fell back from manager-agency source 3');
   assert.ok(journal.entries.every(entry=>
     entry.source.medicalPolicyVersion===5 &&
     Array.isArray(entry.source.autonomousMedicalOrigin)),
@@ -189,7 +189,7 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
     '240-match experimental source never produced a valid own goal');
   console.log('NEW_CAREER_SPECIAL_GOALS_CENSUS '+JSON.stringify({
     matches:TOTAL,penalties,scoredPenalties,ownGoals,
-    rules:'v191 shot hypothesis and synthetic special goals, not calibrated',
+    rules:'manager-agency source 3 and synthetic special goals, not calibrated',
   }));
 
   const clubs = new Map(initial.catalog.clubs.map(club => [club.id, {
@@ -338,6 +338,10 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
           'Paused match must retain both verified in-play tactical changes');
         assert.equal(actual[0].plan.formation,'3-4-3');
         assert.equal(actual[0].plan.mentality,2);
+        for(const [key,value] of Object.entries({compactness:90,defensiveLine:20,passingRisk:80})){
+          assert.equal(actual[0].plan[key],value,'First live instruction must persist the complete plan');
+          assert.equal(actual[1].plan[key],value,'Pause advice must retain unrelated tactical choices');
+        }
         assert.equal(actual[1].plan.formation,expectedPauseAdvice.formation);
         assert.equal(actual[1].plan.mentality,expectedPauseAdvice.mentality);
         assert.equal(actual[1].plan.pressing,expectedPauseAdvice.pressing);
@@ -1330,6 +1334,12 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           await setValue(
             'section[aria-label="Пауза матча"] .season-tactics-grid label:nth-child(2) select',
             '2');
+          const liveSliders=[
+            ['Компактность','90'],['Высота обороны','20'],['Риск передач','80'],
+          ];
+          for(const [label,value] of liveSliders){
+            await setValue('section[aria-label="Пауза матча"] input[aria-label="'+label+'"]',value);
+          }
           const allowedSub=await run(()=>{
             const toggle=document.querySelector('#season-pause-replace');
             if(!toggle||toggle.disabled)return false;
@@ -1371,6 +1381,23 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
             'section[aria-label="Пауза матча"] h3')?.textContent.trim()),
           'Пауза · 60′');
           assert.equal(await orderBudget(),'Осталось командных и индивидуальных указаний: 7 из 8.');
+          // The second pause must restore the already executed first order,
+          // not the prematch plan or an unsubmitted editor value.
+          await reload();
+          await waitPage('Создайте тренера, выберите клуб');
+          await waitFor(()=>run(id=>[...document.querySelector(
+            '#career-saved-select').options].some(opt=>opt.value===id),
+          careerId),'selected career after second pause reload');
+          await setValue('#career-saved-select',careerId);
+          await click('Восстановить из браузера');
+          await waitPage('Стартовая карьера восстановлена');
+          await seasonClick('Начать или продолжить сезон');
+          await waitSeason(value=>value.revision===before.revision&&
+            value.status.startsWith('Восстановлена пауза матча'),
+          'second source-verified in-match checkpoint restored',COLD_REPLAY_TIMEOUT);
+          assert.equal(await run(()=>document.querySelector(
+            'section[aria-label="Пауза матча"] h3')?.textContent.trim()),'Пауза · 60′');
+          assert.equal(await orderBudget(),'Осталось командных и индивидуальных указаний: 7 из 8.');
           const advice=await run(()=>{
             const card=document.querySelector('[aria-label="Совет во время матча"]');
             return {values:JSON.parse(card.dataset.pauseAdvice),text:card.textContent};
@@ -1379,6 +1406,11 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
           assert.match(advice.text,/Реакция по ходу матча · 10\/20/u);
           assert.equal(advice.values.elapsedSeconds,3600);
           await seasonClick('Применить совет во время матча');
+          for(const [label,value] of liveSliders){
+            assert.equal(await run(name=>document.querySelector(
+              'section[aria-label="Пауза матча"] input[aria-label="'+name+'"]')?.value,label),value,
+              'Reload and partial advice must preserve the admitted live plan');
+          }
           assert.equal(await togglePauseFocus(),true);
           await waitFocus();
           const liveFocus=await run(selector=>[...document.querySelector(selector).options]

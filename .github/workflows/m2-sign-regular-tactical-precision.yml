@@ -1,0 +1,69 @@
+name: M2 sign exact regular tactical precision successor
+on:
+  push:
+    branches: [evidence/m2-sign-regular-tactical-precision]
+permissions: {}
+jobs:
+  sign:
+    if: github.repository == 'StanleyLl0yd/FootClubSim' && github.ref == 'refs/heads/evidence/m2-sign-regular-tactical-precision'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Sign only the reviewed successor paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import base64, json, os, urllib.request
+          repo = "StanleyLl0yd/FootClubSim"
+          main = "997f5cf745ff3b151528aebda1ee0ebd8d7d90a7"
+          base_tree = "4584a102bba6e10f807c6d620fdc3ae2fea8ee08"
+          old_base = "fcd9fc325eaf490f342547c0e0e8dd9f6d19b8fe"
+          source = "0dde666d52c6174a23f99d140f8836476daa7ab4"
+          expected_tree = "76845080a8cd065de4871e309d4edc225aa76953"
+          branch = "m2/signed-regular-tactical-precision"
+          paths = ["scripts/playable-season-ui.mjs", "src/app/M1LeagueSeason.tsx"]
+          statuses = {"scripts/playable-season-ui.mjs": "modified", "src/app/M1LeagueSeason.tsx": "modified"}
+          def call(path, payload=None):
+              req = urllib.request.Request("https://api.github.com" + path,
+                  data=None if payload is None else json.dumps(payload).encode(),
+                  headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","Content-Type":"application/json","X-GitHub-Api-Version":"2022-11-28"})
+              with urllib.request.urlopen(req, timeout=45) as response:
+                  return json.load(response)
+          root = "/repos/" + repo
+          assert os.environ["GITHUB_REPOSITORY"] == repo
+          assert call(root+"/git/ref/heads/main")["object"]["sha"] == main
+          assert call(root+"/git/ref/heads/"+branch)["object"]["sha"] == main
+          assert call(root+"/git/commits/"+main)["tree"]["sha"] == base_tree
+          assert call(root+"/commits/"+main)["commit"]["verification"]["verified"] is True
+          assert call(root+"/git/commits/"+old_base)["tree"]["sha"] == base_tree
+          assert call(root+"/git/commits/"+source)["tree"]["sha"] == expected_tree
+          comparison = call(root+"/compare/"+old_base+"..."+source)
+          assert comparison["behind_by"] == 0
+          assert sorted(f["filename"] for f in comparison["files"]) == sorted(paths)
+          assert {f["filename"]: f["status"] for f in comparison["files"]} == statuses
+          additions = []
+          for path in paths:
+              blob = call(root+"/contents/"+path+"?ref="+source)
+              assert blob["type"] == "file" and blob["encoding"] == "base64"
+              additions.append({"path":path,"contents":base64.b64encode(base64.b64decode(blob["content"])).decode("ascii")})
+          query = """mutation($input: CreateCommitOnBranchInput!) {
+            createCommitOnBranch(input: $input) { commit { oid url } }
+          }"""
+          result = call("/graphql",{"query":query,"variables":{"input":{
+              "branch":{"repositoryNameWithOwner":repo,"branchName":branch},
+              "expectedHeadOid":main,
+              "message":{"headline":"fix(m2): keep league identity and exact regular-match tactical values"},
+              "fileChanges":{"additions":additions}
+          }}})
+          if result.get("errors"):
+              raise RuntimeError(json.dumps(result["errors"]))
+          oid = result["data"]["createCommitOnBranch"]["commit"]["oid"]
+          commit = call(root+"/commits/"+oid)
+          assert commit["commit"]["tree"]["sha"] == expected_tree
+          assert [p["sha"] for p in commit["parents"]] == [main]
+          assert commit["commit"]["verification"]["verified"] is True
+          assert call(root+"/git/ref/heads/"+branch)["object"]["sha"] == oid
+          print(json.dumps({"status":"SIGNED_EXACT_TREE_PASS","head":oid,"tree":expected_tree}))

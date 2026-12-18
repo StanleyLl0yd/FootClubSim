@@ -157,7 +157,7 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
       firstPause:[...stage.querySelectorAll('label')].find(e=>e.textContent.startsWith('Первая пауза'))?.querySelector('select')?.matches(':disabled'),
     };
   });
-  assert.deepEqual(locks,{lineup:Array(11).fill(true),tactics:Array(7).fill(true),firstPause:false},
+  assert.deepEqual(locks,{lineup:Array(11).fill(true),tactics:Array(8).fill(true),firstPause:false},
     'Only delegated lineup and tactics must be locked; choosing the first pause stays manual');
   const startingSliders=await sliders();
   assert.equal(await setSlider('Компактность',81),false);

@@ -320,7 +320,7 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
         assert.equal(entry.source.managedXI.authority.tactics,null);
       }
       const expectedTactics=calendar.length<4?
-        {formation:'4-4-2',mentality:1,pressing:70,tempo:80}:expectedAdvicePlan;
+        {formation:'4-4-2',mentality:1,pressing:73,tempo:84}:expectedAdvicePlan;
       const actualTactics=entry.source.managedXI.tactics;
       if(actualTactics.mentality===expectedTactics.mentality)ownWithTactics++;
       if(actualTactics.pressing===expectedTactics.pressing&&
@@ -342,7 +342,7 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
           'Paused match must retain both verified in-play tactical changes');
         assert.equal(actual[0].plan.formation,'3-4-3');
         assert.equal(actual[0].plan.mentality,2);
-        for(const [key,value] of Object.entries({compactness:90,defensiveLine:20,passingRisk:80})){
+        for(const [key,value] of Object.entries({compactness:91,defensiveLine:23,passingRisk:87})){
           assert.equal(actual[0].plan[key],value,'First live instruction must persist the complete plan');
           assert.equal(actual[1].plan[key],value,'Pause advice must retain unrelated tactical choices');
         }
@@ -710,6 +710,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const careerId = await evaluate('document.querySelector("#career-saved-select").value');
   assert.match(careerId, /^lp-career-/u);
   // A created career opens the season; tab switching does not reload it.
+  assert.match(await evaluate('document.querySelector(".season-heading .subtle").textContent'),
+    /Лига приколов/u,'The selected fictional league must match the season heading');
   assert.equal(await evaluate('document.querySelector("#workspace-setup").hidden'),true);
   assert.equal(await evaluate('document.querySelector("#workspace-season").hidden'),false);
   await click('Тренер и клуб','.workspace-tabs');
@@ -724,6 +726,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   // Regression: launch directly after career creation without manual save.
   // The app must commit the initial snapshot, and must not replace it on retry.
   let current = await openSeason(0);
+  assert.match(await evaluate('document.querySelector(".season-heading .subtle").textContent'),
+    /Лига приколов/u,'Opening the season must preserve its league identity');
   assert.equal(await evaluate('document.querySelector("[data-discipline-policy]").dataset.disciplinePolicy'),'3',
     'New career must display the automatic discipline policy');
   await waitFor(() => run(id => [...document.querySelector('#career-saved-select').options]
@@ -1230,8 +1234,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         await seasonClick('Настроить стартовый состав');
         await setValue('.season-tactics-grid select', '1');
         await setValue('#season-formation','4-4-2');
-        await setValue('.season-tactics-grid label:nth-child(3) input','70');
-        await setValue('.season-tactics-grid label:nth-child(4) input','80');
+        await setValue('.season-tactics-grid label:nth-child(3) input','73');
+        await setValue('.season-tactics-grid label:nth-child(4) input','84');
         assert.equal(await evaluate(
           "document.querySelectorAll('.season-formation-line').length"),4,
         'Selected 4-4-2 is not displayed on pitch');
@@ -1252,7 +1256,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
         await setValue('#season-pressing','60');
         await waitFor(()=>evaluate('document.querySelector("#season-sub-out")===null'),
           'Changed pressing must invalidate prepared substitution');
-        await setValue('#season-pressing','70');
+        await setValue('#season-pressing','73');
         await seasonClick('Настроить замену');
         await run(()=>document.querySelector('#season-plan-coaching').click());
         await waitFor(()=>evaluate('document.querySelector("#season-sub-out")===null'),
@@ -1280,7 +1284,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
             starters:document.querySelectorAll('.season-xi-grid input:checked').length,
           }));
           assert.deepEqual(restored,{
-            formation:'4-4-2',pressing:'70',tempo:'80',starters:11,
+            formation:'4-4-2',pressing:'73',tempo:'84',starters:11,
           },'Previous match preferences not restored');
           await seasonClick('Подобрать с учётом готовности');
           const prepared=await run(()=>({
@@ -1344,7 +1348,7 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
             'section[aria-label="Пауза матча"] .season-tactics-grid label:nth-child(2) select',
             '2');
           const liveSliders=[
-            ['Компактность','90'],['Высота обороны','20'],['Риск передач','80'],
+            ['Компактность','91'],['Высота обороны','23'],['Риск передач','87'],
           ];
           for(const [label,value] of liveSliders){
             await setValue('section[aria-label="Пауза матча"] input[aria-label="'+label+'"]',value);

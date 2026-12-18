@@ -1034,6 +1034,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     }
   };
 
+  const leagueName=career.basePackId==='liga-prikolov-preview'||
+    career.basePackId===M2_PERSONNEL_PREVIEW_PACK_ID?'Лига приколов':'Учебная лига';
   return <section className="panel season-panel club-workspace" aria-labelledby="season-title"
     data-club-view={journal?workspaceSection:undefined}>
     <ClubWorkspaceNavigation selected={workspaceSection} opened={!!journal}
@@ -1048,8 +1050,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         <p className="subtle">
           <LigaClubLabel clubId={career.selectedClubId}
             name={clubs.get(career.selectedClubId)??career.selectedClubId} size={28}/>
-          {' · '+(career.basePackId==='liga-prikolov-preview'?
-            'Лига приколов':'Учебная лига')+' · 30 туров'}
+          {' · '+leagueName+' · 30 туров'}
         </p>
       </div>
       <span className="season-counter">{journal?
@@ -1598,27 +1599,27 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               </select>
             </label>
             <label>Прессинг · {xiPressing}
-              <input id="season-pressing" type="range" min="0" max="100" step="10"
+              <input id="season-pressing" type="range" min="0" max="100" step="1"
                 value={xiPressing} disabled={delegatedTactics}
                 onChange={event=>{setXiPressing(Number(event.target.value));setManagerSetup(null);}}/>
             </label>
             <label>Темп · {xiTempo}
-              <input id="season-tempo" type="range" min="0" max="100" step="10"
+              <input id="season-tempo" type="range" min="0" max="100" step="1"
                 value={xiTempo} disabled={delegatedTactics}
                 onChange={event=>{setXiTempo(Number(event.target.value));setManagerSetup(null);}}/>
             </label>
             <label>Компактность · {xiCompactness}
-              <input id="season-compactness" type="range" min="0" max="100" step="10"
+              <input id="season-compactness" type="range" min="0" max="100" step="1"
                 value={xiCompactness} disabled={delegatedTactics}
                 onChange={event=>{setXiCompactness(Number(event.target.value));setManagerSetup(null);}}/>
             </label>
             <label>Высота обороны · {xiDefensiveLine}
-              <input id="season-defensive-line" type="range" min="0" max="100" step="10"
+              <input id="season-defensive-line" type="range" min="0" max="100" step="1"
                 value={xiDefensiveLine} disabled={delegatedTactics}
                 onChange={event=>{setXiDefensiveLine(Number(event.target.value));setManagerSetup(null);}}/>
             </label>
             <label>Риск передач · {xiPassingRisk}
-              <input id="season-passing-risk" type="range" min="0" max="100" step="10"
+              <input id="season-passing-risk" type="range" min="0" max="100" step="1"
                 value={xiPassingRisk} disabled={delegatedTactics}
                 onChange={event=>{setXiPassingRisk(Number(event.target.value));setManagerSetup(null);}}/>
             </label>
@@ -1664,27 +1665,27 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               </select>
             </label>
             <label>Новый прессинг · {coachPressing}
-              <input type="range" min="0" max="100" step="10"
+              <input type="range" min="0" max="100" step="1"
                 value={coachPressing}
                 onChange={e=>{setCoachPressing(Number(e.target.value));setManagerSetup(null);}}/>
             </label>
             <label>Новый темп · {coachTempo}
-              <input type="range" min="0" max="100" step="10"
+              <input type="range" min="0" max="100" step="1"
                 value={coachTempo}
                 onChange={e=>{setCoachTempo(Number(e.target.value));setManagerSetup(null);}}/>
             </label>
             <label>Новая компактность · {coachCompactness}
-              <input type="range" min="0" max="100" step="10"
+              <input type="range" min="0" max="100" step="1"
                 value={coachCompactness}
                 onChange={e=>{setCoachCompactness(Number(e.target.value));setManagerSetup(null);}}/>
             </label>
             <label>Новая высота обороны · {coachDefensiveLine}
-              <input type="range" min="0" max="100" step="10"
+              <input type="range" min="0" max="100" step="1"
                 value={coachDefensiveLine}
                 onChange={e=>{setCoachDefensiveLine(Number(e.target.value));setManagerSetup(null);}}/>
             </label>
             <label>Новый риск передач · {coachPassingRisk}
-              <input type="range" min="0" max="100" step="10"
+              <input type="range" min="0" max="100" step="1"
                 value={coachPassingRisk}
                 onChange={e=>{setCoachPassingRisk(Number(e.target.value));setManagerSetup(null);}}/>
             </label>
@@ -1822,27 +1823,27 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                 </select>
               </label>
               <label>Прессинг · {coachPressing}
-                <input type="range" min="0" max="100" step="10"
+                <input type="range" min="0" max="100" step="1"
                   value={coachPressing}
                   onChange={e=>setCoachPressing(Number(e.target.value))}/>
               </label>
               <label>Темп · {coachTempo}
-                <input type="range" min="0" max="100" step="10"
+                <input type="range" min="0" max="100" step="1"
                   value={coachTempo}
                   onChange={e=>setCoachTempo(Number(e.target.value))}/>
               </label>
               <label>Компактность · {coachCompactness}
-                <input type="range" min="0" max="100" step="10"
+                <input type="range" min="0" max="100" step="1"
                   aria-label="Компактность" value={coachCompactness}
                   onChange={e=>setCoachCompactness(Number(e.target.value))}/>
               </label>
               <label>Высота обороны · {coachDefensiveLine}
-                <input type="range" min="0" max="100" step="10"
+                <input type="range" min="0" max="100" step="1"
                   aria-label="Высота обороны" value={coachDefensiveLine}
                   onChange={e=>setCoachDefensiveLine(Number(e.target.value))}/>
               </label>
               <label>Риск передач · {coachPassingRisk}
-                <input type="range" min="0" max="100" step="10"
+                <input type="range" min="0" max="100" step="1"
                   aria-label="Риск передач" value={coachPassingRisk}
                   onChange={e=>setCoachPassingRisk(Number(e.target.value))}/>
               </label>
@@ -2018,9 +2019,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         </p>}
         <section id="club-league" className="club-workspace-section club-view"
           tabIndex={-1} aria-label="Турниры" hidden={workspaceSection!=='league'}>
-        <h3 className="club-section-title">Турниры · {career.basePackId===
-          'liga-prikolov-preview'||career.basePackId===M2_PERSONNEL_PREVIEW_PACK_ID?
-          'Лига приколов':'Учебная лига'}</h3>
+        <h3 className="club-section-title">Турниры · {leagueName}</h3>
         {extraGroups&&extraGroups.length>0&&<section className="club-dashboard-card"
           aria-label="Дополнительное соревнование" data-extra-competition="true">
           <h3>Дополнительное соревнование</h3>

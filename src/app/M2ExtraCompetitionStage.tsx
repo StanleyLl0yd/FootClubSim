@@ -15,6 +15,7 @@ import type {M1PrematchInput} from '../core/m1-clock.js';
 import type {M1V105Run} from '../core/m1-v105-special-goal-chronology.js';
 import {m2DefaultBench} from '../core/m2-matchday-selection.js';
 import {validateLineup} from '../core/validation.js';
+import type {TacticalPlan} from '../core/tactics.js';
 import type {InitialCareerSave} from '../core/save.js';
 import {LigaClubLabel} from './LigaClubLabel.js';
 import {M1MatchReport} from './M1MatchReport.js';
@@ -30,6 +31,37 @@ const PRESETS=[
   {id:'attack',label:'Прессинг и атака',mentality:1,pressing:70,tempo:70},
 ] as const;
 const FORMATIONS=['4-2-3-1','4-3-3','4-4-2','3-5-2','5-3-2'];
+const TACTICAL_SLIDERS=[
+  ['pressing','Прессинг'],['tempo','Темп'],['compactness','Компактность'],
+  ['defensiveLine','Высота обороны'],['passingRisk','Риск передач'],
+] as const;
+type TacticEdits=Partial<Pick<TacticalPlan,'mentality'|'pressing'|'tempo'|
+  'compactness'|'defensiveLine'|'passingRisk'>>;
+function retainShapeEdits(edits:TacticEdits):TacticEdits{
+  const {compactness,defensiveLine,passingRisk}=edits;
+  return {...(compactness===undefined?{}:{compactness}),
+    ...(defensiveLine===undefined?{}:{defensiveLine}),
+    ...(passingRisk===undefined?{}:{passingRisk})};
+}
+function ExtraTacticalValues({plan,disabled,onChange}:{
+  readonly plan:TacticalPlan;readonly disabled:boolean;
+  readonly onChange:(edits:TacticEdits)=>void;
+}){
+  return <div className="season-tactics-grid">
+    <label>Ментальность{' '}
+      <select value={plan.mentality} disabled={disabled}
+        onChange={event=>onChange({mentality:Number(event.target.value)})}>
+        <option value={-2}>Осторожный</option><option value={-1}>Сдержанный</option>
+        <option value={0}>Сбалансированный</option><option value={1}>Атакующий</option>
+        <option value={2}>Всё вперёд</option>
+      </select>
+    </label>
+    {TACTICAL_SLIDERS.map(([key,label])=><label key={key}>{label} · {plan[key]}
+      <input type="range" min="0" max="100" step="1" value={plan[key]} disabled={disabled}
+        onChange={event=>onChange({[key]:event.currentTarget.valueAsNumber})}/>
+    </label>)}
+  </div>;
+}
 
 function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   prematch,own}:Props&{readonly prematch:M2ExtraPrematch|null;readonly own:boolean}){
@@ -37,6 +69,7 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   const [manualBench,setManualBench]=useState<string[]|null>(null);
   const [formation,setFormation]=useState(prematch?.choice.tactics.formation??'4-2-3-1');
   const [preset,setPreset]=useState<string>('staff');
+  const [prematchEdits,setPrematchEdits]=useState<TacticEdits>({});
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [paused,setPaused]=useState<M1V188RecoveredPause|null>(null);
@@ -44,6 +77,7 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   const [pauseFailed,setPauseFailed]=useState(false);
   const [invalidPause,setInvalidPause]=useState(false);
   const [halfPreset,setHalfPreset]=useState('unchanged');
+  const [halfEdits,setHalfEdits]=useState<TacticEdits>({});
   const [firstMinute,setFirstMinute]=useState(45);
   const [nextMinute,setNextMinute]=useState(60);
   const [halfFormation,setHalfFormation]=useState('unchanged');
@@ -80,7 +114,7 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
     tactics:{...prematch.choice.tactics,...(tacticsDelegated?{}:{
       schemaVersion:2,formation,...(tactical?{
         mentality:tactical.mentality,pressing:tactical.pressing,tempo:tactical.tempo,
-      }:{})})},
+      }:{}),...prematchEdits})},
   }:undefined;
   const legal=!own||Boolean(choice&&club&&validateLineup({
     clubId:career.selectedClubId,starters:choice.starters,bench:choice.bench??[],
@@ -109,13 +143,21 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
     players.get(id)?.primaryPosition!=='GK'&&(!substitute||id!==selectedOut));
   const actualFocus=focusCandidates.includes(focusId)?focusId:focusCandidates[0]??'';
   const remainingOrders=8-(paused?.draft.coachingChoices.length??0);
-  const teamOrderRequested=halfPreset!=='unchanged'||halfFormation!=='unchanged';
+  const chosen=PRESETS.find(item=>item.id===halfPreset);
+  const halfPlan:TacticalPlan|null=currentTactics?{
+    ...currentTactics,schemaVersion:2,
+    ...(halfFormation==='unchanged'?{}:{formation:halfFormation}),
+    ...(chosen?{mentality:chosen.mentality,pressing:chosen.pressing,tempo:chosen.tempo}:{}),
+    ...halfEdits,
+  }:null;
+  const teamOrderRequested=halfPreset!=='unchanged'||halfFormation!=='unchanged'||
+    Object.keys(halfEdits).length>0;
   const validOrders=Number(teamOrderRequested)+Number(focusEnabled)<=remainingOrders&&
     (!focusEnabled||Boolean(actualFocus));
   const skill=career.managerProfile?.skills.inGameAdaptation;
   const advice=halfScore&&skill!==undefined?deriveM2PauseAdvice(halfScore,ownHome,skill):null;
   function resetOrders(){
-    setHalfPreset('unchanged');setHalfFormation('unchanged');setSubstitute(false);
+    setHalfPreset('unchanged');setHalfFormation('unchanged');setHalfEdits({});setSubstitute(false);
     setOutId('');setInId('');setFocusEnabled(false);setFocusId('');setFocusMode('balanced');
   }
   async function begin(){
@@ -152,12 +194,8 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
         stop!==null&&(!paused||stop<=pauseMinute||stop>85||stop%5!==0))return;
     setBusy(true);setError('');
     try{
-      const chosen=PRESETS.find(item=>item.id===halfPreset);
-      const orders:unknown[]=[...(paused&&currentTactics&&(chosen||halfFormation!=='unchanged')?
-        [{kind:'team-tactics',elapsedSeconds:pauseMinute*60,
-          plan:{...currentTactics,schemaVersion:2,
-            ...(halfFormation==='unchanged'?{}:{formation:halfFormation}),
-            ...(chosen?{mentality:chosen.mentality,pressing:chosen.pressing,tempo:chosen.tempo}:{})}}]:[]),
+      const orders:unknown[]=[...(paused&&halfPlan&&teamOrderRequested?
+        [{kind:'team-tactics',elapsedSeconds:pauseMinute*60,plan:halfPlan}]:[]),
         ...(paused&&focusEnabled&&actualFocus?[{kind:'player-focus',elapsedSeconds:pauseMinute*60,
           playerId:actualFocus,focus:focusMode}]:[])];
       const changes=paused&&substitute?[{outPlayerId:selectedOut,
@@ -189,12 +227,19 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
         <p>Совет на основе сыгранного отрезка: {advice.mentality>0?'атака':
           advice.mentality<0?'сдерживание':'баланс'}, прессинг {advice.pressing}, темп {advice.tempo}.</p>
         <button type="button" className="secondary-button" disabled={remainingOrders===0}
-          onClick={()=>setHalfPreset(advice.mentality>0?'attack':advice.mentality<0?'defend':'balanced')}>
+          onClick={()=>{
+            setHalfPreset(advice.mentality>0?'attack':advice.mentality<0?'defend':'balanced');
+            setHalfEdits(values=>({...values,mentality:advice.mentality,
+              pressing:advice.pressing,tempo:advice.tempo}));
+          }}>
           Применить совет во время матча</button>
       </section>}
       <p>Осталось командных и индивидуальных указаний: {remainingOrders} из 8.</p>
       <label>Тактика продолжения{' '}
-        <select value={halfPreset} disabled={remainingOrders===0} onChange={event=>setHalfPreset(event.target.value)}>
+        <select value={halfPreset} disabled={remainingOrders===0} onChange={event=>{
+          setHalfPreset(event.target.value);
+          setHalfEdits(event.target.value==='unchanged'?{}:retainShapeEdits);
+        }}>
           <option value="unchanged">Без изменений</option>
           {PRESETS.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
@@ -205,6 +250,12 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
           {FORMATIONS.map(value=><option key={value}>{value}</option>)}
         </select>
       </label>
+      {halfPlan&&<ExtraTacticalValues plan={halfPlan} disabled={remainingOrders===0}
+        onChange={edits=>setHalfEdits(values=>({...values,...edits}))}/>}
+      {teamOrderRequested&&<button type="button" className="secondary-button"
+        onClick={()=>{setHalfPreset('unchanged');setHalfFormation('unchanged');setHalfEdits({});}}>
+        Сбросить командное указание
+      </button>}
       <label><input type="checkbox" checked={substitute}
         disabled={pairs.length===0} onChange={event=>setSubstitute(event.target.checked)}/>
         {' '}Сделать замену на этой остановке</label>
@@ -291,11 +342,16 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
       </label>{' '}
       <label>Настрой{' '}
         <select value={preset} disabled={tacticsDelegated}
-          onChange={event=>setPreset(event.target.value)}>
+          onChange={event=>{
+            setPreset(event.target.value);
+            setPrematchEdits(event.target.value==='staff'?{}:retainShapeEdits);
+          }}>
           <option value="staff">Исходная тактика</option>
           {PRESETS.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
       </label>
+      {choice&&<ExtraTacticalValues plan={choice.tactics} disabled={tacticsDelegated}
+        onChange={edits=>setPrematchEdits(values=>({...values,...edits}))}/>}
       {tacticsDelegated&&<p>Тактика определена назначенным сотрудником.</p>}
       {!legal&&<p role="alert">Состав не соответствует ограничениям: проверьте вратаря, лимит легионеров и число игроков.</p>}
     </fieldset>:own?<p role="alert">Не удалось сформировать допустимый состав. Матч не рассчитан.</p>:

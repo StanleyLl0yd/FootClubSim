@@ -68,7 +68,9 @@ export function M2StaffDecisionSummary({career,choice}:{
     <summary>Решения штаба · состав: {actor(authority.lineup)}
       {' · '}тактика: {actor(authority.tactics)}</summary>
     <p>Схема {choice.tactics.formation} · настрой {choice.tactics.mentality}
-      {' · '}прессинг {choice.tactics.pressing} · темп {choice.tactics.tempo}</p>
+      {' · '}прессинг {choice.tactics.pressing} · темп {choice.tactics.tempo}
+      {' · '}компактность {choice.tactics.compactness} · высота обороны {choice.tactics.defensiveLine}
+      {' · '}риск передач {choice.tactics.passingRisk}</p>
     <p>Стартовые игроки: {choice.starters.map(id=>names.get(id)??id).join(', ')}.</p>
     {choice.schemaVersion===2&&<p>Запасные: {choice.bench.length?
       choice.bench.map(id=>names.get(id)??id).join(', '):'нет'}.</p>}

@@ -1,5 +1,6 @@
 import type {M1V188Entry} from '../core/m1-v188-league-source-journal.js';
 import type {Catalog} from '../core/model.js';
+import type {M1PrematchInput} from '../core/m1-clock.js';
 import {LigaClubLabel} from './LigaClubLabel.js';
 import {deriveM1V188MatchDetails}
   from '../core/m1-v188-match-details.js';
@@ -13,6 +14,12 @@ export function M1MatchReport({entry,catalog}:{
   const report=deriveM1V188MatchDetails(entry);
   const exposure=deriveM1V188PhysicalExposure(entry);
   if(!report||!exposure)return <p role="alert">Не удалось проверить протокол матча.</p>;
+  const prematch=entry.source.prematch as unknown as M1PrematchInput;
+  const tacticalRows=[
+    ['formation','Схема'],['mentality','Настрой'],['pressing','Прессинг'],
+    ['tempo','Темп'],['compactness','Компактность'],
+    ['defensiveLine','Высота обороны'],['passingRisk','Риск передач'],
+  ] as const;
   const teams=new Map(catalog.clubs.map(team=>[team.id,team.displayName]));
   const names=new Map(catalog.players.map(player=>[player.id,player.displayName]));
   // This presentation is read from the already source-verified v188 entry;
@@ -26,8 +33,8 @@ export function M1MatchReport({entry,catalog}:{
           typeof order.plan==='object'&&!Array.isArray(order.plan)){
         const p=order.plan as Record<string,unknown>;
         return [{elapsedSeconds:order.elapsedSeconds,
-          label:'Тактика: '+p.formation+', настрой '+p.mentality+
-            ', прессинг '+p.pressing+', темп '+p.tempo}];
+          label:'Тактика: '+tacticalRows.map(([key,label])=>
+            label+' '+String(p[key])).join(', ')}];
       }
       if(order.kind==='set-player-focus'){
         const focus=order.focus==='attack'?'атака':
@@ -71,6 +78,23 @@ export function M1MatchReport({entry,catalog}:{
         <strong>{row.right}</strong>
       </div>)}
     </div>
+    <details className="season-club-details">
+      <summary>Стартовая тактика команд</summary>
+      <div className="season-table-scroll">
+        <table className="season-table">
+          <thead><tr>
+            <th scope="col">Параметр</th>
+            <th scope="col">{teams.get(report.homeClubId)??report.homeClubId}</th>
+            <th scope="col">{teams.get(report.awayClubId)??report.awayClubId}</th>
+          </tr></thead>
+          <tbody>{tacticalRows.map(([key,label])=><tr key={key} data-starting-tactic={key}>
+            <th scope="row">{label}</th>
+            <td>{prematch.homeTactics[key]}</td><td>{prematch.awayTactics[key]}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <p className="subtle">Установки из сохранённого протокола, до начала игры.</p>
+    </details>
     <h4>События матча</h4>
     {report.incidents.length?
       <ol className="season-report-events">

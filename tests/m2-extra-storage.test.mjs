@@ -183,3 +183,22 @@ test('extra checkpoint choice accumulation admits only new orders at the visible
   assert.equal(appendM2ExtraPauseChoices({...draft,substitutions:Array(5).fill(earlier)},[next],[]),null);
   assert.equal(JSON.stringify(draft),snapshot);
 });
+
+test('extra pauses accumulate full tactical plans within the shared order budget',async()=>{
+  const {appendM2ExtraPauseChoices}=await import('../dist/core/m1-v188-pause-draft.js');
+  const {defaultTacticalPlan}=await import('../dist/core/tactics.js');
+  const base=defaultTacticalPlan(career.selectedClubId);
+  const first={kind:'team-tactics',elapsedSeconds:2700,plan:{
+    ...base,schemaVersion:2,compactness:60,defensiveLine:25,passingRisk:75}};
+  const next={kind:'team-tactics',elapsedSeconds:3600,plan:{
+    ...first.plan,formation:'4-4-2',mentality:-1,pressing:30,tempo:30,
+    compactness:90,defensiveLine:15,passingRisk:40}};
+  const draft={pauseMinute:60,substitutions:[],coachingChoices:[first]};
+  assert.deepEqual(appendM2ExtraPauseChoices(draft,[],[next]),{
+    substitutions:[],coachingChoices:[first,next]});
+  assert.deepEqual(draft.coachingChoices,[first]);
+  assert.equal(appendM2ExtraPauseChoices(draft,[],[{...next,elapsedSeconds:2700}]),null);
+  const nearlyFull={...draft,coachingChoices:Array(7).fill(first)};
+  assert.equal(appendM2ExtraPauseChoices(nearlyFull,[],[next]).coachingChoices.length,8);
+  assert.equal(appendM2ExtraPauseChoices(nearlyFull,[],[next,next]),null);
+});

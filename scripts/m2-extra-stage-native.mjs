@@ -146,9 +146,19 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
     return Number(node.value)===value;
   },label,value);
   assert.equal(Object.keys(await sliders()).length,5);
-  const locks=await run(()=>[...document.querySelectorAll('[aria-label="Следующий дополнительный матч"] fieldset select, [aria-label="Следующий дополнительный матч"] fieldset input[type=range]')].map(e=>e.disabled));
-  assert.equal(locks.length,18);
-  assert.ok(locks.every(Boolean),'Delegated lineup and tactics must be locked before play');
+  const locks=await run(()=>{
+    const stage=document.querySelector('[aria-label="Следующий дополнительный матч"]');
+    const prep=[...stage.querySelectorAll('fieldset')].find(e=>
+      e.querySelector(':scope > legend')?.textContent==='Состав и тактика вашего клуба');
+    if(!prep)return null;
+    return {
+      lineup:[...prep.querySelectorAll('select[aria-label^="Дополнительный матч: игрок "]')].map(e=>e.matches(':disabled')),
+      tactics:[...prep.querySelectorAll('select:not([aria-label]),input[type=range]')].map(e=>e.matches(':disabled')),
+      firstPause:[...stage.querySelectorAll('label')].find(e=>e.textContent.startsWith('Первая пауза'))?.querySelector('select')?.matches(':disabled'),
+    };
+  });
+  assert.deepEqual(locks,{lineup:Array(11).fill(true),tactics:Array(7).fill(true),firstPause:false},
+    'Only delegated lineup and tactics must be locked; choosing the first pause stays manual');
   const startingSliders=await sliders();
   assert.equal(await setSlider('Компактность',81),false);
   await waitButton('Сыграть до перерыва');

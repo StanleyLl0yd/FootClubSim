@@ -19,12 +19,14 @@ import type {TacticalPlan} from '../core/tactics.js';
 import type {InitialCareerSave} from '../core/save.js';
 import {LigaClubLabel} from './LigaClubLabel.js';
 import {M1MatchReport} from './M1MatchReport.js';
-import {M2StaffDecisionSummary} from './M2StaffDelegation.js';
+import {M2StaffDecisionSummary,M2StaffAssignmentControls} from './M2StaffDelegation.js';
+import {defaultM2Delegation,type M2DelegationAssignment} from '../core/m2-staff-delegation.js';
 
 type Gate=Extract<M2ExtraCompetitionGate,{ok:true}>;
 type Props={readonly career:InitialCareerSave;readonly regular:M1V188Journal;
   readonly gate:Gate;readonly disabled:boolean;
-  readonly onSaved:(gate:Gate)=>void;readonly onReload:()=>void};
+  readonly onSaved:(gate:Gate)=>void;readonly onReload:()=>void;
+  readonly onAssign:(assignment:M2DelegationAssignment)=>void};
 const RULES={starterCount:11,maxBench:12,maxForeignersOnField:7} as const;
 const PRESETS=[
   {id:'balanced',label:'Баланс',mentality:0,pressing:50,tempo:50},
@@ -64,7 +66,7 @@ function ExtraTacticalValues({plan,disabled,onChange}:{
   </div>;
 }
 
-function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
+function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,onAssign,
   prematch,own}:Props&{readonly prematch:M2ExtraPrematch|null;readonly own:boolean}){
   const [starters,setStarters]=useState<string[]>(()=>[...(prematch?.choice.starters??[])]);
   const [manualBench,setManualBench]=useState<string[]|null>(null);
@@ -218,6 +220,14 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
   }
   return <section aria-label="Следующий дополнительный матч">
     {loadingPause&&<p role="status">Проверяется сохранённая игровая пауза…</p>}
+    {gate.journal.revision===0&&gate.plan.fixtures.some(f=>
+      f.homeClubId===career.selectedClubId||f.awayClubId===career.selectedClubId)&&<section
+        aria-label="Обязанности перед дополнительным этапом">
+      <p>До первого дополнительного матча можно изменить обязанности штаба.
+        После начала этапа назначения фиксируются; указания во время матча остаются вашими.</p>
+      <M2StaffAssignmentControls career={career} authority={regular.delegation??defaultM2Delegation()}
+        disabled={locked||Boolean(paused)} onChange={onAssign} idPrefix="extra-staff"/>
+    </section>}
     {paused&&halfScore?<fieldset disabled={locked}>
       <legend>{pauseMinute===45?'Перерыв':'Игровая пауза'} · {pauseMinute}′</legend>
       <p>Счёт: <strong>{halfScore.homeGoals} : {halfScore.awayGoals}</strong>.

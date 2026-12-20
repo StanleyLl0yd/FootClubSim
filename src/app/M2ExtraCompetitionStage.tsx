@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {inspectM2ExtraCompetitionPrematch,type M2ExtraCompetitionGate,
   type M1V188Journal,type M1V188ManagedXI,type M2ExtraPrematch}
   from '../core/m1-v188-league-source-journal.js';
@@ -19,6 +19,7 @@ import type {TacticalPlan} from '../core/tactics.js';
 import type {InitialCareerSave} from '../core/save.js';
 import {LigaClubLabel} from './LigaClubLabel.js';
 import {M1MatchReport} from './M1MatchReport.js';
+import {M2StaffDecisionSummary} from './M2StaffDelegation.js';
 
 type Gate=Extract<M2ExtraCompetitionGate,{ok:true}>;
 type Props={readonly career:InitialCareerSave;readonly regular:M1V188Journal;
@@ -222,6 +223,8 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,
       <p>Счёт: <strong>{halfScore.homeGoals} : {halfScore.awayGoals}</strong>.
         Удары: {halfScore.homeShots} : {halfScore.awayShots}.</p>
       <p>Сыгранный отрезок сохранён. Указания не изменят уже сыгранные события.</p>
+      {paused.draft.managedXI?.authority&&
+        <M2StaffDecisionSummary career={career} choice={paused.draft.managedXI}/>}
       {advice&&<section aria-label="Совет во время дополнительного матча">
         <strong>Реакция по ходу матча · {advice.skill}/20</strong>
         <p>Совет на основе сыгранного отрезка: {advice.mentality>0?'атака':
@@ -393,6 +396,8 @@ export function M2ExtraCompetitionStage(props:Props){
   const label=(id:string)=><LigaClubLabel clubId={id} name={clubs.get(id)??id}/>;
   const last=gate.journal.entries.at(-1);
   const [reportId,setReportId]=useState('');
+  const reportDetails=useRef<HTMLDetailsElement>(null);
+  const reportSummary=useRef<HTMLElement>(null);
   const report=gate.journal.entries.find(entry=>entry.fixtureId===reportId)??last;
   const played=new Map(gate.journal.entries.map(entry=>[entry.fixtureId,entry]));
   return <section aria-label="Игровой этап дополнительного соревнования">
@@ -419,11 +424,15 @@ export function M2ExtraCompetitionStage(props:Props){
           {' '}{entry?<button type="button" className="secondary-button"
             aria-label={'Протокол '+(clubs.get(fixture.homeClubId)??fixture.homeClubId)+' — '+
               (clubs.get(fixture.awayClubId)??fixture.awayClubId)}
-            onClick={()=>setReportId(fixture.id)}>{score}</button>:<strong>{score}</strong>}
+            onClick={()=>{
+              setReportId(fixture.id);
+              if(reportDetails.current)reportDetails.current.open=true;
+              reportSummary.current?.focus();
+            }}>{score}</button>:<strong>{score}</strong>}
         </li>;
       })}</ul>
     </details>
-    {report&&<details><summary>Протокол дополнительного матча · {report.fixtureId===last?.fixtureId?'последний':'выбранный'}</summary>
+    {report&&<details ref={reportDetails}><summary ref={reportSummary}>Протокол дополнительного матча · {report.fixtureId===last?.fixtureId?'последний':'выбранный'}</summary>
       <label>Сыгранный матч{' '}
         <select aria-label="Протокол дополнительного матча"
           value={report.fixtureId} onChange={event=>setReportId(event.target.value)}>
@@ -433,6 +442,8 @@ export function M2ExtraCompetitionStage(props:Props){
             </option>)}
         </select>
       </label>
+      {report.source.managedXI?.authority&&
+        <M2StaffDecisionSummary career={career} choice={report.source.managedXI}/>}
       <M1MatchReport entry={report} catalog={career.catalog}/></details>}
   </section>;
 }

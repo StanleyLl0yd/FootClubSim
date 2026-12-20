@@ -145,6 +145,9 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
     node.dispatchEvent(new Event('change',{bubbles:true}));
     return Number(node.value)===value;
   },label,value);
+  // The fieldset exists before asynchronous pause recovery finishes.
+  // Wait for the actual playable state before testing delegation locks.
+  await waitButton('Сыграть до перерыва');
   assert.equal(Object.keys(await sliders()).length,5);
   const locks=await run(()=>{
     const stage=document.querySelector('[aria-label="Следующий дополнительный матч"]');
@@ -195,6 +198,7 @@ export async function exerciseM2ExtraStageNative({evaluate,reload,download,impor
   assert.equal((await sliders()).Компактность,ownPlan.compactness);
   assert.equal((await sliders())['Высота обороны'],ownPlan.defensiveLine);
   assert.equal((await sliders())['Риск передач'],ownPlan.passingRisk);
+  await waitButton('Продолжить и сохранить дополнительный матч');
   // Delegated prematch authority does not lock the manager's actual in-play orders.
   const manual={compactness:ownPlan.compactness===91?92:91,defensiveLine:23,passingRisk:87};
   assert.equal(await setSlider('Компактность',manual.compactness),true);

@@ -436,7 +436,8 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   const lastPrematch=lastOwn.source.prematch.fixture;
   const lastResult=lastOwn.result.report;
   assert.ok(snapshot.lastOwnScoreboard.includes(
-    'Последний матч вашего клуба · тур '+lastOwn.round),
+    (ranking.some(row=>row.unresolved)?'Последний матч основного чемпионата вашего клуба · тур ':
+      'Последний матч вашего клуба · тур ')+lastOwn.round),
     'Scoreboard must identify the most recently played own-club fixture');
   assert.ok(snapshot.lastOwnScoreboard.includes(
     clubs.get(lastPrematch.homeClubId).name));
@@ -1556,7 +1557,8 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
     document.querySelector('#club-calendar').open),'Report returns to calendar');
   assert.equal((await state()).revision,TOTAL,'Calendar navigation must not advance career');
   await selectClubView('home');
-  await click('Протокол последнего матча','#club-home');
+  const hasExtra=await run(()=>Boolean(document.querySelector('[data-extra-competition]')));
+  await click(hasExtra?'Протокол последнего матча чемпионата':'Протокол последнего матча','#club-home');
   await waitFor(()=>run(()=>document.querySelector('#club-reports').getClientRects().length>0&&
     document.querySelector('#club-league').hidden),'Finished season report has its own screen');
   await selectClubView('home');

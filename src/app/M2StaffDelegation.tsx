@@ -33,10 +33,24 @@ export function M2StaffDelegation({career,authority,disabled,onChange,hidden}:{
           <p className="subtle">Обязанности пока недоступны.</p>}
       </article>)}
     </div>
-    <div className="staff-delegation-grid">
+    <M2StaffAssignmentControls career={career} authority={authority}
+      disabled={disabled} onChange={onChange} idPrefix="staff"/>
+    <p className="subtle">Обновление обязанностей: {authority.revision}.
+      Навыки сотрудников определяют подбор по готовности и выбор установок.</p>
+  </details>;
+}
+export function M2StaffAssignmentControls({career,authority,disabled,onChange,idPrefix}:{
+  readonly career:InitialCareerSave;readonly authority:M2Delegation;
+  readonly disabled:boolean;readonly idPrefix:string;
+  readonly onChange:(value:M2DelegationAssignment)=>void;
+}){
+  const staff=m2PreviewStaff(career);
+  if(!staff.length)return null;
+  const labels={lineup:'Стартовый состав и запасные',tactics:'Схема и тактика до матча'};
+  return <div className="staff-delegation-grid">
       {(['lineup','tactics'] as const).map((area:M2DelegationArea)=>
-        <label key={area} htmlFor={'staff-'+area}>{labels[area]}
-          <select id={'staff-'+area} value={authority[area]??''}
+        <label key={area} htmlFor={idPrefix+'-'+area}>{labels[area]}
+          <select id={idPrefix+'-'+area} value={authority[area]??''}
             disabled={disabled}
             onChange={event=>onChange({lineup:authority.lineup,
               tactics:authority.tactics,[area]:event.target.value||null})}>
@@ -48,10 +62,7 @@ export function M2StaffDelegation({career,authority,disabled,onChange,hidden}:{
               </option>)}
           </select>
         </label>)}
-    </div>
-    <p className="subtle">Обновление обязанностей: {authority.revision}.
-      Навыки сотрудников определяют подбор по готовности и выбор установок.</p>
-  </details>;
+    </div>;
 }
 export function M2StaffDecisionSummary({career,choice}:{
   readonly career:InitialCareerSave;readonly choice:M1V188ManagedXI;

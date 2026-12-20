@@ -592,7 +592,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
 
   async function assignStaff(assignment:M2DelegationAssignment):Promise<void>{
     if(busy||disabled||advancing||!journal||preview||halfTime||
-        journal.revision===240)return;
+        journal.revision===240&&(!extraGate?.ok||extraGate.journal.revision!==0))return;
     setBusy(true);setStatus('Сохраняются назначения тренерского штаба.');
     try{
       const updated=await changeM2PersistedLeagueDelegation(
@@ -2060,6 +2060,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             extraGate?.ok?<M2ExtraCompetitionStage career={career} regular={journal}
               gate={extraGate} disabled={disabled||busy||advancing}
               onSaved={gate=>setExtraState({regular:journal,gate})}
+              onAssign={assignment=>void assignStaff(assignment)}
               onReload={()=>setExtraReload(value=>value+1)}/>:
               <p role="status">Проверяется сохранение дополнительного этапа.</p>}
           {extraError&&<button type="button" className="secondary-button"

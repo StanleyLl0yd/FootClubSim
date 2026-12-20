@@ -805,7 +805,13 @@ export function changeM2LeagueDelegation(
   if(accepted.journal.revision!==expectedRevision||
       current.revision!==expectedDelegationRevision)
     return fail('STALE_REVISION');
-  if(accepted.journal.revision===LIMIT)return fail('SEASON_COMPLETE');
+  if(accepted.journal.revision===LIMIT){
+    // The browser transaction refuses an existing extra journal or pause.
+    // Before the stage begins, the final regular assignment may still change.
+    const stage=inspectM2ExtraCompetition(initial,accepted.journal);
+    if(!stage.ok||!stage.plan.fixtures.some(f=>belongs(f,initial.selectedClubId)))
+      return fail('SEASON_COMPLETE');
+  }
   const next=nextM2Delegation(initial,current,assignment);
   if(!next)return fail('UNAUTHORIZED_MANAGER');
   if(sameCanonicalValue(current,next))return good(accepted.journal);

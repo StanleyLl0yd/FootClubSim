@@ -1,0 +1,69 @@
+name: M2 sign exact extra report provenance successor
+on:
+  push:
+    branches: [evidence/m2-sign-extra-report-provenance]
+permissions: {}
+jobs:
+  sign:
+    if: github.repository == 'StanleyLl0yd/FootClubSim' && github.ref == 'refs/heads/evidence/m2-sign-extra-report-provenance'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Sign only the reviewed successor paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import base64, json, os, urllib.request
+          repo = "StanleyLl0yd/FootClubSim"
+          main = "34ed07010d9283a545bfcbeea39356cd0409c101"
+          base_tree = "76845080a8cd065de4871e309d4edc225aa76953"
+          old_base = "34ed07010d9283a545bfcbeea39356cd0409c101"
+          source = "908cd793ee8fa1f091c893778de5a2125554c851"
+          expected_tree = "960271ef9d445ef66b3cdd65d67130699b70c315"
+          branch = "m2/signed-extra-report-provenance"
+          paths = ["src/app/M2ExtraCompetitionStage.tsx"]
+          statuses = {"src/app/M2ExtraCompetitionStage.tsx": "modified"}
+          def call(path, payload=None):
+              req = urllib.request.Request("https://api.github.com" + path,
+                  data=None if payload is None else json.dumps(payload).encode(),
+                  headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","Content-Type":"application/json","X-GitHub-Api-Version":"2022-11-28"})
+              with urllib.request.urlopen(req, timeout=45) as response:
+                  return json.load(response)
+          root = "/repos/" + repo
+          assert os.environ["GITHUB_REPOSITORY"] == repo
+          assert call(root+"/git/ref/heads/main")["object"]["sha"] == main
+          assert call(root+"/git/ref/heads/"+branch)["object"]["sha"] == main
+          assert call(root+"/git/commits/"+main)["tree"]["sha"] == base_tree
+          assert call(root+"/commits/"+main)["commit"]["verification"]["verified"] is True
+          assert call(root+"/git/commits/"+old_base)["tree"]["sha"] == base_tree
+          assert call(root+"/git/commits/"+source)["tree"]["sha"] == expected_tree
+          comparison = call(root+"/compare/"+old_base+"..."+source)
+          assert comparison["behind_by"] == 0
+          assert sorted(f["filename"] for f in comparison["files"]) == sorted(paths)
+          assert {f["filename"]: f["status"] for f in comparison["files"]} == statuses
+          additions = []
+          for path in paths:
+              blob = call(root+"/contents/"+path+"?ref="+source)
+              assert blob["type"] == "file" and blob["encoding"] == "base64"
+              additions.append({"path":path,"contents":base64.b64encode(base64.b64decode(blob["content"])).decode("ascii")})
+          query = """mutation($input: CreateCommitOnBranchInput!) {
+            createCommitOnBranch(input: $input) { commit { oid url } }
+          }"""
+          result = call("/graphql",{"query":query,"variables":{"input":{
+              "branch":{"repositoryNameWithOwner":repo,"branchName":branch},
+              "expectedHeadOid":main,
+              "message":{"headline":"fix(m2): surface extra-match decision authority and open exact report"},
+              "fileChanges":{"additions":additions}
+          }}})
+          if result.get("errors"):
+              raise RuntimeError(json.dumps(result["errors"]))
+          oid = result["data"]["createCommitOnBranch"]["commit"]["oid"]
+          commit = call(root+"/commits/"+oid)
+          assert commit["commit"]["tree"]["sha"] == expected_tree
+          assert [p["sha"] for p in commit["parents"]] == [main]
+          assert commit["commit"]["verification"]["verified"] is True
+          assert call(root+"/git/ref/heads/"+branch)["object"]["sha"] == oid
+          print(json.dumps({"status":"SIGNED_EXACT_TREE_PASS","head":oid,"tree":expected_tree}))

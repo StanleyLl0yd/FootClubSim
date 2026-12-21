@@ -228,6 +228,13 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const pendingExtra=journal?.revision===240?deriveM2ExtraCompetitionGroups(table):null;
   const podium=journal?.revision===240?deriveM2FinalPodium(table):null;
   const ownExtra=extraGroups?.some(group=>group.clubIds.includes(career.selectedClubId))??false;
+  const extraNext=extraGate?.ok?extraGate.plan.fixtures[extraGate.journal.revision]:undefined;
+  const ownExtraNext=extraGate?.ok?extraGate.plan.fixtures.slice(extraGate.journal.revision)
+    .find(f=>f.homeClubId===career.selectedClubId||f.awayClubId===career.selectedClubId):undefined;
+  const extraUnresolved=Boolean(pendingExtra?.length);
+  const extraStatus=extraError||extraGate&&!extraGate.ok?'Дополнительный этап не подтверждён':
+    extraNext?'Следующий дополнительный матч':
+    extraGate?.ok?'Требуется новое решение организатора':'Проверяется дополнительный этап';
   const scorers=useMemo(()=>journal?
     deriveM1V188ScorerStandings(career,fixtures,journal.entries):null,
   [career,fixtures,journal]);
@@ -1018,7 +1025,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const continueLabel=halfTime?'Матч приостановлен':
     preview?'Результат ожидает подтверждения':
     advancing?'Рассчитываются матчи других клубов':
-    !next?(!table||pendingExtra?.length?'Основной календарь завершён; места не определены':'Сезон завершён'):
+    !next?(extraUnresolved?extraStatus:!table?'Итоговые места не подтверждены':'Сезон завершён'):
     ownNextNow?'Подготовьтесь к матчу своего клуба':
     'Продолжите переход к следующему матчу';
   const continueCareer=()=>{
@@ -1028,7 +1035,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     }else if(ownNextNow){
       goToSection('match');
     }else if(!next){
-      goToSection('league');
+      goToSection('league',extraUnresolved?'club-extra-stage':undefined);
     }else if(!advancing&&!busy&&!disabled){
       goToSection('match');void resumeOpponents();
     }
@@ -1094,7 +1101,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             {advancing?<button type="button" className="secondary-button"
               onClick={()=>{stopRequested.current=true;}}>Остановить переход</button>:
               <button type="button" disabled={busy||disabled} onClick={continueCareer}>
-                {!next&&!halfTime&&!preview?'Итоги чемпионата':'Продолжить'}
+                {!next&&!halfTime&&!preview?(extraUnresolved?'Дополнительное соревнование':'Итоги чемпионата'):'Продолжить'}
               </button>}
           </div>
         </div>
@@ -1114,7 +1121,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
                   '-м туре, за '+champion.remainingRounds+' туров до конца.':
                 'Победа подтверждена по очкам после 30 туров.'}</p>
             {champion.seasonComplete&&
-              <p>Сезон завершён: {champion.points} очков.
+              <p>{extraUnresolved?'Основной календарь завершён':'Сезон завершён'}: {champion.points} очков.
                 {champion.clubId===career.selectedClubId?' Кубок ваш!':''}</p>}
           </section>}
         {journal.revision===240&&!champion&&
@@ -1124,7 +1131,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             <h3>Равенство лидеров</h3>
             <p>Все реализованные критерии совпали. Для определения
               чемпиона нужен дополнительный матч или турнир.
-              Этот этап пока не реализован.</p>
+              {extraStatus}.</p>
+            <button type="button" className="secondary-button"
+              onClick={()=>goToSection('league','club-extra-stage')}>Открыть дополнительное соревнование</button>
           </section>}
         {podium&&<section className="club-dashboard-card" aria-label="Призёры чемпионата"
           data-season-podium="true">
@@ -1142,7 +1151,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         </section>}
         {ownStanding&&<section className="season-standing-summary"
           data-zone={ownStanding.zone} aria-label="Положение вашего клуба">
-          <strong>{journal.revision===240?'Итог сезона':'Ваше место'}:{' '}
+          <strong>{journal.revision===240&&!ownStanding.unresolved?'Итог сезона':'Ваше место'}:{' '}
             {standingPlace(ownStanding)} · {ownStanding.points} очков</strong>
           <p>{ownStanding.played} из 30 матчей · {ZONE_LABELS[ownStanding.zone]}.
             {ownStanding.unresolved?' Места внутри группы ещё не определены.':''}
@@ -1171,14 +1180,24 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               {' — '}
               <LigaClubLabel clubId={ownNext.awayClubId}
                 name={clubs.get(ownNext.awayClubId)??ownNext.awayClubId}/>
-            </span>:'Все матчи клуба сыграны'}</strong>
+            </span>:ownExtraNext?<span className="season-club-pair" data-next-extra-fixture={ownExtraNext.id}>
+              Дополнительный матч:
+              <LigaClubLabel clubId={ownExtraNext.homeClubId}
+                name={clubs.get(ownExtraNext.homeClubId)??ownExtraNext.homeClubId}/>
+              {' — '}
+              <LigaClubLabel clubId={ownExtraNext.awayClubId}
+                name={clubs.get(ownExtraNext.awayClubId)??ownExtraNext.awayClubId}/>
+            </span>:extraUnresolved?(extraNext?'В текущем этапе нет оставшихся матчей вашего клуба':extraStatus):'Все матчи клуба сыграны'}</strong>
             {ownNext&&<M2FixtureDateLabel row={fixtureDates.get(ownNext.id)}/>}
+            {ownExtraNext&&<M2FixtureDateLabel row={{fixtureId:ownExtraNext.id,kickoff:ownExtraNext.kickoff}}/>}
+            {!ownNext&&extraUnresolved&&<button type="button" className="secondary-button"
+              onClick={()=>goToSection('league','club-extra-stage')}>К дополнительным матчам</button>}
             {ownNext&&<button type="button" className="secondary-button"
               onClick={()=>goToSection('match')}>Подготовка к матчу</button>}
           </div>
           {lastOwnPlayed&&<div>
             <span className="subtle">
-              Последний матч вашего клуба · тур {lastOwnPlayed.fixture.round}
+              Последний матч {needsExtra?'основного чемпионата вашего клуба':'вашего клуба'} · тур {lastOwnPlayed.fixture.round}
             </span>
             <strong className="season-club-pair">
               <LigaClubLabel clubId={lastOwnPlayed.fixture.homeClubId}
@@ -1192,7 +1211,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             </strong>
             <button type="button" className="secondary-button" onClick={()=>{
               setMatchInspectId(lastOwnPlayed.fixture.id);goToSection('reports');
-            }}>Протокол последнего матча</button>
+            }}>{needsExtra?'Протокол последнего матча чемпионата':'Протокол последнего матча'}</button>
           </div>}
         </div>
         <section className="club-dashboard-card club-form" aria-label="Форма команды">
@@ -1206,7 +1225,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               {row.outcome==='win'?'В':row.outcome==='draw'?'Н':'П'}
             </span>):<span className="subtle">Матчей пока нет</span>}
           </div>
-          <p className="subtle">До пяти последних сыгранных матчей клуба.</p>
+          <p className="subtle">До пяти последних сыгранных матчей {needsExtra?'основного чемпионата клуба':'клуба'}.</p>
         </section>
         <section className="club-dashboard-card club-inbox" aria-label="События клуба">
           <h3>События клуба</h3>
@@ -1216,7 +1235,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
               'Не удалось подтвердить ограничения состава.':
               dashboardUnavailable===0?'Нет индивидуальных ограничений к ближайшему матчу.':
               'Пропускают ближайший матч: '+dashboardUnavailable+'.':
-              'Все матчи клуба сыграны.'}
+              extraUnresolved?'Основной календарь завершён. Проверьте дополнительный этап.':'Все матчи клуба сыграны.'}
           </p>
           {ownNext&&ownCautionTallies!==undefined&&<p className="subtle">
             До дисквалификации одно предупреждение: {' '}
@@ -2014,13 +2033,13 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         </section>}
         {!next&&<p className="season-complete">
           {!table?'Все 240 результатов сохранены; итоговые места не подтверждены.':
-            pendingExtra?.length?'Все 240 результатов сохранены. Для окончательных мест требуется дополнительное соревнование.':
+            extraUnresolved?'Все 240 результатов сохранены. '+extraStatus+'.':
             'Сезон завершён. Все 240 результатов находятся в локальном журнале.'}
         </p>}
         <section id="club-league" className="club-workspace-section club-view"
           tabIndex={-1} aria-label="Турниры" hidden={workspaceSection!=='league'}>
         <h3 className="club-section-title">Турниры · {leagueName}</h3>
-        {extraGroups&&extraGroups.length>0&&<section className="club-dashboard-card"
+        {extraGroups&&extraGroups.length>0&&<section id="club-extra-stage" tabIndex={-1} className="club-dashboard-card"
           aria-label="Дополнительное соревнование" data-extra-competition="true">
           <h3>Дополнительное соревнование</h3>
           <p>Основной календарь завершён. По п. 18.5 для следующих мест

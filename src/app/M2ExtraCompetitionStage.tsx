@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {inspectM2ExtraCompetitionPrematch,type M2ExtraCompetitionGate,
+import {type M2ExtraCompetitionGate,
   type M1V188Journal,type M1V188ManagedXI,type M2ExtraPrematch}
   from '../core/m1-v188-league-source-journal.js';
 import {commitM2PersistedExtraCompetitionMatch,loadM2PersistedExtraPause,
@@ -24,7 +24,7 @@ import {defaultM2Delegation,type M2DelegationAssignment} from '../core/m2-staff-
 
 type Gate=Extract<M2ExtraCompetitionGate,{ok:true}>;
 type Props={readonly career:InitialCareerSave;readonly regular:M1V188Journal;
-  readonly gate:Gate;readonly disabled:boolean;
+  readonly gate:Gate;readonly disabled:boolean;readonly prematch:M2ExtraPrematch|null;
   readonly onSaved:(gate:Gate)=>void;readonly onReload:()=>void;
   readonly onAssign:(assignment:M2DelegationAssignment)=>void};
 const RULES={starterCount:11,maxBench:12,maxForeignersOnField:7} as const;
@@ -396,12 +396,10 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,onAss
 
 /** Extra fixtures use the same source replay, not an alternative score engine. */
 export function M2ExtraCompetitionStage(props:Props){
-  const {career,regular,gate}=props;
+  const {career,gate,prematch}=props;
   const next=gate.plan.fixtures[gate.journal.revision];
   const own=Boolean(next&&(next.homeClubId===career.selectedClubId||
     next.awayClubId===career.selectedClubId));
-  const prematch=useMemo(()=>own?inspectM2ExtraCompetitionPrematch(
-    career,regular,gate.journal):null,[career,regular,gate.journal,own]);
   const clubs=new Map(career.catalog.clubs.map(c=>[c.id,c.displayName]));
   const label=(id:string)=><LigaClubLabel clubId={id} name={clubs.get(id)??id}/>;
   const last=gate.journal.entries.at(-1);

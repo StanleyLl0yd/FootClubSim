@@ -25,6 +25,8 @@ import {defaultM2Delegation,type M2DelegationAssignment} from '../core/m2-staff-
 type Gate=Extract<M2ExtraCompetitionGate,{ok:true}>;
 type Props={readonly career:InitialCareerSave;readonly regular:M1V188Journal;
   readonly gate:Gate;readonly disabled:boolean;readonly prematch:M2ExtraPrematch|null;
+  readonly reportId:string;readonly onReportSelect:(fixtureId:string)=>void;
+  readonly onReturnCalendar:()=>void;
   readonly onSaved:(gate:Gate)=>void;readonly onReload:()=>void;
   readonly onAssign:(assignment:M2DelegationAssignment)=>void};
 const RULES={starterCount:11,maxBench:12,maxForeignersOnField:7} as const;
@@ -396,14 +398,13 @@ function ExtraMatchControls({career,regular,gate,disabled,onSaved,onReload,onAss
 
 /** Extra fixtures use the same source replay, not an alternative score engine. */
 export function M2ExtraCompetitionStage(props:Props){
-  const {career,gate,prematch}=props;
+  const {career,gate,prematch,reportId,onReportSelect,onReturnCalendar}=props;
   const next=gate.plan.fixtures[gate.journal.revision];
   const own=Boolean(next&&(next.homeClubId===career.selectedClubId||
     next.awayClubId===career.selectedClubId));
   const clubs=new Map(career.catalog.clubs.map(c=>[c.id,c.displayName]));
   const label=(id:string)=><LigaClubLabel clubId={id} name={clubs.get(id)??id}/>;
   const last=gate.journal.entries.at(-1);
-  const [reportId,setReportId]=useState('');
   const reportDetails=useRef<HTMLDetailsElement>(null);
   const reportSummary=useRef<HTMLElement>(null);
   const report=gate.journal.entries.find(entry=>entry.fixtureId===reportId)??last;
@@ -433,17 +434,17 @@ export function M2ExtraCompetitionStage(props:Props){
             aria-label={'Протокол '+(clubs.get(fixture.homeClubId)??fixture.homeClubId)+' — '+
               (clubs.get(fixture.awayClubId)??fixture.awayClubId)}
             onClick={()=>{
-              setReportId(fixture.id);
+              onReportSelect(fixture.id);
               if(reportDetails.current)reportDetails.current.open=true;
               reportSummary.current?.focus();
             }}>{score}</button>:<strong>{score}</strong>}
         </li>;
       })}</ul>
     </details>
-    {report&&<details ref={reportDetails}><summary ref={reportSummary}>Протокол дополнительного матча · {report.fixtureId===last?.fixtureId?'последний':'выбранный'}</summary>
+    {report&&<details id="club-extra-report" ref={reportDetails} tabIndex={-1}><summary ref={reportSummary}>Протокол дополнительного матча · {report.fixtureId===last?.fixtureId?'последний':'выбранный'}</summary>
       <label>Сыгранный матч{' '}
         <select aria-label="Протокол дополнительного матча"
-          value={report.fixtureId} onChange={event=>setReportId(event.target.value)}>
+          value={report.fixtureId} onChange={event=>onReportSelect(event.target.value)}>
           {gate.plan.fixtures.filter(fixture=>played.has(fixture.id)).map(fixture=>
             <option key={fixture.id} value={fixture.id}>
               {clubs.get(fixture.homeClubId)??fixture.homeClubId} — {clubs.get(fixture.awayClubId)??fixture.awayClubId}
@@ -452,6 +453,8 @@ export function M2ExtraCompetitionStage(props:Props){
       </label>
       {report.source.managedXI?.authority&&
         <M2StaffDecisionSummary career={career} choice={report.source.managedXI}/>}
-      <M1MatchReport entry={report} catalog={career.catalog}/></details>}
+      <M1MatchReport entry={report} catalog={career.catalog}/>
+      <button type="button" className="secondary-button" onClick={onReturnCalendar}>Вернуться в календарь клуба</button>
+    </details>}
   </section>;
 }

@@ -155,8 +155,8 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
   assert.ok(journal.entries.every(entry=>entry.source.disciplinePolicyVersion===3),
     'Every fixture must keep the original discipline rules');
   assert.ok(journal.entries.every(entry=>
-    entry.source.specialGoalSourceVersion===3),
-  'New career silently fell back from manager-agency source 3');
+    entry.source.specialGoalSourceVersion===4),
+  'New career silently fell back from manager-agency source 4');
   assert.ok(journal.entries.every(entry=>
     entry.source.medicalPolicyVersion===5 &&
     Array.isArray(entry.source.autonomousMedicalOrigin)),
@@ -193,7 +193,7 @@ function verifyArchive(json, careerId, snapshot, expectedPreparationXI, expected
     '240-match experimental source never produced a valid own goal');
   console.log('NEW_CAREER_SPECIAL_GOALS_CENSUS '+JSON.stringify({
     matches:TOTAL,penalties,scoredPenalties,ownGoals,
-    rules:'manager-agency source 3 and synthetic special goals, not calibrated',
+    rules:'manager-agency source 4 and synthetic special goals, not calibrated',
   }));
 
   const clubs = new Map(initial.catalog.clubs.map(club => [club.id, {

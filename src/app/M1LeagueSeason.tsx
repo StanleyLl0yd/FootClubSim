@@ -106,7 +106,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
     const target=pendingSectionFocus.current;
     if(target&&focusClubSection(workspaceSection,target))pendingSectionFocus.current=null;
   },[workspaceSection]);
-  // New careers start on medical v5 and manager-agency source 3.
+  // New careers start on medical v5 and manager-agency source 4.
   // Medical policy upgrades are monotonic: use the most recently verified
   // fixture. Goal source and calendar stay pinned to the first fixture.
   const prepareSource=(saved:M1V188Journal,manager:unknown=[],
@@ -115,7 +115,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       undefined,saved.revision===0?
         5:saved.entries.at(-1)?.source.medicalPolicyVersion,
       selection,saved.revision===0?
-        3:saved.entries[0]?.source.specialGoalSourceVersion,coaching,
+        4:saved.entries[0]?.source.specialGoalSourceVersion,coaching,
       saved.revision===0?
         2:saved.entries[0]?.source.fixtureCalendarPolicyVersion,
       saved.revision===0?3:saved.disciplinePolicyVersion,
@@ -1048,6 +1048,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
 
   const leagueName=career.basePackId==='liga-prikolov-preview'||
     career.basePackId===M2_PERSONNEL_PREVIEW_PACK_ID?'Лига приколов':'Учебная лига';
+  const activeGoalSource=journal?.revision===0?
+    (halfTime??preview)?.request.specialGoalSourceVersion??4:
+    journal?.entries[0]?.source.specialGoalSourceVersion??0;
   return <section className="panel season-panel club-workspace" aria-labelledby="season-title"
     data-club-view={journal?workspaceSection:undefined}>
     <ClubWorkspaceNavigation selected={workspaceSection} opened={!!journal}
@@ -1068,7 +1071,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       <span className="season-counter">{journal?
         journal.revision+' / 240 матчей':'Сезон не открыт'}</span>
     </div>
-    {journal&&journal.revision>0&&journal.entries[0]?.source.specialGoalSourceVersion!==3&&
+    {journal&&journal.revision>0&&activeGoalSource!==4&&
       <p className="subtle" role="status">Эта карьера сохраняет прежнюю модель матча. Улучшенное влияние состава и тактики действует в новых карьерах; уже сыгранные матчи не пересчитываются.</p>}
     <details className="club-rules-note" open={!journal||undefined}>
     <summary>О тестовой версии и правилах</summary>
@@ -1077,13 +1080,12 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       Прогресс сохраняется в браузере. Составы вымышленные; таблица учитывает
       реализованные критерии статьи 18, но полный регламент ещё не реализован.
     </p>
-    {journal&&<p className="subtle" data-match-source={journal.revision===0?
-      (halfTime??preview)?.request.specialGoalSourceVersion??3:
-      journal.entries[0]?.source.specialGoalSourceVersion??0}>
-      {(journal.revision===0?(halfTime??preview)?.request.specialGoalSourceVersion??3:
-        journal.entries[0]?.source.specialGoalSourceVersion)===3?
-        'Модель матча 3: сила линий, состав и противодействие тактик.':
-        'Прежняя модель матча: сохранено исходное воспроизведение карьеры.'}
+    {journal&&<p className="subtle" data-match-source={activeGoalSource}>
+      {activeGoalSource===4?
+        'Модель матча 4: усилено влияние состава, схемы и противодействия тактик.':
+        activeGoalSource===3?
+          'Модель матча 3: сила линий, состав и противодействие тактик.':
+          'Прежняя модель матча: сохранено исходное воспроизведение карьеры.'}
     </p>}
     {journal&&<p className="subtle" data-discipline-policy={activeDiscipline===3?3:2}>
       {activeDiscipline===3?

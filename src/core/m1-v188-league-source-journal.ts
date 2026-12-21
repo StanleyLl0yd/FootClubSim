@@ -95,7 +95,7 @@ type Source={managedXI?:M1V188ManagedXI;
   intraphaseMedical?:readonly unknown[];
   autonomousKeeperInjuryOrigin?:readonly unknown[];
   autonomousHeadTraumaOrigin?:readonly M1V37HeadTraumaWitness[];
-  specialGoalSourceVersion?:1|2|3;conditionPolicyVersion?:1|2;
+  specialGoalSourceVersion?:1|2|3|4;conditionPolicyVersion?:1|2;
   fixtureCalendarPolicyVersion?:2;inMatchOrdersVersion?:1;opponentTacticsVersion?:1};
 export type M1V188Entry={fixtureId:string;round:number;
   commandId:string;source:Source;result:Good};
@@ -114,7 +114,7 @@ export type M1V188Request={schemaVersion:188;careerId:string;
   intraphaseMedical?:readonly unknown[];
   autonomousKeeperInjuryOrigin?:readonly unknown[];
   autonomousHeadTraumaOrigin?:readonly M1V37HeadTraumaWitness[];
-  specialGoalSourceVersion?:1|2|3;conditionPolicyVersion?:1|2;
+  specialGoalSourceVersion?:1|2|3|4;conditionPolicyVersion?:1|2;
   fixtureCalendarPolicyVersion?:2;inMatchOrdersVersion?:1};
 export type M1V188Error='INVALID_INITIAL'|'INVALID_JOURNAL'|
   'INVALID_REQUEST'|'WRONG_CAREER'|'STALE_REVISION'|
@@ -162,7 +162,7 @@ const goalShape=(value:Record<string,unknown>,keys:readonly string[])=>
   hasManagedShape(value,[
     ...keys,
     ...(value.specialGoalSourceVersion===1||
-        value.specialGoalSourceVersion===2||value.specialGoalSourceVersion===3?['specialGoalSourceVersion']:[]),
+        value.specialGoalSourceVersion===2||value.specialGoalSourceVersion===3||value.specialGoalSourceVersion===4?['specialGoalSourceVersion']:[]),
     ...(value.conditionPolicyVersion===1||
         value.conditionPolicyVersion===2?['conditionPolicyVersion']:[]),
     ...(value.inMatchOrdersVersion===1?['inMatchOrdersVersion']:[]),
@@ -616,7 +616,7 @@ function verifyEntry(i:InitialCareerSave,e:M1V188Entry,
       (e.source.medicalPolicyVersion===7||e.source.medicalPolicyVersion===8),
       e.source.medicalPolicyVersion===8);
     const version=e.source.specialGoalSourceVersion;
-    const special=(version===1||version===2||version===3)&&replay.ok?
+    const special=(version===1||version===2||version===3||version===4)&&replay.ok?
       simulateM1V190ExperimentalSpecialGoals(simulationInput,POLICY,
         replay.plannedCommands,replay.checkpointMedical,version,
         replay.intraphaseMedical??[]):null;
@@ -720,7 +720,7 @@ function read(i:InitialCareerSave,value:unknown){
   if(schedule.length!==LIMIT)return null;
   let versionedSeen=false,conditionVersion:0|1|2=0,
     medicalVersionSeen:0|2|3|4|5|6|7|8=0;
-  let specialGoalVersion:0|1|2|3|null=null;
+  let specialGoalVersion:0|1|2|3|4|null=null;
   let previousAuthority=defaultM2Delegation();
   for(let n=0;n<journal.entries.length;n++){
     const entry=journal.entries[n]!;
@@ -905,7 +905,7 @@ export function prepareM1V188LeagueMatch(
   if(externalDiscipline!==undefined)
     return {ok:false,error:'UNVERIFIED_EXTERNAL_DISCIPLINE'};
   if(specialGoalSourceVersion!==undefined&&
-      specialGoalSourceVersion!==1&&specialGoalSourceVersion!==2&&specialGoalSourceVersion!==3)
+      specialGoalSourceVersion!==1&&specialGoalSourceVersion!==2&&specialGoalSourceVersion!==3&&specialGoalSourceVersion!==4)
     return {ok:false,error:'INVALID_REQUEST'};
   if(medicalPolicyVersion!==undefined&&medicalPolicyVersion!==2&&
       medicalPolicyVersion!==3&&medicalPolicyVersion!==4&&
@@ -973,7 +973,7 @@ function prepareForSchedule(initial:InitialCareerSave,
   accepted:NonNullable<ReturnType<typeof read>>,schedule:readonly Fixture[],
   manager:unknown,managedXI:unknown,coachingChoices:unknown,
   discipline:3|undefined,opponentTactics:1|undefined,effectiveCalendar:2|undefined,
-  specialGoalSourceVersion:1|2|3|undefined,effective:2|3|4|5|6|7|8|undefined,
+  specialGoalSourceVersion:1|2|3|4|undefined,effective:2|3|4|5|6|7|8|undefined,
 ):M1V188Proposal|null{
   const medicalSource=effective!==undefined;
   const index=accepted.journal.revision,f=schedule[index];
@@ -1013,7 +1013,7 @@ function prepareForSchedule(initial:InitialCareerSave,
   if(!generated.ok)return {ok:false,error:'GENERATOR_REJECTED',
     stage:'CAUSAL',cause:generated.error};
   const special=(specialGoalSourceVersion===1||
-      specialGoalSourceVersion===2||specialGoalSourceVersion===3)?
+      specialGoalSourceVersion===2||specialGoalSourceVersion===3||specialGoalSourceVersion===4)?
     simulateM1V190ExperimentalSpecialGoals(simulationInput,POLICY,
       generated.plannedCommands,generated.checkpointMedical,
       specialGoalSourceVersion,generated.intraphaseMedical??[]):null;
@@ -1035,7 +1035,7 @@ function prepareForSchedule(initial:InitialCareerSave,
     ...(opponentTactics===1?{opponentTacticsVersion:1 as const}:{}),
     ...(coachOrders.length?{inMatchOrdersVersion:1 as const}:{}),
     ...(effectiveCalendar===2?{fixtureCalendarPolicyVersion:2 as const}:{}),
-    ...(specialGoalSourceVersion===1||specialGoalSourceVersion===2||specialGoalSourceVersion===3?
+    ...(specialGoalSourceVersion===1||specialGoalSourceVersion===2||specialGoalSourceVersion===3||specialGoalSourceVersion===4?
       {specialGoalSourceVersion}:{}),
     ...(effective?{medicalPolicyVersion:effective}:{}),
     ...(effective===5||effective===6||effective===7||effective===8?{
@@ -1077,7 +1077,8 @@ function entryFromRequest(raw:Record<string,unknown>,f:Fixture):M1V188Entry{
         {specialGoalSourceVersion:1 as const}:
         raw.specialGoalSourceVersion===2?
           {specialGoalSourceVersion:2 as const}:raw.specialGoalSourceVersion===3?
-          {specialGoalSourceVersion:3 as const}:{}),
+          {specialGoalSourceVersion:3 as const}:raw.specialGoalSourceVersion===4?
+          {specialGoalSourceVersion:4 as const}:{}),
       ...(raw.medicalPolicyVersion===2?{medicalPolicyVersion:2 as const}:
         raw.medicalPolicyVersion===3?{medicalPolicyVersion:3 as const}:
         raw.medicalPolicyVersion===4?{medicalPolicyVersion:4 as const}:
@@ -1366,7 +1367,7 @@ function extraContext(initial:unknown,regular:unknown,stage:unknown){
       accepted.journal.disciplinePolicyVersion!==3||
       accepted.journal.opponentTacticsVersion!==1||
       first.source.fixtureCalendarPolicyVersion!==2||
-      (first.source.specialGoalSourceVersion!==2&&first.source.specialGoalSourceVersion!==3)||
+      (first.source.specialGoalSourceVersion!==2&&first.source.specialGoalSourceVersion!==3&&first.source.specialGoalSourceVersion!==4)||
       last.source.medicalPolicyVersion!==5||last.source.conditionPolicyVersion!==2)
     return {ok:false,error:'UNSUPPORTED_SOURCE'} as const;
   const dates=deriveM2FictionalFixtureDates(initial.catalog.clubs.map(c=>c.id),accepted.schedule);

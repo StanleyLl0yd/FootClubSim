@@ -21,13 +21,13 @@
     "diagnose:m1:v24": "npm run build:core && node scripts/m1-v24-causal-corpus.mjs"
   },
   "devDependencies": {
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "typescript": "5.8.3",
-    "typescript-eslint": "8.74.0",
-    "vite": "8.4.0"
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4"
   },
   "dependencies": {
     "react": "19.3.1",

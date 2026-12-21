@@ -8,10 +8,10 @@ import {M2RegistrationPeriods} from './M2RegistrationPeriods.js';
 import type {ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
-import type {M1V188Journal,M1V188FictionalHold,M1V188HoldInspection} from '../core/m1-v188-league-source-journal.js';
+import type {M1V188Journal,M1V188FictionalHold,M1V188HoldInspection,M2ExtraCompetitionGate} from '../core/m1-v188-league-source-journal.js';
 import {FIELD_ATTRIBUTE_KEYS,GOALKEEPER_ATTRIBUTE_KEYS,type AttributeKey,type Position} from '../core/model.js';
 import {m1V2PositionGroup} from '../core/m1-v2-formation-fit.js';
-import type {M1V188ScorerRow} from '../core/m1-v188-scorers.js';
+import {deriveM1V188ScorerStandings,type M1V188ScorerRow} from '../core/m1-v188-scorers.js';
 import {LigaClubLabel} from './LigaClubLabel.js';
 
 const POSITION_LABELS:Readonly<Record<Position,string>>={
@@ -56,7 +56,7 @@ const HOLD_LABELS:Readonly<Record<M1V188FictionalHold['reason'],string>>={
 };
 
 export function M1ClubOverview({
-  career,journal,fixtures,fixtureDates,conditionById,scorerRows,inspection,section,onOpenReport,
+  career,journal,fixtures,fixtureDates,conditionById,scorerRows,inspection,section,onOpenReport,extraGate,
 }:{
   readonly section?:ClubWorkspaceSection;
   readonly onOpenReport:(fixtureId:string)=>void;
@@ -67,6 +67,7 @@ export function M1ClubOverview({
   readonly conditionById:ReadonlyMap<string,number>;
   readonly scorerRows:readonly M1V188ScorerRow[]|null;
   readonly inspection:M1V188HoldInspection|null;
+  readonly extraGate:Extract<M2ExtraCompetitionGate,{ok:true}>|undefined;
 }){
   const [rosterSearch,setRosterSearch]=useState('');
   const [rosterGroup,setRosterGroup]=useState('all');
@@ -83,6 +84,14 @@ export function M1ClubOverview({
   const participation=useMemo(()=>section===undefined||section==='squad'?
     deriveM2ClubParticipation(career,fixtures,journal.entries):null,
   [career,fixtures,journal,section]);
+  const extraPlayed=Boolean(extraGate?.plan.fixtures.slice(0,extraGate.journal.revision)
+    .some(f=>f.homeClubId===career.selectedClubId||f.awayClubId===career.selectedClubId));
+  const extraStats=useMemo(()=>{
+    if(!extraGate||!extraPlayed||section!==undefined&&section!=='squad')return null;
+    const participation=deriveM2ClubParticipation(career,extraGate.plan.fixtures,extraGate.journal.entries);
+    const scorers=deriveM1V188ScorerStandings(career,extraGate.plan.fixtures,extraGate.journal.entries);
+    return participation&&scorers?{participation,scorerById:new Map(scorers.rows.map(row=>[row.playerId,row]))}:null;
+  },[career,extraGate,extraPlayed,section]);
   const registration=useMemo(()=>readM2LeagueRegistration(career.catalog,career.selectedClubId),[career]);
   const bioById=useMemo(()=>new Map((registration?.biographies??[])
     .map(row=>[row.personId,row])),[registration]);
@@ -126,6 +135,8 @@ export function M1ClubOverview({
   const profileCondition=profile?conditionById.get(profile.id):undefined;
   const profileScorer=profile?scorerById.get(profile.id):undefined;
   const profileParticipation=profile?participation?.get(profile.id):undefined;
+  const profileExtra=profile?extraStats?.participation.get(profile.id):undefined;
+  const profileExtraScorer=profile?extraStats?.scorerById.get(profile.id):undefined;
   const profileCautions=profile?cautionsById.get(profile.id):undefined;
   const played=new Map(journal.entries.map(entry=>
     [entry.fixtureId,entry]));
@@ -168,8 +179,8 @@ export function M1ClubOverview({
   return <div className="season-club-overview" hidden={section!==undefined&&section!=='squad'&&section!=='calendar'}>
     <div className="season-club-summary" hidden={section==='calendar'}>
       <strong>Ваш клуб: {team.displayName}</strong>
-      <span className="subtle">Сыграно встреч: {rows.filter(r=>r.entry).length} из 30</span>
-      <span className="subtle">Последние результаты: {' '}
+      <span className="subtle">Сыграно в 30 турах: {rows.filter(r=>r.entry).length} из 30</span>
+      <span className="subtle">Последние результаты 30 туров: {' '}
         {form.length?form.map(r=>r.outcome==='win'?'В':
           r.outcome==='draw'?'Н':'П').join(' · '):'пока нет'}
       </span>
@@ -182,7 +193,9 @@ export function M1ClubOverview({
           {riskKnown&&<> До дисквалификации одно предупреждение: {' '}
             {team.registeredPlayerIds.filter(atRisk).length}.</>}</>:
         nextOwn?'Не удалось подтвердить ограничения состава.':
-          'Следующего матча клуба нет.'}
+          extraGate?.plan.fixtures.slice(extraGate.journal.revision).some(f=>f.homeClubId===team.id||f.awayClubId===team.id)?
+          'Основные туры завершены. Ограничения дополнительного матча проверяются на его экране.':
+          'Следующего матча в основных турах нет.'}
     </p>
     <details id="club-calendar" className="season-club-details club-view" tabIndex={-1}
       hidden={section==='squad'}>
@@ -275,8 +288,8 @@ export function M1ClubOverview({
             onChange={event=>setRosterSort(event.target.value)}>
             <option value="default">По списку клуба</option>
             <option value="readiness">По готовности</option>
-            <option value="goals" disabled={scorerRows===null}>По голам</option>
-            <option value="minutes" disabled={!participation}>По игровому времени</option>
+            <option value="goals" disabled={scorerRows===null}>По голам{extraPlayed?' (30 туров)':''}</option>
+            <option value="minutes" disabled={!participation}>По игровому времени{extraPlayed?' (30 туров)':''}</option>
           </select>
         </label>
       </div>
@@ -311,12 +324,23 @@ export function M1ClubOverview({
             {' '}До дисквалификации: {profileCautions?.cautionsUntilBan??4}.</span>}</p>}
         <p data-player-participation="true" data-season-appearances={profileParticipation?.appearances}
           data-season-starts={profileParticipation?.starts} data-season-seconds={profileParticipation?.physicalSeconds}>
-          Матчи: {profileParticipation?.appearances??'—'}.
+          {extraPlayed?'30 туров. ':''}Матчи: {profileParticipation?.appearances??'—'}.
           {' '}В основе: {profileParticipation?.starts??'—'}.
           {' '}Игровое время: {profileParticipation?(profileParticipation.physicalSeconds/60).toFixed(1)+' мин.':'—'}.
         </p>
         <p>Голы: {scorerRows===null?'—':profileScorer?.goals??0}.
           {' '}С пенальти: {scorerRows===null?'—':profileScorer?.penaltyGoals??0}.</p>
+        {extraPlayed&&<p data-player-extra-participation="true"
+          data-extra-appearances={profileExtra?.appearances}
+          data-extra-starts={profileExtra?.starts} data-extra-seconds={profileExtra?.physicalSeconds}
+          data-extra-goals={extraStats?profileExtraScorer?.goals??0:undefined}
+          data-extra-penalty-goals={extraStats?profileExtraScorer?.penaltyGoals??0:undefined}>
+          Дополнительный этап: {profileExtra?<>
+            Матчи: {profileExtra.appearances}. В основе: {profileExtra.starts}.
+            {' '}Игровое время: {(profileExtra.physicalSeconds/60).toFixed(1)} мин.
+            {' '}Голы: {profileExtraScorer?.goals??0}. С пенальти: {profileExtraScorer?.penaltyGoals??0}.
+          </>:'Статистика не подтверждена.'}
+        </p>}
         <p className="subtle">Синтетические игровые характеристики (1–100), не реальные сведения о футболисте.</p>
         <div className="season-player-attribute-groups">
           {ATTRIBUTE_GROUPS.map(group=><div key={group.label}>
@@ -335,6 +359,7 @@ export function M1ClubOverview({
             Голы и пенальти — только из завершённых матчей;
             автоголы не записываются бомбардиру. Матчи, старты и игровое
             время — из сыгранных встреч, без перерывов и остановок.
+            {extraPlayed&&<> Основные колонки — 30 туров. Дополнительный этап показан отдельно. </>}
             Ограничения — из
             игрового журнала к следующему матчу клуба. {journal.disciplinePolicyVersion===3?
               'Автоматические карточные дисквалификации отбываются последовательно; дополнительные решения КДК не моделируются.':
@@ -360,6 +385,7 @@ export function M1ClubOverview({
             <th scope="col" title="Выходы на поле в сыгранных матчах">Матчи</th>
             <th scope="col" title="Выходы в стартовом составе">Старт</th>
             <th scope="col" title="Игровые минуты без остановок">Мин.</th>
+            {extraPlayed&&<th scope="col">Доп. этап: матчи / старт / мин. / голы / пен.</th>}
           </tr></thead>
           <tbody>{visibleRoster.map(id=>{
             const player=playerById.get(id);
@@ -368,13 +394,19 @@ export function M1ClubOverview({
             const holds=holdsById.get(id)??[];
             const tally=cautionsById.get(id);
             const playedStats=participation?.get(id);
+            const extraParticipation=extraStats?.participation.get(id);
+            const extraScorer=extraStats?.scorerById.get(id);
             const availability=!availabilityKnown?'unknown':
               holds.length?'blocked':'clear';
             return player?<tr key={player.id} data-roster-player-id={player.id} data-roster-status={availability}
               data-roster-list={bio?.list} data-roster-training={bio?.training}
               data-roster-age={bio?.ageAtSnapshot} data-roster-nationality={bio?.nationalityCode}
               data-season-appearances={playedStats?.appearances} data-season-starts={playedStats?.starts}
-              data-season-seconds={playedStats?.physicalSeconds}>
+              data-season-seconds={playedStats?.physicalSeconds}
+              data-extra-appearances={extraParticipation?.appearances}
+              data-extra-starts={extraParticipation?.starts} data-extra-seconds={extraParticipation?.physicalSeconds}
+              data-extra-goals={extraStats?extraScorer?.goals??0:undefined}
+              data-extra-penalty-goals={extraStats?extraScorer?.penaltyGoals??0:undefined}>
               <th scope="row"><button type="button" className="season-player-link"
                 aria-expanded={profile?.id===id}
                 aria-controls={profile?'season-player-profile':undefined}
@@ -422,9 +454,13 @@ export function M1ClubOverview({
               <td>{playedStats?.appearances??'—'}</td>
               <td>{playedStats?.starts??'—'}</td>
               <td>{playedStats?(playedStats.physicalSeconds/60).toFixed(1):'—'}</td>
+              {extraPlayed&&<td>{extraParticipation?
+                [extraParticipation.appearances,extraParticipation.starts,
+                  (extraParticipation.physicalSeconds/60).toFixed(1),extraScorer?.goals??0,
+                  extraScorer?.penaltyGoals??0].join(' / '):'—'}</td>}
             </tr>:null;
           })}
-            {!visibleRoster.length&&<tr><td colSpan={15}>
+            {!visibleRoster.length&&<tr><td colSpan={extraPlayed?16:15}>
               По заданным условиям футболисты не найдены.
             </td></tr>}
           </tbody>

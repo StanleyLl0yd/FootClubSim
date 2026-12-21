@@ -2255,7 +2255,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         </section>
         <M1ClubOverview career={career} journal={journal} fixtures={fixtures}
           fixtureDates={fixtureDates} section={workspaceSection} conditionById={readinessById} inspection={availabilityInspection}
-          scorerRows={scorers?.rows??null} onOpenReport={fixtureId=>{
+          scorerRows={scorers?.rows??null} extraGate={extraGate?.ok?extraGate:undefined} onOpenReport={fixtureId=>{
             if(!ownReports.some(row=>row.fixture.id===fixtureId))return;
             setMatchInspectId(fixtureId);
             goToSection('reports');

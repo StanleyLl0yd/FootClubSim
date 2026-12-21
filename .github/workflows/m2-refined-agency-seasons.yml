@@ -1,0 +1,43 @@
+name: M2 refined agency matched full seasons
+on:
+  push:
+    branches: [evidence/m2-refined-agency-seasons]
+permissions: {}
+jobs:
+  cohort:
+    name: Source 4 matched v4 full seasons
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:core
+      - name: Two complete matched seasons
+        run: node scripts/m1-v188-season-diversity.mjs --seeds=11,41 --special-goal-source=4 --medical-source=5 --fictional-calendar-source=2 --output=source4-seasons.json
+      - name: Summarize actual replay evidence
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const j=JSON.parse(readFileSync("source4-seasons.json","utf8"));
+            assert.equal(j.specialGoalSourceVersion,4);
+            assert.equal(j.sampleSize,2);
+            assert.ok(j.results.every(r=>r.fixtureCount===240));
+            console.log("SOURCE4_MATCHED_SEASONS "+JSON.stringify({
+              champions:j.champions,movedClubs:j.movedClubs,results:j.results.map(r=>({
+                seed:r.seed,fixtureCount:r.fixtureCount,selectedClubRank:r.selectedClubRank,
+                eventTotals:r.eventTotals,outcomeTotals:r.outcomeTotals}))}));
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: source4-seasons
+          path: source4-seasons.json
+          if-no-files-found: error

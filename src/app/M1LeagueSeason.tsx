@@ -44,7 +44,7 @@ import {planM1V188NextOwnMatch,resolveM1V188CalendarPolicy}
 import type {M1PrematchInput} from '../core/m1-clock.js';
 import type {TacticalPlan} from '../core/tactics.js';
 import {inspectM1V188FictionalHolds,inspectM1V188LeagueCalendar,prepareM1V188LeagueMatch,inspectM2StaffPrematch,
-  inspectM2ExtraCompetition,type M2ExtraCompetitionGate,
+  inspectM2ExtraCompetition,inspectM2ExtraCompetitionPrematch,type M2ExtraCompetitionGate,
   type M1V188Journal,type M1V188Proposal,type M1V188ManagedXI}
   from '../core/m1-v188-league-source-journal.js';
 import type {M1V105Run} from '../core/m1-v105-special-goal-chronology.js';
@@ -231,6 +231,9 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   const extraNext=extraGate?.ok?extraGate.plan.fixtures[extraGate.journal.revision]:undefined;
   const ownExtraNext=extraGate?.ok?extraGate.plan.fixtures.slice(extraGate.journal.revision)
     .find(f=>f.homeClubId===career.selectedClubId||f.awayClubId===career.selectedClubId):undefined;
+  const extraPrematch=useMemo(()=>journal&&extraGate?.ok&&extraNext&&
+    extraNext.id===ownExtraNext?.id?inspectM2ExtraCompetitionPrematch(career,journal,extraGate.journal):null,
+  [career,journal,extraGate,extraNext,ownExtraNext]);
   const extraUnresolved=Boolean(pendingExtra?.length);
   const extraStatus=extraError||extraGate&&!extraGate.ok?'Дополнительный этап не подтверждён':
     extraNext?'Следующий дополнительный матч':
@@ -1021,7 +1024,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
       hold.remainingOwnFixtures!==0).map(hold=>hold.playerId):[]);
   const dashboardUnavailable=ownNext&&journal&&xiClub&&availabilityInspection?.ok&&
     availabilityInspection.journalRevision===journal.revision?
-    xiClub.registeredPlayerIds.filter(id=>unavailableIds.has(id)).length:null;
+    xiClub.registeredPlayerIds.filter(id=>unavailableIds.has(id)).length:
+    extraPrematch&&xiClub?xiClub.registeredPlayerIds.filter(id=>!extraPrematch.eligible.includes(id)).length:null;
   const continueLabel=halfTime?'Матч приостановлен':
     preview?'Результат ожидает подтверждения':
     advancing?'Рассчитываются матчи других клубов':
@@ -1231,7 +1235,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           <h3>События клуба</h3>
           <p>{continueLabel}</p>
           <p className="subtle" data-unavailable={dashboardUnavailable??undefined}>
-            {ownNext?dashboardUnavailable===null?
+            {ownNext||ownExtraNext?dashboardUnavailable===null?
               'Не удалось подтвердить ограничения состава.':
               dashboardUnavailable===0?'Нет индивидуальных ограничений к ближайшему матчу.':
               'Пропускают ближайший матч: '+dashboardUnavailable+'.':
@@ -2077,7 +2081,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
           {extraError?<p role="alert">Дополнительный этап не загружен: {extraError}</p>:
             extraGate&&!extraGate.ok?<p role="alert">Дополнительный этап недоступен: {extraGate.error}</p>:
             extraGate?.ok?<M2ExtraCompetitionStage career={career} regular={journal}
-              gate={extraGate} disabled={disabled||busy||advancing}
+              gate={extraGate} prematch={extraPrematch} disabled={disabled||busy||advancing}
               onSaved={gate=>setExtraState({regular:journal,gate})}
               onAssign={assignment=>void assignStaff(assignment)}
               onReload={()=>setExtraReload(value=>value+1)}/>:
@@ -2254,7 +2258,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         </section>
         </section>
         <M1ClubOverview career={career} journal={journal} fixtures={fixtures}
-          fixtureDates={fixtureDates} section={workspaceSection} conditionById={readinessById} inspection={availabilityInspection}
+          fixtureDates={fixtureDates} section={workspaceSection} conditionById={readinessById} inspection={availabilityInspection} extraPrematch={extraPrematch}
           scorerRows={scorers?.rows??null} extraGate={extraGate?.ok?extraGate:undefined} onOpenReport={fixtureId=>{
             if(!ownReports.some(row=>row.fixture.id===fixtureId))return;
             setMatchInspectId(fixtureId);

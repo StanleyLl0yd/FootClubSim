@@ -8,7 +8,7 @@ import {M2RegistrationPeriods} from './M2RegistrationPeriods.js';
 import type {ClubWorkspaceSection} from './ClubWorkspaceNavigation.js';
 import type {Fixture} from '../core/fixtures.js';
 import type {InitialCareerSave} from '../core/save.js';
-import type {M1V188Journal,M1V188FictionalHold,M1V188HoldInspection,M2ExtraCompetitionGate} from '../core/m1-v188-league-source-journal.js';
+import type {M1V188Journal,M1V188FictionalHold,M1V188HoldInspection,M2ExtraCompetitionGate,M2ExtraPrematch} from '../core/m1-v188-league-source-journal.js';
 import {FIELD_ATTRIBUTE_KEYS,GOALKEEPER_ATTRIBUTE_KEYS,type AttributeKey,type Position} from '../core/model.js';
 import {m1V2PositionGroup} from '../core/m1-v2-formation-fit.js';
 import {deriveM1V188ScorerStandings,type M1V188ScorerRow} from '../core/m1-v188-scorers.js';
@@ -56,7 +56,7 @@ const HOLD_LABELS:Readonly<Record<M1V188FictionalHold['reason'],string>>={
 };
 
 export function M1ClubOverview({
-  career,journal,fixtures,fixtureDates,conditionById,scorerRows,inspection,section,onOpenReport,extraGate,
+  career,journal,fixtures,fixtureDates,conditionById:regularConditionById,scorerRows,inspection,section,onOpenReport,extraGate,extraPrematch,
 }:{
   readonly section?:ClubWorkspaceSection;
   readonly onOpenReport:(fixtureId:string)=>void;
@@ -67,6 +67,7 @@ export function M1ClubOverview({
   readonly conditionById:ReadonlyMap<string,number>;
   readonly scorerRows:readonly M1V188ScorerRow[]|null;
   readonly inspection:M1V188HoldInspection|null;
+  readonly extraPrematch:M2ExtraPrematch|null;
   readonly extraGate:Extract<M2ExtraCompetitionGate,{ok:true}>|undefined;
 }){
   const [rosterSearch,setRosterSearch]=useState('');
@@ -108,10 +109,15 @@ export function M1ClubOverview({
     [club.id,club.displayName]));
   const nextOwn=fixtures.slice(journal.revision).find(f=>
     f.homeClubId===team.id||f.awayClubId===team.id);
-  const availabilityKnown=Boolean(nextOwn&&inspection?.ok&&
+  const currentExtra=extraPrematch&&extraGate?.plan.fixtures[extraGate.journal.revision]?.id===extraPrematch.fixture.id?
+    extraPrematch:null;
+  const conditionById=nextOwn?regularConditionById:currentExtra?.conditionById??new Map<string,number>();
+  const regularAvailabilityKnown=Boolean(nextOwn&&inspection?.ok&&
     inspection.journalRevision===journal.revision);
+  const availabilityKnown=regularAvailabilityKnown||currentExtra!==null;
+  const extraEligible=currentExtra?new Set(currentExtra.eligible):null;
   const holdsById=new Map<string,M1V188FictionalHold[]>();
-  if(availabilityKnown&&inspection?.ok){
+  if(regularAvailabilityKnown&&inspection?.ok){
     for(const hold of inspection.holds){
       if(hold.clubId!==team.id||hold.remainingOwnFixtures===0)continue;
       const existing=holdsById.get(hold.playerId)??[];
@@ -119,7 +125,8 @@ export function M1ClubOverview({
       holdsById.set(hold.playerId,existing);
     }
   }
-  const cautionTallies=inspection?.ok&&inspection.journalRevision===journal.revision?
+  const blocked=(id:string)=>extraEligible?!extraEligible.has(id):holdsById.has(id);
+  const cautionTallies=nextOwn&&inspection?.ok&&inspection.journalRevision===journal.revision?
     inspection.cautionTallies:undefined;
   const cautionsById=new Map((cautionTallies??[]).filter(row=>row.clubId===team.id)
     .map(row=>[row.playerId,row]));
@@ -127,7 +134,7 @@ export function M1ClubOverview({
   const atRisk=(id:string)=>cautionsById.get(id)?.cautionsUntilBan===1;
   const availabilityFilter=!availabilityKnown||
     rosterAvailability==='caution-risk'&&!riskKnown?'all':rosterAvailability;
-  const unavailable=team.registeredPlayerIds.filter(id=>holdsById.has(id)).length;
+  const unavailable=team.registeredPlayerIds.filter(blocked).length;
   const profile=profileId!==null&&team.registeredPlayerIds.includes(profileId)?
     playerById.get(profileId):undefined;
   const profileBio=profile?registration?.biographies.find(row=>row.personId===profile.id):undefined;
@@ -165,7 +172,7 @@ export function M1ClubOverview({
         bio.training===registrationFilter:bio.list===registrationFilter);
     return player&&registrationMatch&&(availabilityFilter==='all'||
       (availabilityFilter==='caution-risk'?atRisk(id):
-        (availabilityFilter==='blocked')===holdsById.has(id)))&&
+        (availabilityFilter==='blocked')===blocked(id)))&&
       (rosterGroup==='all'||
       squadGroup(player.primaryPosition)===rosterGroup)&&
       (!query||player.displayName.toLocaleLowerCase('ru').includes(query));
@@ -185,8 +192,11 @@ export function M1ClubOverview({
           r.outcome==='draw'?'Н':'П').join(' · '):'пока нет'}
       </span>
     </div>
-    <p className="subtle season-availability-summary" hidden={section==='calendar'}>
-      {availabilityKnown&&nextOwn?
+    <p className="subtle season-availability-summary" hidden={section==='calendar'}
+      data-extra-availability-fixture={currentExtra?.fixture.id}>
+      {currentExtra?<>Дополнительный матч: доступны {team.registeredPlayerIds.length-unavailable} из{' '}
+        {team.registeredPlayerIds.length}. Не смогут сыграть: {unavailable}.</>:
+      availabilityKnown&&nextOwn?
         <>Тур {nextOwn.round}: без индивидуальных ограничений {' '}
           {team.registeredPlayerIds.length-unavailable} из {team.registeredPlayerIds.length}.
           Не смогут сыграть: {unavailable}.
@@ -194,7 +204,7 @@ export function M1ClubOverview({
             {team.registeredPlayerIds.filter(atRisk).length}.</>}</>:
         nextOwn?'Не удалось подтвердить ограничения состава.':
           extraGate?.plan.fixtures.slice(extraGate.journal.revision).some(f=>f.homeClubId===team.id||f.awayClubId===team.id)?
-          'Основные туры завершены. Ограничения дополнительного матча проверяются на его экране.':
+          'Доступность будет подтверждена, когда дополнительный матч клуба станет очередным.':
           'Следующего матча в основных турах нет.'}
     </p>
     <details id="club-calendar" className="season-club-details club-view" tabIndex={-1}
@@ -314,7 +324,7 @@ export function M1ClubOverview({
           {' '}Вымышленные игровые сведения.
         </p>}
         <p>Готовность к следующему матчу: {profileCondition===undefined?'—':profileCondition+'%'}.
-          {' '}Доступность: {!availabilityKnown?'не подтверждена':profileHolds.length?'пропускает матч':'без индивидуальных ограничений'}.</p>
+          {' '}Доступность: {!availabilityKnown?'не подтверждена':blocked(profile.id)?'пропускает матч':'без индивидуальных ограничений'}.</p>
         {availabilityKnown&&profileHolds.length>0&&<ul>{profileHolds.map((hold,index)=>
           <li key={hold.sourceFixtureId+'-'+hold.reason+'-'+index}>
             {HOLD_LABELS[hold.reason]}: {hold.remainingOwnFixtures===null?'срок не определён':hold.remainingOwnFixtures+' матч.'}
@@ -397,8 +407,8 @@ export function M1ClubOverview({
             const extraParticipation=extraStats?.participation.get(id);
             const extraScorer=extraStats?.scorerById.get(id);
             const availability=!availabilityKnown?'unknown':
-              holds.length?'blocked':'clear';
-            return player?<tr key={player.id} data-roster-player-id={player.id} data-roster-status={availability}
+              blocked(id)?'blocked':'clear';
+            return player?<tr key={player.id} data-roster-player-id={player.id} data-roster-status={availability} data-roster-condition={condition}
               data-roster-list={bio?.list} data-roster-training={bio?.training}
               data-roster-age={bio?.ageAtSnapshot} data-roster-nationality={bio?.nationalityCode}
               data-season-appearances={playedStats?.appearances} data-season-starts={playedStats?.starts}
@@ -422,13 +432,13 @@ export function M1ClubOverview({
                 </div>}
               </th>
               <td>{POSITION_LABELS[player.primaryPosition]}</td>
-              <td className={holds.length?'season-form-loss':undefined}>
+              <td className={availability==='blocked'?'season-form-loss':undefined}>
                 {!availabilityKnown?'—':holds.length?
                   <ul className="season-roster-holds">{holds.map((hold,index)=>
                     <li key={hold.sourceFixtureId+'-'+hold.reason+'-'+index}>
                       {HOLD_LABELS[hold.reason]}: {hold.remainingOwnFixtures===null?
                         'срок не определён':hold.remainingOwnFixtures+' матч.'}
-                    </li>)}</ul>:'Без ограничений'}
+                    </li>)}</ul>:blocked(id)?'Пропускает матч':'Без ограничений'}
                 {cautionTallies!==undefined&&<div className="subtle"
                   data-caution-player-id={id} data-counted-cautions={tally?.countedCautions??0}
                   data-cautions-until-ban={riskKnown?tally?.cautionsUntilBan??4:undefined}>

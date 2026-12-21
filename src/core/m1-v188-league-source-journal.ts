@@ -13,7 +13,7 @@ import {defaultM2Delegation,readM2Delegation,nextM2Delegation,
 import {admitM1V188CoachOrders,verifyM1V188CoachOrders}
   from './m1-v188-coach-orders.js';
 import {advanceM1V188Condition,startM1V188Condition,
-  selectM1V188ConditionLineup}
+  selectM1V188ConditionLineup,recoverM1V188Condition}
   from './m1-v188-condition.js';
 import {deriveM1V188ConditionedMatchInput}
   from './m1-v188-conditioned-source.js';
@@ -1437,7 +1437,7 @@ export function inspectM2ExtraCompetition(
 
 export type M2ExtraPrematch=Readonly<{
   fixture:Fixture;choice:M1V188ManagedXI&{schemaVersion:2};
-  eligible:readonly string[];
+  eligible:readonly string[];conditionById:ReadonlyMap<string,number>;
 }>;
 /** Read-only legal lineup and staff proposal. Never calculate a future score. */
 export function inspectM2ExtraCompetitionPrematch(initial:unknown,regular:unknown,
@@ -1457,7 +1457,10 @@ export function inspectM2ExtraCompetitionPrematch(initial:unknown,regular:unknow
     starters:[...lineup.starters],bench:[...lineup.bench],tactics:{...tactics}};
   const resolved=resolveManagedSelection(career,baseline,condition,journal.delegation,manual,eligible);
   const choice=resolved?.selection as M1V188ManagedXI|undefined;
-  return choice?.schemaVersion===2?{fixture,choice,eligible}:null;
+  const club=career.catalog.clubs.find(c=>c.id===career.selectedClubId);
+  const conditionById=club?recoverM1V188Condition(condition,club,
+    new Map(career.catalog.players.map(p=>[p.id,p]))):null;
+  return choice?.schemaVersion===2&&conditionById?{fixture,choice,eligible,conditionById}:null;
 }
 
 /** Prepare an extra-stage match using the exact same replay context as

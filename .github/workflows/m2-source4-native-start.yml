@@ -1,0 +1,81 @@
+name: M2 source4 native first matches
+
+on:
+  push:
+    branches: [evidence/m2-source4-native-start]
+
+permissions: {}
+
+jobs:
+  chromium:
+    name: Native Chrome source4 first two managed fixtures
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build the production application
+        run: npm run build:web
+      - name: Limit only test execution to first two managed matches
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const file='scripts/playable-season-ui.mjs';
+          const source=readFileSync(file,'utf8');
+          const marker='    if (Math.floor(current.revision / 40) > Math.floor(before.revision / 40))';
+          const index=source.indexOf(marker);
+          assert.ok(index>0);
+          assert.equal(index,source.lastIndexOf(marker));
+          writeFileSync(file,source.slice(0,index)+"\n    if(current.own>=2){\n      assert.equal(await evaluate('document.querySelector(\"[data-match-source]\").dataset.matchSource'),'4');\n      const sources=await run(id=>new Promise((resolve,reject)=>{\n        const opened=indexedDB.open('footclubsim-m1-v188',1);\n        opened.onerror=()=>reject(opened.error);\n        opened.onsuccess=()=>{\n          const db=opened.result;\n          const tx=db.transaction('full-league-source-journals','readonly');\n          const request=tx.objectStore('full-league-source-journals').get(id);\n          let result;\n          request.onsuccess=()=>{result=request.result;};\n          tx.oncomplete=()=>{db.close();resolve(result);};\n          tx.onabort=()=>reject(tx.error);\n        };\n      }),careerId);\n      assert.ok(sources?.revision>=2,'No committed source journal');\n      assert.equal(sources.entries.length,sources.revision);\n      assert.ok(sources.entries.every(e=>e.source.specialGoalSourceVersion===4),'Unexpected persisted model');\n      console.log('SOURCE4 NATIVE TWO-MATCH PASS '+JSON.stringify({revision:sources.revision,own:current.own,source:4}));\n      return;\n    }\n  }\n}\n");
+          JS
+      - name: Play two managed matches with pause recovery
+        shell: pwsh
+        env:
+          SEASON_BROWSER: Chrome
+          FOOTCLUBSIM_PERSONNEL_SEASON: '2'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $browserPaths = if ($env:SEASON_BROWSER -eq 'Chrome') {
+            "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe"
+            "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+          } else {
+            "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+            "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
+          }
+          $browser = $browserPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$browser) { throw "Browser not installed: $env:SEASON_BROWSER" }
+
+          $preview = Start-Process -FilePath 'node' -ArgumentList @(
+            'node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'
+          ) -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP/playable-season-preview.log" -RedirectStandardError "$env:RUNNER_TEMP/playable-season-preview-error.log"
+          try {
+            $ready = $false
+            foreach ($attempt in 1..40) {
+              try {
+                $response = Invoke-WebRequest -Uri 'http://127.0.0.1:4173/' -TimeoutSec 2
+                if ($response.StatusCode -eq 200) { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) {
+              Get-Content "$env:RUNNER_TEMP/playable-season-preview-error.log"
+              throw 'Vite preview did not start'
+            }
+            node scripts/chromium-e2e.mjs "$browser" 'http://127.0.0.1:4173/' --playable-season
+            if ($LASTEXITCODE -ne 0) { throw "$env:SEASON_BROWSER focused source4 check failed" }
+          } finally {
+            Stop-Process -Id $preview.Id -Force -ErrorAction SilentlyContinue
+          }

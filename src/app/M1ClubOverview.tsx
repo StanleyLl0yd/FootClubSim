@@ -126,11 +126,11 @@ export function M1ClubOverview({
     }
   }
   const blocked=(id:string)=>extraEligible?!extraEligible.has(id):holdsById.has(id);
-  const cautionTallies=nextOwn&&inspection?.ok&&inspection.journalRevision===journal.revision?
+  const cautionTallies=inspection?.ok&&inspection.journalRevision===journal.revision?
     inspection.cautionTallies:undefined;
   const cautionsById=new Map((cautionTallies??[]).filter(row=>row.clubId===team.id)
     .map(row=>[row.playerId,row]));
-  const riskKnown=availabilityKnown&&cautionTallies!==undefined;
+  const riskKnown=regularAvailabilityKnown&&cautionTallies!==undefined;
   const atRisk=(id:string)=>cautionsById.get(id)?.cautionsUntilBan===1;
   const availabilityFilter=!availabilityKnown||
     rosterAvailability==='caution-risk'&&!riskKnown?'all':rosterAvailability;
@@ -329,7 +329,7 @@ export function M1ClubOverview({
           <li key={hold.sourceFixtureId+'-'+hold.reason+'-'+index}>
             {HOLD_LABELS[hold.reason]}: {hold.remainingOwnFixtures===null?'срок не определён':hold.remainingOwnFixtures+' матч.'}
           </li>)}</ul>}
-        {cautionTallies!==undefined&&<p>Учтено ЖК: {profileCautions?.countedCautions??0}.
+        {cautionTallies!==undefined&&<p>{nextOwn?'Учтено ЖК:':'Учтено ЖК в 30 турах:'} {profileCautions?.countedCautions??0}.
           {riskKnown&&<span className={profile&&atRisk(profile.id)?'season-form-loss':undefined}>
             {' '}До дисквалификации: {profileCautions?.cautionsUntilBan??4}.</span>}</p>}
         <p data-player-participation="true" data-season-appearances={profileParticipation?.appearances}
@@ -440,9 +440,9 @@ export function M1ClubOverview({
                         'срок не определён':hold.remainingOwnFixtures+' матч.'}
                     </li>)}</ul>:blocked(id)?'Пропускает матч':'Без ограничений'}
                 {cautionTallies!==undefined&&<div className="subtle"
-                  data-caution-player-id={id} data-counted-cautions={tally?.countedCautions??0}
+                  data-caution-player-id={id} data-caution-scope="regular" data-counted-cautions={tally?.countedCautions??0}
                   data-cautions-until-ban={riskKnown?tally?.cautionsUntilBan??4:undefined}>
-                  Учтено ЖК: {tally?.countedCautions??0}.
+                  {nextOwn?'Учтено ЖК:':'Учтено ЖК в 30 турах:'} {tally?.countedCautions??0}.
                   {riskKnown&&<span className={atRisk(id)?'season-form-loss':undefined}>
                     {' '}До дисквалификации: {tally?.cautionsUntilBan??4}.</span>}
                 </div>}

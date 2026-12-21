@@ -142,6 +142,7 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
   }>|null>(null);
   const [forceAutoXI,setForceAutoXI]=useState(false);
   const [matchInspectId,setMatchInspectId]=useState('');
+  const [extraReportId,setExtraReportId]=useState('');
   const [calendarReportId,setCalendarReportId]=useState('');
   const leagueReportRef=useRef<HTMLElement>(null);
   const [calendarRound,setCalendarRound]=useState<number|null>(null);
@@ -2082,6 +2083,8 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
             extraGate&&!extraGate.ok?<p role="alert">Дополнительный этап недоступен: {extraGate.error}</p>:
             extraGate?.ok?<M2ExtraCompetitionStage career={career} regular={journal}
               gate={extraGate} prematch={extraPrematch} disabled={disabled||busy||advancing}
+              reportId={extraReportId} onReportSelect={setExtraReportId}
+              onReturnCalendar={()=>goToSection('calendar')}
               onSaved={gate=>setExtraState({regular:journal,gate})}
               onAssign={assignment=>void assignStaff(assignment)}
               onReload={()=>setExtraReload(value=>value+1)}/>:
@@ -2260,9 +2263,15 @@ export function M1LeagueSeason({career,disabled,onCareerStored}:{
         <M1ClubOverview career={career} journal={journal} fixtures={fixtures}
           fixtureDates={fixtureDates} section={workspaceSection} conditionById={readinessById} inspection={availabilityInspection} extraPrematch={extraPrematch}
           scorerRows={scorers?.rows??null} extraGate={extraGate?.ok?extraGate:undefined} onOpenReport={fixtureId=>{
-            if(!ownReports.some(row=>row.fixture.id===fixtureId))return;
-            setMatchInspectId(fixtureId);
-            goToSection('reports');
+            if(ownReports.some(row=>row.fixture.id===fixtureId)){
+              setMatchInspectId(fixtureId);
+              goToSection('reports');
+            }else if(extraGate?.ok&&extraGate.plan.fixtures.some(f=>f.id===fixtureId&&
+                (f.homeClubId===career.selectedClubId||f.awayClubId===career.selectedClubId))&&
+                extraGate.journal.entries.some(entry=>entry.fixtureId===fixtureId)){
+              setExtraReportId(fixtureId);
+              goToSection('league','club-extra-report');
+            }
           }}/>
       </>}
     </div>

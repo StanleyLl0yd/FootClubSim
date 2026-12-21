@@ -160,6 +160,14 @@ export function M1ClubOverview({
       mine>theirs?'win':mine<theirs?'loss':'draw';
     return{fixture:f,home,entry,mine,theirs,outcome};
   });
+  const extraRows=(extraGate?.plan.fixtures??[]).filter(f=>
+    f.homeClubId===team.id||f.awayClubId===team.id).map(f=>{
+    const home=f.homeClubId===team.id;
+    const entry=extraGate?.journal.entries.find(entry=>entry.fixtureId===f.id);
+    const mine=entry?(home?entry.result.report.home.goals:entry.result.report.away.goals):null;
+    const theirs=entry?(home?entry.result.report.away.goals:entry.result.report.home.goals):null;
+    return {fixture:f,home,mine,theirs};
+  });
   const form=rows.filter(r=>r.outcome!==null).slice(-5);
   const query=rosterSearch.trim().toLocaleLowerCase('ru');
   const visibleRoster=team.registeredPlayerIds.filter(id=>{
@@ -209,7 +217,7 @@ export function M1ClubOverview({
     </p>
     <details id="club-calendar" className="season-club-details club-view" tabIndex={-1}
       hidden={section==='squad'}>
-      <summary>Все матчи вашего клуба · 30 туров</summary>
+      <summary>Календарь вашего клуба · 30 туров{extraRows.length?' + дополнительный этап':''}</summary>
       <p className="subtle">Нажмите на счёт сыгранного матча, чтобы открыть его протокол.
         {fixtureDates?.size?' Даты — оригинальный игровой календарь, не официальный график РПЛ.':''}</p>
       <ol className="season-own-calendar">
@@ -238,6 +246,30 @@ export function M1ClubOverview({
             <M2FixtureDateLabel row={fixtureDates?.get(fixture.id)}/>
           </li>)}
       </ol>
+      {extraRows.length>0&&<>
+        <h4>Дополнительные матчи вашего клуба</h4>
+        <ol className="season-extra-calendar">
+          {extraRows.map(({fixture,home,mine,theirs})=>
+            <li key={fixture.id} data-club-extra-fixture={fixture.id}
+              className={mine===null?'season-upcoming':'season-played'}>
+              <span className="subtle">Доп.</span>
+              <span>{home?'Дома':'В гостях'}: {' '}
+                <strong><LigaClubLabel
+                  clubId={home?fixture.awayClubId:fixture.homeClubId}
+                  name={nameByClub.get(home?fixture.awayClubId:fixture.homeClubId)??''}/></strong>
+              </span>
+              <strong className={mine===null||theirs===null?undefined:
+                mine>theirs?'season-form-win':mine<theirs?'season-form-loss':'season-form-draw'}>
+                {mine!==null&&theirs!==null?<button type="button" className="season-calendar-report"
+                  data-extra-calendar-report-id={fixture.id}
+                  aria-label={'Протокол дополнительного матча, '+(home?'дома против ':'в гостях против ')+
+                    (nameByClub.get(home?fixture.awayClubId:fixture.homeClubId)??'')+', счёт вашего клуба '+mine+' : '+theirs}
+                  onClick={()=>onOpenReport(fixture.id)}>{mine} : {theirs}</button>:'—'}
+              </strong>
+              <M2FixtureDateLabel row={{fixtureId:fixture.id,kickoff:fixture.kickoff}}/>
+            </li>)}
+        </ol>
+      </>}
     </details>
     <details id="club-squad" className="season-club-details club-view" tabIndex={-1}
       hidden={section==='calendar'}>

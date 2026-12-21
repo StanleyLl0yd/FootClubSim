@@ -1530,6 +1530,10 @@ export async function exercisePlayableSeason({ evaluate, reload, download, impor
   const endedAvailability=await availabilitySnapshot();
   assert.equal(endedAvailability.total,rosterSize);
   assert.equal(endedAvailability.unknown,rosterSize);
+  assert.equal(endedAvailability.riskAvailable,false,'Completed regular season must not advertise current regular caution risk');
+  assert.equal(await run(()=>[...document.querySelectorAll('.season-squad [data-caution-player-id]')]
+    .every(cell=>cell.dataset.cautionScope==='regular'&&cell.textContent.includes('Учтено ЖК в 30 турах:')&&
+      !cell.hasAttribute('data-cautions-until-ban'))),true,'Final caution totals remain explicitly historical');
   assert.equal(await evaluate('document.querySelector("#season-roster-availability").disabled'),true);
   await selectClubView('calendar');
   assert.deepEqual(await readOwnDates(),openingDates,'Calendar dates must survive play and native reload');

@@ -404,14 +404,14 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
 }
 .season-club-details summary { font-weight: 700; cursor: pointer; }
 .season-club-details[open] summary { margin-bottom: .7rem; }
-.season-own-calendar {
+:is(.season-own-calendar,.season-extra-calendar) {
   list-style: none;
   margin: 0;
   padding: 0;
   max-height: 24rem;
   overflow-y: auto;
 }
-.season-own-calendar li {
+:is(.season-own-calendar,.season-extra-calendar) li {
   display: grid;
   grid-template-columns: 4rem minmax(0,1fr) 4rem;
   align-items: center;
@@ -420,19 +420,19 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
   border-bottom: 1px solid #e4ebe6;
   font-size: .87rem;
 }
-.season-own-calendar li > strong { text-align: right; }
-.season-own-calendar li > .season-fixture-date {
+:is(.season-own-calendar,.season-extra-calendar) li > strong { text-align: right; }
+:is(.season-own-calendar,.season-extra-calendar) li > .season-fixture-date {
   grid-column: 2 / -1; margin-top: -.45rem;
 }
 .season-fixtures.has-dates li { flex-wrap: wrap; }
 .season-fixtures li > .season-fixture-date { flex-basis: 100%; }
 .season-fixture-date { font-variant-numeric: tabular-nums; }
-.season-own-calendar .season-calendar-report {
+:is(.season-own-calendar,.season-extra-calendar) .season-calendar-report {
   color: inherit; background: none; border: 0; border-radius: .25rem;
   padding: .3rem .1rem; text-decoration: underline; text-underline-offset: .2em;
   font: inherit; white-space: nowrap; min-height: 2rem;
 }
-.season-own-calendar .season-calendar-report:hover:not(:disabled) {
+:is(.season-own-calendar,.season-extra-calendar) .season-calendar-report:hover:not(:disabled) {
   color: inherit; background: var(--club-secondary-hover, #e4ebe6);
 }
 .season-upcoming { color: #748579; }
@@ -479,7 +479,7 @@ footer { color: #667a6f; font-size: .86rem; margin-bottom: 2rem; }
 .season-player-attribute-groups dl > div { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; padding:.3rem 0; border-bottom:1px solid var(--club-border,#c4d6c9); }
 .season-player-attribute-groups dd { margin:0; font-weight:700; font-variant-numeric:tabular-nums; }
 @media(max-width:570px) {
-  .season-own-calendar li { grid-template-columns: 3.5rem minmax(0,1fr) 3rem; gap: .35rem; }
+  :is(.season-own-calendar,.season-extra-calendar) li { grid-template-columns: 3.5rem minmax(0,1fr) 3rem; gap: .35rem; }
 }
 
 .season-xi-advice {

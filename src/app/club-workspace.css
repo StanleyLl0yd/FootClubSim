@@ -239,7 +239,7 @@ html[data-footclubsim-theme="light"] body {
 .club-workspace .season-scoreboard > div { min-width: 0; overflow-wrap: anywhere; }
 .club-workspace .season-table-scroll { border-radius: .45rem; }
 .club-workspace .season-table th, .club-workspace .season-table td,
-.club-workspace .season-own-calendar li, .club-workspace .season-fixtures li,
+.club-workspace :is(.season-own-calendar,.season-extra-calendar) li, .club-workspace .season-fixtures li,
 .club-workspace .season-report-stat, .club-workspace .season-report-events li,
 .club-workspace .season-club-overview { border-color: var(--club-border); }
 .club-workspace .season-table th { color: var(--club-table-text); }

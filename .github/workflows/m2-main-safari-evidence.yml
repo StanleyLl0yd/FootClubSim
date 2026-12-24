@@ -1,0 +1,37 @@
+name: Exact published main Safari evidence
+
+on:
+  push:
+    branches: [evidence/m2-main-safari-0616]
+
+permissions: {}
+
+jobs:
+  safari-macos:
+    name: Safari M0 restore and native v7 IndexedDB CAS
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: 0616d51862f3cd600177e7ac0c71d632bf250f93
+      - name: Verify exact published main checkout
+        run: test "$(git rev-parse HEAD)" = "0616d51862f3cd600177e7ac0c71d632bf250f93" && test "$(git rev-parse HEAD^{tree})" = "52e31f553c4fd9500141d91f604b9fc2f7078e44"
+      - name: Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build production shell
+        run: npm run build:web
+      - name: Build isolated M1 modules for native Safari CAS
+        run: npm run build:core
+      - name: Enable local Safari WebDriver
+        run: sudo /usr/bin/safaridriver --enable
+      - name: Verify Safari render and IndexedDB restore
+        run: python3 scripts/macos-safari-smoke.py

@@ -8,8 +8,8 @@ const players=new Map(catalog.players.map(p=>[p.id,p]));
 const seeds=[11,41,73,113];
 const results=[];
 const sourceArg=process.argv.find(arg=>arg.startsWith('--source='));
-if(sourceArg!==undefined&&!['--source=2','--source=3'].includes(sourceArg))
-  throw Error('Expected --source=2 or --source=3');
+if(sourceArg!==undefined&&!['--source=2','--source=3','--source=4'].includes(sourceArg))
+  throw Error('Expected --source=2, --source=3 or --source=4');
 for(const source of sourceArg?[Number(sourceArg.at(-1))]:[2,3]){
   const aggregates={};
   const sign=r=>Math.sign(r.own.goals-r.opp.goals);

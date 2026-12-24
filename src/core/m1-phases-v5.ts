@@ -28,7 +28,7 @@ export interface M1V104ResearchParameters {
   readonly shotOpportunityMultiplier: number;
   readonly xgMultiplier: number;
   readonly saveMultiplier: number;
-  readonly agencyVersion?: 1;
+  readonly agencyVersion?: 1 | 2;
 }
 export function validM1V104ResearchParameters(v: unknown): v is M1V104ResearchParameters {
   if (!isPlainJsonTree(v) || !v || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -36,7 +36,7 @@ export function validM1V104ResearchParameters(v: unknown): v is M1V104ResearchPa
   const names = ['shotOpportunityMultiplier', 'xgMultiplier', 'saveMultiplier'];
   const agency = Object.hasOwn(p, 'agencyVersion');
   if (Object.keys(p).length !== (agency ? 4 : 3) ||
-      (agency && p.agencyVersion !== 1) || !names.every(k => Object.hasOwn(p, k))) return false;
+      (agency && p.agencyVersion !== 1 && p.agencyVersion !== 2) || !names.every(k => Object.hasOwn(p, k))) return false;
   return typeof p.shotOpportunityMultiplier === 'number' &&
     Number.isFinite(p.shotOpportunityMultiplier) &&
     p.shotOpportunityMultiplier >= 0.5 && p.shotOpportunityMultiplier <= 1.5 &&
@@ -302,7 +302,7 @@ function agencyTeam(ids: readonly string[], players: ReadonlyMap<string, Player>
     width:clamp(width/4,0,1.5),fit,central,back,front,plan};
 }
 type AgencyTeam=ReturnType<typeof agencyTeam>;
-function agencyMatchup(a:AgencyTeam,d:AgencyTeam,phase:number) {
+function agencyMatchup(a:AgencyTeam,d:AgencyTeam,phase:number,refined:boolean) {
   const p=a.plan,q=d.plan;
   const press=(q.pressing-50)/50;
   const direct=(p.passingRisk-50)/50;
@@ -321,10 +321,12 @@ function agencyMatchup(a:AgencyTeam,d:AgencyTeam,phase:number) {
   const space=line*(0.015+direct*0.095+tempo*0.045+
     clamp((a.pace-d.pace)/160,-0.10,0.10));
   // Compact central defending concedes wider routes.
-  const central=compact*(0.065-0.085*a.width);
+  // The next source makes narrow/wide matchups more consequential without
+  // rewarding maximum compactness against every opponent.
+  const central=compact*(0.065-0.085*a.width)*(refined?1.65:1);
   const risk=direct*(0.025+clamp((a.control-d.cover)/300,-0.05,0.05));
-  const strength=(a.progression-d.cover)/175;
-  const shape=(a.fit-0.75)*0.24-(d.fit-0.75)*0.20+
+  const strength=(a.progression-d.cover)/(refined?160:175);
+  const shape=(a.fit-0.75)*(refined?0.27:0.24)-(d.fit-0.75)*(refined?0.23:0.20)+
     (a.front-2.5)*0.035-(d.back-4.5)*0.045;
   const exposure=(p.mentality-q.mentality)*0.012+q.mentality*0.025+
     (q.passingRisk-50)*0.0007;
@@ -356,12 +358,13 @@ function computeM1ShotKernel(
     const awayTactics = state.controlled.tactics.away;
     const homeShape = m1V2TacticalShape(homeTactics, homeIds, players);
     const awayShape = m1V2TacticalShape(awayTactics, awayIds, players);
-    const agency=research?.agencyVersion===1;
+    const refined=research?.agencyVersion===2;
+    const agency=refined||research?.agencyVersion===1;
     const homeAgency=agency?agencyTeam(homeIds,players,homeTactics):null;
     const awayAgency=agency?agencyTeam(awayIds,players,awayTactics):null;
     const homePossession = homeAgency&&awayAgency?clamp(
-      0.535+(homeAgency.control-awayAgency.control)/230+
-      (homeAgency.fit-awayAgency.fit)*0.17+
+      0.535+(homeAgency.control-awayAgency.control)/(refined?215:230)+
+      (homeAgency.fit-awayAgency.fit)*(refined?0.19:0.17)+
       (homeAgency.central-awayAgency.central)*0.025+
       (homeTactics.mentality-awayTactics.mentality)*0.025+
       (homeTactics.pressing-awayTactics.pressing)*0.0005,0.22,0.78):clamp(
@@ -381,7 +384,7 @@ function computeM1ShotKernel(
     const defenseFocus = state.instructions.filter(x =>
       x.teamId === teamId && activeIds.includes(x.playerId) && x.focus === 'defend').length;
     const matchup=homeAgency&&awayAgency?agencyMatchup(
-      homeTeam?homeAgency:awayAgency,homeTeam?awayAgency:homeAgency,phase):null;
+      homeTeam?homeAgency:awayAgency,homeTeam?awayAgency:homeAgency,phase,refined):null;
     const chance = clamp(
       0.40 + (attack.tempo - 50) * 0.003 +
       (attack.passingRisk - 50) * 0.001 +

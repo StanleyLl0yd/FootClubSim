@@ -212,7 +212,7 @@ export function recoverM1V188PauseDraft(
   // the whole original physical event and command prefix must replay.
   // After any committed fixture, read versions from the verified journal.
   type Model=readonly [
-    2|3|4|5|6|7|8|undefined,1|2|3|undefined,2|undefined];
+    2|3|4|5|6|7|8|undefined,1|2|3|4|undefined,2|undefined];
   const oldFirst:readonly (readonly [
     Model[0],Model[1]])[]=[
     [8,2],[7,2],[6,2],[5,2],[undefined,2],[undefined,undefined],
@@ -222,13 +222,13 @@ export function recoverM1V188PauseDraft(
     [undefined,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],
   ];
   const witness=draft.prematchWitness.sourceVersions;
-  // Source 3 always carries a version witness. Never guess it for an
+  // Sources 3 and 4 always carry a version witness. Never guess it for an
   // unwitnessed legacy first-match draft that happens to share a prefix.
-  const source3Models:readonly Model[]=
+  const witnessedModels=(goal:3|4):readonly Model[]=>
     ([5,6,7,8,2,3,4,undefined] as const).flatMap(medical=>
-      ([2,undefined] as const).map(calendar=>[medical,3,calendar] as const));
+      ([2,undefined] as const).map(calendar=>[medical,goal,calendar] as const));
   const models:readonly Model[]=journal.revision===0?
-    record(witness)&&witness.specialGoal===3?source3Models:
+    record(witness)&&(witness.specialGoal===3||witness.specialGoal===4)?witnessedModels(witness.specialGoal):
     [[5,2,2],[6,2,2],[7,2,2],[8,2,2],...oldFirst.map(([medical,goal])=>
       [medical,goal,undefined] as const)]:
     [[journal.entries.at(-1)?.source.medicalPolicyVersion,

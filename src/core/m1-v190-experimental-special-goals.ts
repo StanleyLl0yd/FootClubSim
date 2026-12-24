@@ -18,10 +18,12 @@ export const M1_V190_EXPERIMENTAL_SOURCE_VERSION=190 as const;
 export const M1_V191_SHOT_HYPOTHESIS:Readonly<M1V104ResearchParameters>=
   Object.freeze({shotOpportunityMultiplier:1.08,xgMultiplier:0.60,
     saveMultiplier:0.68});
-/** Source 3 changes only the open-play kernel; 1/2 remain exact replay. */
-export type M1PlayableGoalSourceVersion=1|2|3;
+/** Sources 3/4 change only the open-play kernel; legacy sources remain exact replay. */
+export type M1PlayableGoalSourceVersion=1|2|3|4;
 export const M2_MANAGER_AGENCY_SHOT_PARAMETERS:Readonly<M1V104ResearchParameters>=
   Object.freeze({...M1_V191_SHOT_HYPOTHESIS,xgMultiplier:0.54,agencyVersion:1});
+export const M2_REFINED_AGENCY_SHOT_PARAMETERS:Readonly<M1V104ResearchParameters>=
+  Object.freeze({...M2_MANAGER_AGENCY_SHOT_PARAMETERS,agencyVersion:2});
 type Good=Extract<M1V105Run,{ok:true}>;
 type ErrorKind='INVALID_SOURCE'|'INVALID_CLOCK'|'NO_LEGAL_ACTOR'|
   'SPECIAL_GOAL_SOURCE_REJECTED';
@@ -53,11 +55,12 @@ export function simulateM1V190ExperimentalSpecialGoals(
   shotSourceVersion:M1PlayableGoalSourceVersion=1,
   intraphaseMedical:unknown=[],
 ):M1V190ExperimentalResult{
-  if((shotSourceVersion!==1&&shotSourceVersion!==2&&shotSourceVersion!==3)||
+  if((shotSourceVersion!==1&&shotSourceVersion!==2&&shotSourceVersion!==3&&shotSourceVersion!==4)||
       ![prematch,policy,plannedCommands,checkpointMedical,
         intraphaseMedical].every(isPlainJsonTree))
     return{ok:false,error:'INVALID_SOURCE'};
-  const shotParameters=shotSourceVersion===3?M2_MANAGER_AGENCY_SHOT_PARAMETERS:
+  const shotParameters=shotSourceVersion===4?M2_REFINED_AGENCY_SHOT_PARAMETERS:
+    shotSourceVersion===3?M2_MANAGER_AGENCY_SHOT_PARAMETERS:
     shotSourceVersion===2?
     M1_V191_SHOT_HYPOTHESIS:undefined;
   const source=simulateM1V105SpecialGoalChronology(

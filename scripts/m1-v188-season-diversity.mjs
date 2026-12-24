@@ -27,8 +27,8 @@ const fixtureCalendarPolicyVersion=calendarArg==='2'?2:undefined;
 if(medicalArg!==undefined&&medicalArg!=='5')
   throw Error('Only existing medical source 5 is supported');
 const medicalPolicyVersion=medicalArg==='5'?5:undefined;
-if(specialArg!==undefined&&!['1','2','3'].includes(specialArg))
-  throw Error('Only source versions 1, 2 or 3 are supported');
+if(specialArg!==undefined&&!['1','2','3','4'].includes(specialArg))
+  throw Error('Only source versions 1, 2, 3 or 4 are supported');
 const specialGoalSourceVersion=specialArg===undefined?undefined:
   Number(specialArg);
 const seeds=seedArg.split(',').map(s=>{
@@ -40,7 +40,7 @@ const seeds=seedArg.split(',').map(s=>{
 });
 if(seeds.length<2||seeds.length>24||new Set(seeds).size!==seeds.length)
   throw Error('Provide 2–24 distinct uint32 seeds');
-const agency=specialGoalSourceVersion===3;
+const agency=specialGoalSourceVersion===3||specialGoalSourceVersion===4;
 const fullPersonnel=agency||process.argv.includes('--full-personnel');
 const catalog=fullPersonnel?createLigaPrikolovFullPersonnelCatalog():
   createLigaPrikolovPreviewCatalog(2026);
@@ -212,7 +212,7 @@ const rankSpans=catalog.clubs.map(club=>{
 });
 const report={
   provenance:agency?
-    'FootClubSim v188 journal with versioned manager-agency source 3 and full fictional personnel':
+    'FootClubSim v188 journal with versioned manager-agency source '+specialGoalSourceVersion+' and full fictional personnel':
     specialGoalSourceVersion===2?
     'FootClubSim v188 journal with versioned v191 shot and v190 internal special-goal hypotheses':
     specialGoalSourceVersion===1?
@@ -225,7 +225,7 @@ const report={
   rankSpans,results,
   caveat:'Reproducible prototype smoke, NOT competition realism calibration, '+
     'source rights clearance or owner acceptance.',
-  specialGoalDecisionSource:agency?'M2_MANAGER_AGENCY_SOURCE_3_PROVISIONAL':
+  specialGoalDecisionSource:agency?'M2_MANAGER_AGENCY_SOURCE_'+specialGoalSourceVersion+'_PROVISIONAL':
     specialGoalSourceVersion===2?
     'V191_TUNED_SHOTS_AND_V190_SPECIAL_GOALS_NOT_CALIBRATED':
     specialGoalSourceVersion===1?
